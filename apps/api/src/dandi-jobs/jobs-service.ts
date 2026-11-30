@@ -47,6 +47,9 @@ import {
   salesmanNameLookup,
 } from '../../../../packages/db/src/salesman-aliases.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { getTransportRules } from '../../../../packages/db/src/revenue-transport-rules.js';
+import { listSheetRows } from '../../../../packages/db/src/workbook-sheets.js';
+import { computeTransport } from '../revenue-dashboard/transport-rules.js';
 import { matchBillingRule } from '../job-cards/billing.js';
 import { compareDandi, type PortalJob, type WorkbookLine } from './compare.js';
 import { buildPortalExample, type ExampleJobInput } from './example.js';
@@ -658,6 +661,21 @@ export function createDiJobService(pool: Pool) {
     }
   }
 
+  /** The transport charge the daily trip cap left uncharged on this invoice, if it did (same rule as the Revenue Dashboard). */
+  async function cappedTripCharge(
+    client: PoolClient,
+    batchId: string,
+    invoice: string,
+  ): Promise<number | undefined> {
+    const sheet = await listSheetRows(client, batchId, 'CSIDI');
+    if (!sheet.length) return undefined;
+    const rules = await getTransportRules(client);
+    const hit = computeTransport(sheet, rules).invoices.find(
+      (i) => String(i.invoice).trim().toUpperCase() === invoice.trim().toUpperCase(),
+    );
+    return hit && !hit.charged && hit.charge > 0 ? hit.charge : undefined;
+  }
+
   const exampleQuerySchema = z.object({ invoice: z.string().trim().min(1).max(100) }).strict();
 
   /**
@@ -679,16 +697,22 @@ export function createDiJobService(pool: Pool) {
         );
       }
       const rows = (await revenueDandiInvoiceLines(client, batch.id, invoice)) as ExcelRow[];
+      // The Excel side is the master workbook's own figure, not the portal's recalculated revenue.
       const logicLines: ExcelRow[] = rows.map((l) => ({
         ...l,
         qty: Number(l.qty ?? 0),
         unitPrice: Number(l.unitPrice ?? 0),
-        revenue: Number(l.revenue ?? 0),
+        revenue: Number((l as { workbookRevenue?: unknown }).workbookRevenue ?? l.revenue ?? 0),
         originalJobValue: Number(l.originalJobValue ?? 0),
       }));
       const rules = applyFlatRates(rulesOfBatch(batch), dandi.flatRates);
       const excel = logicLines.length
-        ? buildWorkedExample(rules, logicLines[0]!.invDelNo ?? invoice, logicLines)
+        ? buildWorkedExample(
+            rules,
+            logicLines[0]!.invDelNo ?? invoice,
+            logicLines,
+            await cappedTripCharge(client, batch.id, String(logicLines[0]!.invDelNo ?? invoice)),
+          )
         : null;
 
       const jobInputs: ExampleJobInput[] = [];

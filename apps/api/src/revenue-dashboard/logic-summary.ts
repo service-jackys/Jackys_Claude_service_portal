@@ -263,6 +263,8 @@ export function buildWorkedExample(
   rules: PricingRules,
   invoice: string,
   set: LogicSummaryLine[],
+  /** The transport the daily trip cap left uncharged on this invoice (AED), when it did. */
+  cappedCharge?: number,
 ): WorkedExample {
   const ordered = [...set].sort(
     (a, b) => JOB_ORDER.indexOf(a.jobType) - JOB_ORDER.indexOf(b.jobType) || b.revenue - a.revenue,
@@ -286,17 +288,26 @@ export function buildWorkedExample(
           pricing: l.pricing,
         });
         if (e.rebuilt !== null && Math.abs(e.reconcileDiff ?? 0) > 0.01) {
+          // The rate card has no daily trip cap: a trip the cap left uncharged is not a workbook error.
+          if (
+            cappedCharge !== undefined &&
+            Math.abs((e.reconcileDiff ?? 0) + cappedCharge) <= 0.01 &&
+            (e.diffCause === 'CSIDI transport' || e.diffCause === 'CSIDO flat charge')
+          )
+            e.diffCause = 'Daily trip cap';
           out.checkDiff = round2(e.rebuilt - l.revenue);
           out.checkCause = e.diffCause ?? undefined;
           out.check =
-            `Rules give ${money(e.rebuilt)}; the workbook shows ${money(l.revenue)}` +
-            (CAUSE_TEXT[e.diffCause] ? ` — ${CAUSE_TEXT[e.diffCause]}` : '');
+            e.diffCause === 'Daily trip cap'
+              ? `Before the daily trip cap the rules give ${money(e.rebuilt)}; the workbook shows ${money(l.revenue)} — ${CAUSE_TEXT['Daily trip cap']}`
+              : `Rules give ${money(e.rebuilt)}; the workbook shows ${money(l.revenue)}` +
+                (CAUSE_TEXT[e.diffCause] ? ` — ${CAUSE_TEXT[e.diffCause]}` : '');
         }
       }
       return out;
     }),
     total: round2(set.reduce((s, l) => s + l.revenue, 0)),
-    notes: invoiceNotes(rules, ordered),
+    notes: invoiceNotes(rules, ordered, cappedCharge),
   };
 }
 
@@ -313,7 +324,11 @@ const CAUSE_TEXT: Record<string, string> = {
  * quantity decided the rate and discount tier, and where the once-per-invoice
  * charges sit.
  */
-function invoiceNotes(rules: PricingRules, set: LogicSummaryLine[]): string[] {
+function invoiceNotes(
+  rules: PricingRules,
+  set: LogicSummaryLine[],
+  cappedCharge?: number,
+): string[] {
   const notes: string[] = [];
   const di = set.filter((l) => l.jobType === 'CSIDI');
   const doLines = set.filter((l) => l.jobType === 'CSIDO');
@@ -341,6 +356,10 @@ function invoiceNotes(rules: PricingRules, set: LogicSummaryLine[]): string[] {
     else if (withTransport)
       notes.push(
         `Transport: ${money(withTransport.pricing?.transportCharge ?? 0)} is charged once for the invoice (more than 1 unit, no delivery-only line), on its first delivery + installation line${di.length > 1 ? ' — the other lines carry none' : ''}.`,
+      );
+    else if (cappedCharge !== undefined)
+      notes.push(
+        `Transport: ${money(cappedCharge)} would be charged once for the invoice, but this is the salesperson's trip over the daily limit, so the daily trip cap leaves it uncharged.`,
       );
     else
       notes.push(

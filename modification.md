@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #336 — Compare with Excel: the Excel side now shows the workbook's own figure, and the daily trip cap is respected
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull, restart the API (backend). No migration. Stacked on #335: merge that PR first.
+- **Scope:** Service desk → Delivery & Installation → Compare with Excel (worked example and the monthly comparison).
+
+**What changed.** The "Excel — master workbook" side of the worked example, and the Excel column of the monthly comparison, were reading the portal's recalculated revenue instead of the figure stored from the master workbook. For invoice 16101431 (2 fridges of 350 L) it showed AED 60 (the new fridge rule, 2 x 30) as "Excel" when the workbook says 114. Both now read the workbook figure (falling back to the portal figure only if no workbook figure is stored). The worked example also applies the daily trip cap: when the cap leaves a trip uncharged (here the salesperson's 3rd trip of the day) it says so, instead of "Rules give AED 174 ... the once-per-invoice transport is missing from the workbook row". Pricing and revenue figures are unchanged.
+
+**Files.** packages/db/src/di-compare.ts, packages/db/src/revenue-dashboard.ts, apps/api/src/dandi-jobs/jobs-service.ts, apps/api/src/revenue-dashboard/logic-summary.ts, tests/unit/revenue-logic-summary.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #335 — Portal overrides now also lists the lines the new fridge rule changes
 
 - **Date:** 2026-11-30

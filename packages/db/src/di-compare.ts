@@ -23,7 +23,7 @@ export async function workbookDandiLines(
     `SELECT upper(job_type) AS "jobType", inv_del_no AS "invDelNo", customer,
             sales_person AS "salesPerson", sales_channel AS "salesChannel",
             to_char(order_date, 'YYYY-MM-DD') AS "orderDate",
-            qty::float8 AS qty, revenue::float8 AS revenue
+            qty::float8 AS qty, COALESCE(workbook_revenue, revenue)::float8 AS revenue
      FROM revenue_lines
      WHERE batch_id = $1 AND upper(job_type) IN ('CSIDI', 'CSIDO', 'CSIII')
        AND year IS NOT NULL AND month_no BETWEEN 1 AND 12

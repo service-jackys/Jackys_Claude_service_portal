@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 336,
+    "title": "Compare with Excel: the Excel side now shows the workbook's own figure, and the daily trip cap is respected",
+    "area": "Revenue",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service desk → Delivery & Installation → Compare with Excel (worked example and the monthly comparison).",
+    "changes": [
+      "What changed: The \"Excel — master workbook\" side of the worked example, and the Excel column of the monthly comparison, were reading the portal's recalculated revenue instead of the figure stored from the master workbook. For invoice…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "packages/db/src/di-compare.ts, packages/db/src/revenue-dashboard.ts, apps/api/src/dandi-jobs/jobs-service.ts, apps/api/src/revenue-dashboard/logic-summary.ts…"
+  },
+  {
     "id": 335,
     "title": "Portal overrides now also lists the lines the new fridge rule changes",
     "area": "Portal look & feel",
