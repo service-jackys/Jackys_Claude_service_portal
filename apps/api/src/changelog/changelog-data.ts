@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 335,
+    "title": "Portal overrides now also lists the lines the new fridge rule changes",
+    "area": "Portal look & feel",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue dashboard, Rate card → Portal overrides.",
+    "changes": [
+      "What changed: The Portal overrides tab showed only the older rows that are re-priced at current rates. It now has a second box, New fridge rule, with lines changed, units and the change in revenue, and a fold \"Every line the fridge rule…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/service.ts, apps/web/src/app.js, tests/e2e/fridge-logic-switch.spec.ts, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 333,
     "title": "Rate card Rates tab: transport rows no longer show as categories",
     "area": "Pricing & rates",

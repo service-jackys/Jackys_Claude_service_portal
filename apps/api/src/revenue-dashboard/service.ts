@@ -1747,6 +1747,80 @@ export function createRevenueDashboardService(pool: Pool) {
     };
   }
 
+  // What the new fridge rule does (modification #335): every line whose portal revenue differs from the same
+  // calculation without the fridge rule (capacity, invoice total decides batch or market, plug), same re-price setting.
+  async function fridgeEffect(
+    client: PoolClient,
+    batchId: string,
+    inputs: Awaited<ReturnType<typeof loadRevenueInputs>>['inputs'],
+    base: PricingRules,
+    custom: RateSet | null,
+  ) {
+    const fridgeSettings = await getFridgeLogic(client);
+    if (!fridgeSettings.enabled) return null;
+    const ctx = await fridgeContext(client, batchId, inputs);
+    const rates = custom ?? ratesOf(base);
+    const inp = { ...inputs, repriceOlder: fridgeSettings.repriceOlder };
+    const without = computeRevenue(inp, base, custom ? overlayRates(base, custom) : base).revenue;
+    const withRule = fridgeRevenue(
+      inp,
+      base,
+      rates,
+      fridgeSettings,
+      ctx.lookup,
+      ctx.plugQty,
+    ).revenue;
+    const r2 = (v: number) => Math.round(v * 100) / 100;
+    const detail: {
+      date: string | null;
+      invoice: string | null;
+      customer: string | null;
+      jobType: string;
+      category: string;
+      qty: number;
+      before: number;
+      after: number;
+      change: number;
+      why: string;
+    }[] = [];
+    let units = 0;
+    let change = 0;
+    for (const l of inputs.lines) {
+      const a = without.get(l.id) ?? l.workbookRevenue;
+      const b = withRule.get(l.id) ?? l.workbookRevenue;
+      if (Math.abs(a - b) < 0.005) continue;
+      const category =
+        (l.pricing as { applianceCategory?: string | null } | null)?.applianceCategory ?? 'Other';
+      const per = (v: number) => r2(l.qty ? v / l.qty : v);
+      units += l.qty;
+      change += b - a;
+      detail.push({
+        date: l.orderDate ? String(l.orderDate).slice(0, 10) : null,
+        invoice: l.invDelNo,
+        customer: l.customer ?? null,
+        jobType: l.jobType,
+        category,
+        qty: l.qty,
+        before: r2(a),
+        after: r2(b),
+        change: r2(b - a),
+        why: `${category.replace('Freestanding ', '')}: AED ${per(a)} per unit without the fridge rule, AED ${per(b)} with it (the invoice's total fridge units decide batch or market rate)`,
+      });
+    }
+    detail.sort(
+      (x, y) =>
+        (x.date ?? '').localeCompare(y.date ?? '') ||
+        (x.invoice ?? '').localeCompare(y.invoice ?? ''),
+    );
+    return {
+      lines: detail.length,
+      units,
+      change: r2(change),
+      detail: detail.slice(0, 1000),
+      detailTruncated: detail.length > 1000,
+    };
+  }
+
   async function rateCard() {
     const client = await pool.connect();
     try {
@@ -1769,6 +1843,7 @@ export function createRevenueDashboardService(pool: Pool) {
         fridgeLogic,
         tierEffect: await tierBasisEffect(client, String(batch.id), inputs, base, custom),
         repriceEffect: await repriceEffect(client, String(batch.id), inputs, base, custom),
+        fridgeEffect: await fridgeEffect(client, String(batch.id), inputs, base, custom),
         figures: {
           workbook: r2t(tot.rows[0]?.workbook ?? '0'),
           portal: r2t(tot.rows[0]?.portal ?? '0'),

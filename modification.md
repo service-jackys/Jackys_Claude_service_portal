@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #335 — Portal overrides now also lists the lines the new fridge rule changes
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull, restart the API (the Rate card now returns the fridge effect), hard-refresh. No migration.
+- **Scope:** Service Revenue dashboard, Rate card → Portal overrides.
+
+**What changed.** The Portal overrides tab showed only the older rows that are re-priced at current rates. It now has a second box, **New fridge rule**, with lines changed, units and the change in revenue, and a fold "Every line the fridge rule changes" (date, invoice, customer, type, category, quantity, without the rule, with the rule, change, why). A line is listed when its portal revenue differs from the same calculation without the fridge rule (the invoice's fridge units decide batch or market rate, capacity and plug), using the current re-price setting. The tab badge counts both boxes. The Impact tab stays hidden until your own rates are locked. No rate, switch or revenue figure changed.
+
+**Files.** apps/api/src/revenue-dashboard/service.ts, apps/web/src/app.js, tests/e2e/fridge-logic-switch.spec.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #333 — Rate card Rates tab: transport rows no longer show as categories
 
 - **Date:** 2026-11-30

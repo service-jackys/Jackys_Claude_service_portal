@@ -71,6 +71,26 @@ const card = (enabled: boolean, portal: number) => ({
     ],
     detailTruncated: false,
   },
+  fridgeEffect: {
+    lines: 3,
+    units: 7,
+    change: -120,
+    detail: [
+      {
+        date: '2026-11-25',
+        invoice: '16101900',
+        customer: 'Test Customer',
+        jobType: 'CSIDI',
+        category: 'Freestanding Refrigerator',
+        qty: 3,
+        before: 300,
+        after: 180,
+        change: -120,
+        why: 'Refrigerator: AED 100 per unit without the fridge rule, AED 60 with it',
+      },
+    ],
+    detailTruncated: false,
+  },
   tierEffect: { lines: 40, differing: 20, workbook: 8995, invoice: 8060.75, line: 8561.75 },
   figures: { workbook: 93617, portal },
 });
@@ -275,6 +295,11 @@ test('Rate card saves the installation-only tier basis and keeps the fridge sett
   await expect(page.getByLabel(/As booked \(workbook\)/)).toBeChecked();
   await expect(page.locator('[data-rp-box]').getByText('983.00').first()).toBeVisible();
   await expect(page.locator('[data-rp-box]').getByText('Every line that changes')).toBeVisible();
+  // Modification #335: the lines the new fridge rule changes are listed beside the older rows.
+  await expect(page.locator('[data-fridge-box]').getByText('New fridge rule')).toBeVisible();
+  await expect(page.locator('[data-fridge-box]').getByText('16101900')).toBeHidden();
+  await page.locator('[data-fridge-box] summary').click();
+  await expect(page.locator('[data-fridge-box]').getByText('16101900')).toBeVisible();
   await page.getByLabel(/Current rates/).check();
   await page.locator('[data-rp-save]').click();
   await expect(page.getByText(/Older rows are now re-priced at current rates/)).toBeVisible();
