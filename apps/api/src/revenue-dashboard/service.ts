@@ -12,6 +12,7 @@ import {
   saveRateOverrides,
   getFridgeLogic,
   saveFridgeLogic,
+  saveCalcFingerprint,
 } from '../../../../packages/db/src/revenue-rate-overrides.js';
 import {
   computeRevenue,
@@ -40,6 +41,8 @@ import {
   transportTotals,
 } from '../../../../packages/db/src/revenue-transport-rules.js';
 import { createHash, randomUUID } from 'node:crypto';
+import { CHANGELOG } from '../changelog/changelog-data.js';
+import { buildFingerprint, changedParts, describeChange, type Fingerprint } from './fingerprint.js';
 import type { Pool, PoolClient } from 'pg';
 import {
   type DandiPricingInput,
@@ -127,6 +130,8 @@ export const MAX_WORKBOOK_BYTES = 40 * 1024 * 1024;
 
 export function createRevenueDashboardService(pool: Pool) {
   const pricing = createPricingConfigService(pool);
+  // Check once when the API starts, so the first person to open the dashboard after a release sees fresh figures.
+  if (process.env.NODE_ENV !== 'test') setTimeout(() => void ensureFresh(), 5000).unref();
   async function importWorkbook(
     kindInput: unknown,
     file: UploadedWorkbook,
@@ -241,6 +246,7 @@ export function createRevenueDashboardService(pool: Pool) {
 
   async function summary(query: Record<string, unknown>) {
     const filters = revenueFilterQuerySchema.parse(query);
+    await ensureFresh();
     const client = await pool.connect();
     try {
       const batch = await findActiveBatch(client, 'revenue');
@@ -1282,7 +1288,69 @@ export function createRevenueDashboardService(pool: Pool) {
       .map(({ id, revenue: r }) => ({ id, revenue: r }));
     await applyTransportRevenue(client, batchId, updates);
     await markRateOverridesApplied(client, batchId);
+    // Remember what the figures were calculated from, so a later change is noticed (modification #339).
+    await saveCalcFingerprint(client, batchId, await currentFingerprint(client));
     return { unmatched, invoices: 0 };
+  }
+
+  /** Everything that decides the stored figures: release, Pricing Masters, fridge settings, locked rates, transport rules. */
+  async function currentFingerprint(client: PoolClient): Promise<Fingerprint> {
+    const { updatedAt: _a, updatedByName: _b, ...fridge } = await getFridgeLogic(client);
+    const { payload: rates } = await getRateOverrides(client);
+    const { dailyCap, deliveryOnlyCap, mixedInvoiceTransport, maxTrips } =
+      await getTransportRules(client);
+    return buildFingerprint({
+      release: Math.max(0, ...CHANGELOG.map((e) => e.id)),
+      masters: (await pricing.get('dandi_pricing')).payload,
+      fridge,
+      rates,
+      transport: { dailyCap, deliveryOnlyCap, mixedInvoiceTransport, maxTrips },
+    });
+  }
+
+  let freshening: Promise<void> | null = null;
+  /**
+   * Recalculates the active batch once when a release, Pricing Masters, fridge settings, locked rates or
+   * transport rules changed since the last recalculation (modification #339). Never throws: the dashboard
+   * must open even when this fails, and the manual Save & recalculate still works.
+   */
+  function ensureFresh(): Promise<void> {
+    if (freshening) return freshening;
+    freshening = (async () => {
+      try {
+        await withTransaction(pool, async (client) => {
+          const got = await client.query<{ ok: boolean }>(
+            'SELECT pg_try_advisory_xact_lock(339001) AS ok',
+          );
+          if (!got.rows[0]?.ok) return;
+          const batch = await findActiveBatch(client, 'revenue');
+          if (!batch) return;
+          const saved = (await batchSummary(client, batch.id)).calcFingerprint as
+            Fingerprint | undefined;
+          const now = await currentFingerprint(client);
+          const changed = changedParts(saved, now);
+          if (!changed.length) return;
+          const applied = await applyRulesToBatch(client, batch.id);
+          await insertAuditEvent(client, {
+            actorProfileId: null,
+            action: 'revenue_dashboard.auto_recalculated',
+            targetType: 'revenue_import_batch',
+            targetId: String(batch.id),
+            metadata: {
+              reason: describeChange(changed),
+              changed,
+              first: !saved,
+              unmatched: applied.unmatched,
+            },
+          });
+        });
+      } catch (error) {
+        console.error('Automatic recalculation of the revenue dashboard failed', error);
+      } finally {
+        freshening = null;
+      }
+    })();
+    return freshening;
   }
 
   const rulesInputSchema = z.object({
