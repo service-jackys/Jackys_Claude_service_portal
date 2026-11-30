@@ -480,7 +480,8 @@ export async function revenueDandiInvoiceLines(
   invoice: string,
 ) {
   const rows = await client.query(
-    `SELECT ${lineColumns}, pricing FROM revenue_lines
+    `SELECT ${lineColumns}, COALESCE(workbook_revenue, revenue)::float8 AS "workbookRevenue", pricing
+     FROM revenue_lines
      WHERE batch_id = $1 AND upper(btrim(inv_del_no)) = upper(btrim($2))
        AND upper(job_type) IN ('CSIDI', 'CSIDO', 'CSIII')
      ORDER BY source_row, id`,

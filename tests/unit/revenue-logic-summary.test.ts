@@ -181,3 +181,35 @@ test('CSIDI tier and batch rate use the invoice total; transport sits on the fir
   assert.match(ex.notes[0] ?? '', /5 delivery \+ installation units.*batch rate.*2–5 units: 5%/);
   assert.match(ex.notes[1] ?? '', /AED 60 is charged once.*first/);
 });
+
+test('a trip left uncharged by the daily cap is explained, not blamed on the workbook row', () => {
+  const rules = { ...rulesOfBatch(batch), logicVersion: 3 as const };
+  const pricing = {
+    applianceCategory: 'Freestanding Refrigerator',
+    baseUnitRate: 60,
+    netUnitRate: 57,
+    discountRate: 0.05,
+    transportCharge: 0,
+    invoiceCsidiQty: 2,
+    invoiceHasCsido: false,
+    firstOfType: true,
+    crewSize: 2,
+    city: 'DXB',
+    before: {},
+  } as never;
+  const row = line({
+    jobType: 'CSIDI',
+    invDelNo: '16101431',
+    qty: 2,
+    unitPrice: 57,
+    revenue: 114,
+    pricing,
+  });
+  const without = buildWorkedExample(rules, '16101431', [row]);
+  assert.match(without.lines[0]?.check ?? '', /transport is missing/);
+  const capped = buildWorkedExample(rules, '16101431', [row], 60);
+  assert.match(capped.lines[0]?.check ?? '', /daily trip cap/);
+  assert.equal(capped.lines[0]?.checkCause, 'Daily trip cap');
+  assert.ok(capped.notes.some((n) => /daily trip cap leaves it uncharged/.test(n)));
+  assert.equal(capped.total, 114);
+});
