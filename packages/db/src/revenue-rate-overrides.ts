@@ -55,6 +55,20 @@ export async function markRateOverridesApplied(client: Q, batchId: string | numb
   );
 }
 
+/** Fingerprint saved with the batch at its last recalculation (modification #339). Lives in the batch summary, no migration. */
+export async function saveCalcFingerprint(
+  client: Q,
+  batchId: string | number,
+  fingerprint: unknown,
+) {
+  await client.query(
+    `UPDATE revenue_import_batches
+        SET summary = jsonb_set(COALESCE(summary, '{}'::jsonb), '{calcFingerprint}', $2::jsonb, true)
+      WHERE id = $1`,
+    [batchId, JSON.stringify(fingerprint)],
+  );
+}
+
 export interface RateLine {
   id: string;
   jobType: string;

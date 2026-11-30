@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 339,
+    "title": "Service Revenue Dashboard: figures recalculate by themselves after a release or a settings change",
+    "area": "Revenue",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard (all tabs and the export).",
+    "changes": [
+      "What changed: The dashboard keeps a calculated revenue figure on every line, and until now it only refreshed when the workbook was uploaded or Save & recalculate was pressed on the Rate card. After a code release, or a change in Pricing…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/fingerprint.ts (new), service.ts, packages/db/src/revenue-rate-overrides.ts, tests/unit/revenue-fingerprint.test.ts…"
+  },
+  {
     "id": 338,
     "title": "Service Revenue Dashboard: discount tiers above the workbook's last row follow the portal",
     "area": "Revenue",

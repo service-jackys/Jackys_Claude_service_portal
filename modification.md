@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #339 — Service Revenue Dashboard: figures recalculate by themselves after a release or a settings change
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull and restart the API (backend). No migration. The master Excel is not changed.
+- **Scope:** Service Revenue Dashboard (all tabs and the export).
+
+**What changed.** The dashboard keeps a calculated revenue figure on every line, and until now it only refreshed when the workbook was uploaded or Save & recalculate was pressed on the Rate card. After a code release, or a change in Pricing Masters (discount tiers, flat rates), the stored figures stayed old until someone remembered to press the button. Each recalculation now saves a fingerprint of what it was calculated from: the latest release number, the Pricing Masters, the fridge and re-price settings, the locked custom rates and the transport rules. When the API starts, and whenever the dashboard is opened, the portal compares that fingerprint with the current one; if anything differs it recalculates the active workbook once and writes an audit entry (revenue_dashboard.auto_recalculated) saying which of the five changed. If nothing changed it does nothing. A batch recalculated before this release has no fingerprint, so it recalculates once on the first open after this release. Save & recalculate on the Rate card stays for forcing it. If the automatic run fails, the dashboard still opens and the error is logged.
+
+**Files.** apps/api/src/revenue-dashboard/fingerprint.ts (new), service.ts, packages/db/src/revenue-rate-overrides.ts, tests/unit/revenue-fingerprint.test.ts, tests/integration/revenue-auto-recalculate.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #338 — Service Revenue Dashboard: discount tiers above the workbook's last row follow the portal
 
 - **Date:** 2026-11-30
