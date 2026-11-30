@@ -33,6 +33,33 @@ export async function workbookDandiLines(
   return result.rows;
 }
 
+export type WorkbookDandiCauseRow = {
+  invDelNo: string | null;
+  jobType: string;
+  category: string | null;
+  portal: number;
+  workbook: number;
+};
+
+/** Per line: the dashboard (portal) revenue next to the workbook's own, to say why a delivery note differs. */
+export async function workbookDandiCauseLines(
+  client: PoolClient,
+  batchId: string,
+  month: string,
+): Promise<WorkbookDandiCauseRow[]> {
+  const result = await client.query<WorkbookDandiCauseRow>(
+    `SELECT inv_del_no AS "invDelNo", upper(job_type) AS "jobType",
+            pricing->>'applianceCategory' AS category,
+            revenue::float8 AS portal, COALESCE(workbook_revenue, revenue)::float8 AS workbook
+     FROM revenue_lines
+     WHERE batch_id = $1 AND upper(job_type) IN ('CSIDI', 'CSIDO', 'CSIII')
+       AND year IS NOT NULL AND month_no BETWEEN 1 AND 12
+       AND make_date(year, month_no, 1) = ($2 || '-01')::date`,
+    [batchId, month],
+  );
+  return result.rows;
+}
+
 export type PortalDandiJobRow = {
   id: string;
   reference: string;

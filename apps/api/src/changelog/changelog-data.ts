@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 337,
+    "title": "Compare with Excel: each differing note says why it differs",
+    "area": "General",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service desk → Delivery & Installation → Compare with Excel, monthly comparison.",
+    "changes": [
+      "What changed: Every note marked \"differs\" now ends with a line \"Why: ...\" that splits the difference (portal minus Excel) by cause, and the same split is returned as causes on the row. Causes: New fridge rule (fridge lines the portal…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/dandi-jobs/compare.ts, apps/api/src/dandi-jobs/jobs-service.ts, packages/db/src/di-compare.ts, tests/unit/dandi-compare.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 336,
     "title": "Compare with Excel: the Excel side now shows the workbook's own figure, and the daily trip cap is respected",
     "area": "Revenue",
