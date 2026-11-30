@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 333,
+    "title": "Rate card Rates tab: transport rows no longer show as categories",
+    "area": "Pricing & rates",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue dashboard, Rate card → Rates (Delivery + installation CSIDI and Installation only CSIII tables).",
+    "changes": [
+      "What changed: The CSIDI and CSIII tables listed four extra rows (REGIONAL TRANSPORT, Round Trip (AED), 60, 90) with 0.00 rates. They were never rates. The workbook's category list (column J) used to end at a blank row; the new Dishwasher…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/parser.ts, tests/unit/revenue-workbook.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 332,
     "title": "Overview top card: Excel figure, portal figure and the difference",
     "area": "Portal look & feel",

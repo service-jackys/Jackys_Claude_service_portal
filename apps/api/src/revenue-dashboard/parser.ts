@@ -301,6 +301,9 @@ function readPricingMaster(sheet: ExcelJS.Worksheet | undefined): PricingMaster 
   for (let r = 19; r <= 30; r += 1) {
     const category = text(cell(r, 10));
     if (!category) break;
+    // Once the Dishwasher row filled the blank row under the category master, the transport block
+    // (REGIONAL TRANSPORT, Round Trip (AED), 60, 90) follows straight on: it is not a category.
+    if (/transport|round trip/i.test(category) || /^\d+(\.\d+)?$/.test(category)) break;
     categories.push({
       category,
       batchRate: num(cell(r, 11)),
