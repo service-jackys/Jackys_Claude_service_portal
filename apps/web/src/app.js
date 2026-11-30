@@ -31142,6 +31142,65 @@ ${bodyHtml}
               '</details>'
             : '<small>No older row differs from the current rates, so nothing would change.</small>') +
           '</div></div>';
+        // New fridge rule (modification #335): the lines it changes, next to the older-row re-price above.
+        const fe = data.fridgeEffect;
+        if (fe) {
+          const sign = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + rdMoney2(Math.abs(v));
+          const cls = (v) => (v < 0 ? 'neg' : v > 0 ? 'pos' : '');
+          html +=
+            '<div class="rc-box" data-fridge-box><div class="rc-box-head"><b>New fridge rule' +
+            tip(
+              'The invoice total of fridge units decides whether every fridge on it gets the batch rate or the market rate, with capacity and plug rules. Only the portal changes; the Excel workbook is never touched. The rule itself is on the Fridge pricing tab.',
+            ) +
+            '</b><span>portal only: the master workbook and its locked rows are not changed</span></div>' +
+            '<div class="fl-body" style="display:grid;gap:10px">' +
+            (fe.lines
+              ? '<div class="rc-sum"><div class="rc-kpi"><small>Lines changed</small><b>' +
+                fe.lines +
+                '</b></div><div class="rc-kpi"><small>Units</small><b>' +
+                fe.units +
+                '</b></div><div class="rc-kpi"><small>Change in revenue</small><b class="' +
+                cls(fe.change) +
+                '">' +
+                sign(fe.change) +
+                '</b></div></div>' +
+                '<details class="rc-lines"><summary>Every line the fridge rule changes (' +
+                fe.lines +
+                ')</summary><div class="rc-scroll"><table class="rc-table"><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Type</th><th>Category</th><th class="rc-num">Qty</th><th class="rc-num">Without rule</th><th class="rc-num">With rule</th><th class="rc-num rc-chg">Change</th><th>Why</th></tr></thead><tbody>' +
+                (fe.detail || [])
+                  .map(
+                    (x) =>
+                      '<tr><td>' +
+                      e(x.date || '') +
+                      '</td><td>' +
+                      e(x.invoice || '') +
+                      '</td><td>' +
+                      e(x.customer || '') +
+                      '</td><td>' +
+                      e(x.jobType) +
+                      '</td><td>' +
+                      e(String(x.category).replace('Freestanding ', '')) +
+                      '</td><td class="rc-num">' +
+                      x.qty +
+                      '</td><td class="rc-num">' +
+                      rdMoney2(x.before) +
+                      '</td><td class="rc-num">' +
+                      rdMoney2(x.after) +
+                      '</td><td class="rc-num rc-chg ' +
+                      cls(x.change) +
+                      '">' +
+                      sign(x.change) +
+                      '</td><td class="rc-why-cell">' +
+                      e(x.why) +
+                      '</td></tr>',
+                  )
+                  .join('') +
+                '</tbody></table></div>' +
+                (fe.detailTruncated ? '<small>Showing the first 1,000 lines.</small>' : '') +
+                '</details>'
+              : '<small>The fridge rule does not change any line, so nothing differs.</small>') +
+            '</div></div>';
+        }
       }
       html += '<!--SEC:rates-->';
       if (data.repriceEffect && data.fridgeLogic && data.fridgeLogic.repriceOlder && !editing) {
@@ -31350,8 +31409,13 @@ ${bodyHtml}
         [
           'older',
           'Portal overrides',
-          data.repriceEffect && data.repriceEffect.lines
-            ? '<i>' + data.repriceEffect.lines + ' lines</i>'
+          (data.repriceEffect ? data.repriceEffect.lines || 0 : 0) +
+            (data.fridgeEffect ? data.fridgeEffect.lines || 0 : 0) >
+          0
+            ? '<i>' +
+              ((data.repriceEffect ? data.repriceEffect.lines || 0 : 0) +
+                (data.fridgeEffect ? data.fridgeEffect.lines || 0 : 0)) +
+              ' lines</i>'
             : '',
         ],
         ['impact', 'Impact', ''],
