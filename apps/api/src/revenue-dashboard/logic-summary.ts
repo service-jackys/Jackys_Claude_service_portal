@@ -386,7 +386,23 @@ function withDishwasher(rules: PricingRules): PricingRules {
 
 export function rulesOfBatch(batch: ImportBatch): PricingRules {
   const stored = (batch.summary as { pricingRules?: PricingRules }).pricingRules;
-  return withDishwasher(stored?.deliveryInstall ? stored : DEFAULT_PRICING_RULES);
+  return withDishwasher(
+    stored?.deliveryInstall ? withoutTransportRows(stored) : DEFAULT_PRICING_RULES,
+  );
+}
+
+/**
+ * Workbooks uploaded before the category reader learned to stop at the transport block stored
+ * REGIONAL TRANSPORT, Round Trip (AED), 60 and 90 as categories. Drop them when reading a stored batch.
+ */
+function withoutTransportRows(rules: PricingRules): PricingRules {
+  const clean = (m: PricingRules['deliveryInstall']) => ({
+    ...m,
+    categories: m.categories.filter(
+      (c) => !/transport|round trip/i.test(c.category) && !/^\d+(\.\d+)?$/.test(c.category.trim()),
+    ),
+  });
+  return { ...rules, deliveryInstall: clean(rules.deliveryInstall), install: clean(rules.install) };
 }
 
 export function buildLogicSummary(

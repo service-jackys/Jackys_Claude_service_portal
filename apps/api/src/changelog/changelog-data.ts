@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 334,
+    "title": "Rate card: transport rows also hidden for workbooks already uploaded",
+    "area": "Revenue",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue dashboard, Rate card → Rates.",
+    "changes": [
+      "What changed: #333 fixed the reader, but a workbook uploaded earlier keeps its rates as they were read at upload time, so the four extra rows (REGIONAL TRANSPORT, Round Trip (AED), 60, 90) were still saved and still showed. The Rate card…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/logic-summary.ts, tests/unit/revenue-logic-summary.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 333,
     "title": "Rate card Rates tab: transport rows no longer show as categories",
     "area": "Pricing & rates",

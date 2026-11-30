@@ -181,3 +181,35 @@ test('CSIDI tier and batch rate use the invoice total; transport sits on the fir
   assert.match(ex.notes[0] ?? '', /5 delivery \+ installation units.*batch rate.*2–5 units: 5%/);
   assert.match(ex.notes[1] ?? '', /AED 60 is charged once.*first/);
 });
+
+test('a batch stored before the reader fix does not show transport rows as categories', () => {
+  const dirtyNames = [
+    'Refrigerator',
+    'Default',
+    'REGIONAL TRANSPORT',
+    'Round Trip (AED)',
+    '60',
+    '90',
+  ];
+  const categories = dirtyNames.map((category) => ({
+    category,
+    batchRate: 60,
+    standardRate: 100,
+    minimumRate: 35,
+  }));
+  const base = rulesOfBatch(batch);
+  const stored = {
+    ...base,
+    deliveryInstall: { ...base.deliveryInstall, categories },
+    install: { ...base.install, categories },
+  };
+  const rules = rulesOfBatch({ summary: { pricingRules: stored } } as unknown as typeof batch);
+  for (const m of [rules.deliveryInstall, rules.install]) {
+    const names = m.categories.map((c) => c.category);
+    assert.ok(names.includes('Refrigerator') && names.includes('Default'));
+    assert.deepEqual(
+      names.filter((n) => /transport|round trip/i.test(n) || /^\d+$/.test(n)),
+      [],
+    );
+  }
+});

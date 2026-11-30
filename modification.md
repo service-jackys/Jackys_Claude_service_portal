@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #334 — Rate card: transport rows also hidden for workbooks already uploaded
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull and restart the API (backend). No migration, no re-upload.
+- **Scope:** Service Revenue dashboard, Rate card → Rates.
+
+**What changed.** #333 fixed the reader, but a workbook uploaded earlier keeps its rates as they were read at upload time, so the four extra rows (REGIONAL TRANSPORT, Round Trip (AED), 60, 90) were still saved and still showed. The Rate card, Logic applied and the reports now drop those rows when they read a stored upload, so nothing needs re-uploading. No rate or revenue figure changes.
+
+**Files.** apps/api/src/revenue-dashboard/logic-summary.ts, tests/unit/revenue-logic-summary.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #333 — Rate card Rates tab: transport rows no longer show as categories
 
 - **Date:** 2026-11-30
