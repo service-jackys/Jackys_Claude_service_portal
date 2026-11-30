@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #333 — Rate card Rates tab: transport rows no longer show as categories
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull and restart the API (backend parser). No migration. Then re-upload the master workbook (or press recalculate) so the Rate card re-reads it.
+- **Scope:** Service Revenue dashboard, Rate card → Rates (Delivery + installation CSIDI and Installation only CSIII tables).
+
+**What changed.** The CSIDI and CSIII tables listed four extra rows (REGIONAL TRANSPORT, Round Trip (AED), 60, 90) with 0.00 rates. They were never rates. The workbook's category list (column J) used to end at a blank row; the new Dishwasher row filled that blank, so the reader ran on into the transport block directly below. The reader now stops at the transport block. The real transport charges still show in their own "Once-per-invoice transport" card. No rate, discount or revenue figure changed.
+
+**Files.** apps/api/src/revenue-dashboard/parser.ts, tests/unit/revenue-workbook.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #332 — Overview top card: Excel figure, portal figure and the difference
 
 - **Date:** 2026-11-27

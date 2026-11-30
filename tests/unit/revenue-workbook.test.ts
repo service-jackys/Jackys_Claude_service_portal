@@ -104,6 +104,8 @@ async function buildWorkbook(options: {
   mixedRule?: boolean;
   rows: CsidiRow[];
   csidoRate?: number;
+  /** The 27 Nov 2026 master: a Dishwasher row, with the transport block directly under the categories. */
+  dishwasher?: boolean;
 }): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
 
@@ -139,6 +141,17 @@ async function buildWorkbook(options: {
     ['Freestanding Cooker', 70, 80, 35],
     ['Default', 60, 60, 35],
   ]);
+  if (options.dishwasher) {
+    for (const name of ['Del+Install Pricing', 'Install Pricing']) {
+      const sheet = wb.getWorksheet(name)!;
+      sheet.getCell(23, 10).value = 'Dishwasher';
+      sheet.getCell(23, 11).value = 60;
+      sheet.getCell(23, 12).value = 100;
+      sheet.getCell(23, 13).value = 35;
+      sheet.getCell(24, 10).value = 'REGIONAL TRANSPORT';
+      sheet.getCell(25, 10).value = 'Round Trip (AED)';
+    }
+  }
   if (options.invoiceLevel) {
     const guide = wb.addWorksheet('Pricing Logic Guide');
     if (options.mixedRule) guide.getCell('A35').value = 'CSIDO Revenue \u2014 Mixed';
@@ -529,4 +542,22 @@ test('without the mixed-invoice rule in the Guide a CSIDO line stays at the flat
   assert.equal(parsed.pricingRules.csidoMixedRegional, undefined);
   const causes = lines.filter((x) => x.line.jobType === 'CSIDO').map((x) => x.e.diffCause);
   assert.deepEqual(causes, ['CSIDO flat charge', 'CSIDO flat charge', '']);
+});
+
+test('the category master stops before the transport block, so no transport rows appear as categories', async () => {
+  const parsed = await parseRevenueWorkbook(
+    await buildWorkbook({ invoiceLevel: true, dishwasher: true, rows: MIXED_ROWS }),
+  );
+  for (const master of [parsed.pricingRules.deliveryInstall, parsed.pricingRules.install]) {
+    assert.deepEqual(
+      master.categories.map((c) => c.category),
+      [
+        'Freestanding Refrigerator',
+        'Freestanding Washing Machine',
+        'Freestanding Cooker',
+        'Default',
+        'Dishwasher',
+      ],
+    );
+  }
 });
