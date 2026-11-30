@@ -85,7 +85,13 @@ import {
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import { buildBudgetWorkbook, buildRevenueSourceWorkbook } from './download.js';
 import { buildRevenueReportWorkbook } from './export.js';
-import { applyFlatRates, priceInstallLine, type PricingRules } from './pricing-logic.js';
+import {
+  applyDandiMasters,
+  applyFlatRates,
+  applyPortalTiers,
+  priceInstallLine,
+  type PricingRules,
+} from './pricing-logic.js';
 import {
   buildLogicSummary,
   buildWorkedExample,
@@ -431,6 +437,7 @@ export function createRevenueDashboardService(pool: Pool) {
         exceptions: await revenueExceptions(client, batch.id, filters),
         lines: await revenueExportLines(client, batch.id, filters),
         flatRates: ((await pricing.get('dandi_pricing')).payload as DandiPricingInput).flatRates,
+        dandiModes: ((await pricing.get('dandi_pricing')).payload as DandiPricingInput).modes,
         ...(await tripDetails(client, batch.id)),
         transportRules: await exportTransportRules(client),
         customRates: (await customRatesSummary(client, true)) ?? undefined,
@@ -579,7 +586,7 @@ export function createRevenueDashboardService(pool: Pool) {
           })[]
         ).filter((r) => types.has(r.jobType));
         if (raw.length) {
-          const rules = applyFlatRates(rulesOfBatch(batch!), dandi.flatRates);
+          const rules = applyDandiMasters(rulesOfBatch(batch!), dandi);
           const set = raw.map((r) =>
             toLogicLine({
               ...r,
@@ -826,7 +833,7 @@ export function createRevenueDashboardService(pool: Pool) {
         workbookRevenue?: unknown;
       })[];
       const dandi = (await pricing.get('dandi_pricing')).payload as DandiPricingInput;
-      const rules = applyFlatRates(rulesOfBatch(batch), dandi.flatRates);
+      const rules = applyDandiMasters(rulesOfBatch(batch), dandi);
       const transport = await exampleTransport(client, batch.id, invoices);
       const tierBasis = (await getFridgeLogic(client)).installTierBasis;
       const fridgeInfo = (await exportFridgeLogic(client, String(batch.id)))?.byLine;
@@ -1199,7 +1206,12 @@ export function createRevenueDashboardService(pool: Pool) {
     const lines = await listRateLines(client, batchId);
     const transportLines = await listTransportLines(client, batchId);
     const sheetRows = await listSheetRows(client, batchId, 'CSIDI');
-    const base = rulesOfBatch({ summary: await batchSummary(client, batchId) } as never);
+    const dandi = (await pricing.get('dandi_pricing')).payload as DandiPricingInput;
+    // The workbook's discount table ends at its last row; the portal's tiers above it apply (workbook untouched).
+    const base = applyPortalTiers(
+      rulesOfBatch({ summary: await batchSummary(client, batchId) } as never),
+      dandi.modes,
+    );
     const tierBasis = (await getFridgeLogic(client)).installTierBasis;
     return {
       inputs: {

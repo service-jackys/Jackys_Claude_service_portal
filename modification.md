@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #338 — Service Revenue Dashboard: discount tiers above the workbook's last row follow the portal
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull, restart the API (backend), then press Save & recalculate on the Rate card once. No migration. The master Excel is not changed.
+- **Scope:** Service Revenue Dashboard (all tabs and the export), Compare with Excel.
+
+**What changed.** The master workbook's volume-discount table ends at 41-50 units at 25%, while the portal's Pricing Masters (D+I Admin Entry) now go to 91-100 units at 35%. For an invoice with more delivery + installation or installation-only units than the workbook's last tier, the dashboard used the workbook's last tier (25%); it now reads the portal's tier for that quantity (51-60 27%, 61-70 29%, 71-80 31%, 81-90 33%, 91-100 35%), the same as job entry. Every tier the workbook holds, up to 50 units, stays exactly as it is, and the workbook figure of each line is unchanged. If the workbook's table already reaches further, nothing is added. Applies to the revenue calculation, Rate card, Logic applied, Compare with Excel and the export. A line affected shows as a portal-rule difference from Excel.
+
+**Files.** apps/api/src/revenue-dashboard/pricing-logic.ts, service.ts, logic-summary.ts, export.ts, apps/api/src/dandi-jobs/jobs-service.ts, tests/unit/portal-tiers-above-workbook.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #337 — Compare with Excel: each differing note says why it differs
 
 - **Date:** 2026-11-30

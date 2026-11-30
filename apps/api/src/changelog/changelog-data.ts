@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 338,
+    "title": "Service Revenue Dashboard: discount tiers above the workbook's last row follow the portal",
+    "area": "Revenue",
+    "date": "2026-11-30",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard (all tabs and the export), Compare with Excel.",
+    "changes": [
+      "What changed: The master workbook's volume-discount table ends at 41-50 units at 25%, while the portal's Pricing Masters (D+I Admin Entry) now go to 91-100 units at 35%. For an invoice with more delivery + installation or…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/pricing-logic.ts, service.ts, logic-summary.ts, export.ts, apps/api/src/dandi-jobs/jobs-service.ts, tests/unit/portal-tiers-above-workbook.test.ts, modification.md…"
+  },
+  {
     "id": 337,
     "title": "Compare with Excel: each differing note says why it differs",
     "area": "General",

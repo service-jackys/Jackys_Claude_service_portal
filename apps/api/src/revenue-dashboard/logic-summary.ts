@@ -1,6 +1,7 @@
 import type { DandiPricingInput } from '../../../../packages/contracts/src/index.js';
 import type { ImportBatch } from '../../../../packages/db/src/revenue-dashboard.js';
 import {
+  applyDandiMasters,
   applyFlatRates,
   csidoFlatCharge,
   DEFAULT_PRICING_RULES,
@@ -105,7 +106,7 @@ export type MasterRates = {
 // Admin Entry (#114) and replace the uploaded workbook's values everywhere the
 // logic is shown.
 export function masterRates(dandi: DandiPricingInput, workbookRules: PricingRules): MasterRates {
-  const rules = applyFlatRates(workbookRules, dandi.flatRates);
+  const rules = applyDandiMasters(workbookRules, dandi);
   const names = {
     fridge: 'Freestanding Refrigerator',
     washer: 'Freestanding Washing Machine',
@@ -413,7 +414,7 @@ export function buildLogicSummary(
   lines: LogicSummaryLine[],
   dandi: DandiPricingInput,
 ): LogicSummary {
-  const rules = applyFlatRates(rulesOfBatch(batch), dandi.flatRates);
+  const rules = applyDandiMasters(rulesOfBatch(batch), dandi);
   const describe = new Map(rules.rates.map((r) => [r.jobType, r.description]));
   const invoicesOf = (set: LogicSummaryLine[]) =>
     new Set(set.map((l) => l.invDelNo).filter(Boolean)).size;

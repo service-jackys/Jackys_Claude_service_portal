@@ -60,7 +60,7 @@ import {
   rulesOfBatch,
   type LogicSummaryLine,
 } from '../revenue-dashboard/logic-summary.js';
-import { applyFlatRates } from '../revenue-dashboard/pricing-logic.js';
+import { applyDandiMasters } from '../revenue-dashboard/pricing-logic.js';
 import { createPricingConfigService } from '../pricing-config/service.js';
 import { engineMasterFromDandi } from './pricing-engine.js';
 import { PLUG_ITEM_CODE } from '../revenue-dashboard/fridge-scenario.js';
@@ -763,7 +763,7 @@ export function createDiJobService(pool: Pool) {
         revenue: Number((l as { workbookRevenue?: unknown }).workbookRevenue ?? l.revenue ?? 0),
         originalJobValue: Number(l.originalJobValue ?? 0),
       }));
-      const rules = applyFlatRates(rulesOfBatch(batch), dandi.flatRates);
+      const rules = applyDandiMasters(rulesOfBatch(batch), dandi);
       const excel = logicLines.length
         ? buildWorkedExample(
             rules,
