@@ -76,6 +76,50 @@ export function applyFlatRates(
   return { ...rules, rates };
 }
 
+/** The portal's own discount tiers (Pricing Masters), per mode: D+I Admin Entry's `modes`. */
+type PortalTierModes = Record<
+  'dandi' | 'install',
+  { discounts: { min: number; max: number; label: string; rate: number }[] }
+>;
+
+/**
+ * The master workbook's discount table ends at its last row (for example 41-50 units at 25%), while the portal's
+ * Pricing Masters can go further (51-100 units up to 35%). The workbook stays untouched; an invoice with more
+ * units than the workbook's last tier reads the portal's tier for that quantity. Every tier the workbook
+ * holds, and its figure, stays as it is.
+ */
+export function applyPortalTiers(
+  rules: PricingRules,
+  modes: PortalTierModes | undefined,
+): PricingRules {
+  if (!modes) return rules;
+  const extend = (
+    master: PricingMaster,
+    mode: PortalTierModes['dandi'] | undefined,
+  ): PricingMaster => {
+    if (!mode || !master.discounts.length) return master;
+    const last = Math.max(...master.discounts.map((d) => d.maximum));
+    const extra = mode.discounts
+      .filter((t) => t.min > last)
+      .sort((a, b) => a.min - b.min)
+      .map((t) => ({ minimum: t.min, maximum: t.max, tier: t.label, discount: t.rate }));
+    return extra.length ? { ...master, discounts: [...master.discounts, ...extra] } : master;
+  };
+  return {
+    ...rules,
+    deliveryInstall: extend(rules.deliveryInstall, modes.dandi),
+    install: extend(rules.install, modes.install),
+  };
+}
+
+/** The flat job rates and the tiers above the workbook's last row, both from the portal's D+I Admin Entry. */
+export function applyDandiMasters(
+  rules: PricingRules,
+  dandi: { flatRates?: Parameters<typeof applyFlatRates>[1]; modes?: PortalTierModes },
+): PricingRules {
+  return applyPortalTiers(applyFlatRates(rules, dandi.flatRates), dandi.modes);
+}
+
 // Values of the workbook as at revision 2 (3 Oct 2026). Used only when an
 // older import has no rules stored; flagged "built-in" on the Logic sheet.
 export const DEFAULT_PRICING_RULES: PricingRules = {

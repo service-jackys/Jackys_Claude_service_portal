@@ -4,6 +4,7 @@ import { buildLogicSheet, type LogicLine } from './logic-sheet.js';
 import { overlayRates, type RateSet } from './rate-overrides.js';
 import {
   applyFlatRates,
+  applyPortalTiers,
   DEFAULT_PRICING_RULES,
   enrichLine,
   type PricingRules,
@@ -36,6 +37,8 @@ export type RevenueReportData = {
   lines: Record<string, unknown>[];
   /** Flat job-type rates from D+I Admin Entry; they replace the workbook's. */
   flatRates?: Parameters<typeof applyFlatRates>[1];
+  /** The portal's own discount tiers (D+I Admin Entry modes); those above the workbook's last row apply. */
+  dandiModes?: Parameters<typeof applyPortalTiers>[1];
   /** Invoice -> transport charge the 2-trip daily cap leaves uncharged, under the saved rules. */
   cappedTrips?: Map<string, number>;
   /** Invoice -> its trip number within the salesperson's day (ranked by charge) and that day's trips. */
@@ -288,7 +291,10 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
   ex.getColumn(4).width = 90;
 
   const storedRules = (data.batch.summary as { pricingRules?: PricingRules }).pricingRules;
-  const ownRules = storedRules?.deliveryInstall ? storedRules : DEFAULT_PRICING_RULES;
+  const ownRules = applyPortalTiers(
+    storedRules?.deliveryInstall ? storedRules : DEFAULT_PRICING_RULES,
+    data.dandiModes,
+  );
   // With custom rates locked, the revenue in this report follows them, so the rules used to rebuild each
   // line (the "Workbook minus rules" columns) must follow them too; otherwise the rate change would show
   // up as a workbook error.
