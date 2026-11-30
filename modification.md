@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #337 — Compare with Excel: each differing note says why it differs
+
+- **Date:** 2026-11-30
+- **Status:** Code complete — pull and restart the API (backend). No migration.
+- **Scope:** Service desk → Delivery & Installation → Compare with Excel, monthly comparison.
+
+**What changed.** Every note marked "differs" now ends with a line "Why: ..." that splits the difference (portal minus Excel) by cause, and the same split is returned as `causes` on the row. Causes: **New fridge rule** (fridge lines the portal prices with the capacity and invoice-total rule), **Installation-only invoice tier** (only when the Rate card basis is "Whole invoice"), **Other portal rules** (for example older rows re-priced), **Daily trip cap** (the workbook leaves the trip uncharged, the job charges it) and **Job entered differently from the delivery note** (items, quantities or prices). The first three come from the dashboard figure of the note against the workbook's own; the last two from the job against the dashboard figure. Causes with no amount are left out. Figures and pricing are unchanged. This replaces the stale list of 26 differing notes: the screen now gives the live list with its causes.
+
+**Files.** apps/api/src/dandi-jobs/compare.ts, apps/api/src/dandi-jobs/jobs-service.ts, packages/db/src/di-compare.ts, tests/unit/dandi-compare.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #336 — Compare with Excel: the Excel side now shows the workbook's own figure, and the daily trip cap is respected
 
 - **Date:** 2026-11-30

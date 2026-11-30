@@ -36,6 +36,7 @@ import { allocateDiJobReference } from '../../../../packages/db/src/references.j
 import {
   channelReportingNames,
   portalDandiJobs,
+  workbookDandiCauseLines,
   workbookDandiLines,
 } from '../../../../packages/db/src/di-compare.js';
 import {
@@ -47,6 +48,7 @@ import {
   salesmanNameLookup,
 } from '../../../../packages/db/src/salesman-aliases.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { getFridgeLogic } from '../../../../packages/db/src/revenue-rate-overrides.js';
 import { getTransportRules } from '../../../../packages/db/src/revenue-transport-rules.js';
 import { listSheetRows } from '../../../../packages/db/src/workbook-sheets.js';
 import { computeTransport } from '../revenue-dashboard/transport-rules.js';
@@ -647,10 +649,12 @@ export function createDiJobService(pool: Pool) {
       }));
       const names = await salesmanNameLookup(client);
       const reporting = await channelReportingNames(client);
+      const causesOf = await differenceCauses(client, batch.id, month);
       const result = compareDandi(workbook, jobs, {
         month,
         resolveSalesman: (name) => names.get(name.trim().toLowerCase()) ?? name.trim(),
         reportingName: (channel) => reporting.get(channel.trim().toLowerCase()) ?? channel,
+        causesOf,
       });
       return {
         ...result,
@@ -659,6 +663,60 @@ export function createDiJobService(pool: Pool) {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Why a differing delivery note differs from the workbook (portal minus Excel), by cause. The dashboard's own
+   * figure for the note, next to the workbook's, gives the portal rules (fridge rule, installation-only invoice
+   * tier, anything else); the job's figure against the dashboard's gives the rest: the daily trip cap (the
+   * workbook leaves a trip uncharged, the job charges it) and anything entered differently on the job.
+   */
+  async function differenceCauses(client: PoolClient, batchId: string, month: string) {
+    const lines = await workbookDandiCauseLines(client, batchId, month);
+    const tierBasis = (await getFridgeLogic(client)).installTierBasis;
+    const isFridge = (category: string | null) =>
+      /FRIDGE|REFRIGERATOR|FREEZER/i.test(category ?? '');
+    type Acc = { dash: number; fridge: number; tier: number };
+    const byInvoice = new Map<string, Acc>();
+    for (const l of lines) {
+      const key = (l.invDelNo ?? '').trim().toUpperCase();
+      if (!key) continue;
+      const acc = byInvoice.get(key) ?? { dash: 0, fridge: 0, tier: 0 };
+      const delta = l.portal - l.workbook;
+      acc.dash += l.portal;
+      if (isFridge(l.category)) acc.fridge += delta;
+      else if (l.jobType === 'CSIII' && tierBasis === 'invoice') acc.tier += delta;
+      byInvoice.set(key, acc);
+    }
+    const sheet = await listSheetRows(client, batchId, 'CSIDI');
+    const capped = new Map<string, number>();
+    if (sheet.length) {
+      const rules = await getTransportRules(client);
+      for (const i of computeTransport(sheet, rules).invoices)
+        if (!i.charged && i.charge > 0)
+          capped.set(String(i.invoice).trim().toUpperCase(), i.charge);
+    }
+    return (key: string, excelTotal: number, portalTotal: number) => {
+      const acc = byInvoice.get(key.trim().toUpperCase());
+      if (!acc) return [];
+      const other = acc.dash - excelTotal - acc.fridge - acc.tier;
+      const jobGap = portalTotal - acc.dash;
+      const cap = capped.get(key.trim().toUpperCase()) ?? 0;
+      const capAmount = cap > 0 && jobGap > 0 ? Math.min(cap, jobGap) : 0;
+      return [
+        { label: 'New fridge rule', amount: acc.fridge },
+        { label: 'Installation-only invoice tier', amount: acc.tier },
+        { label: 'Other portal rules (for example older rows re-priced)', amount: other },
+        {
+          label: 'Daily trip cap (the workbook leaves the trip uncharged, the job charges it)',
+          amount: capAmount,
+        },
+        {
+          label: 'Job entered differently from the delivery note (items, quantities or prices)',
+          amount: jobGap - capAmount,
+        },
+      ];
+    };
   }
 
   /** The transport charge the daily trip cap left uncharged on this invoice, if it did (same rule as the Revenue Dashboard). */

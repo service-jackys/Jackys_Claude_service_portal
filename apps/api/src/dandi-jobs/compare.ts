@@ -46,6 +46,8 @@ export type CompareRow = {
   difference: number;
   jobs: { id: string; reference: string; serviceDate: string; matchedBy: string }[];
   notes: string[];
+  /** Why a differing note differs: portal minus Excel, split by cause. */
+  causes?: { label: string; amount: number }[];
 };
 
 export type CompareResult = {
@@ -76,6 +78,12 @@ export type CompareOptions = {
   resolveSalesman: (name: string) => string;
   /** Portal channel -> the name the workbook uses (reporting name). */
   reportingName: (channel: string) => string;
+  /** For a differing note: the causes of the difference (portal minus Excel), when they can be told. */
+  causesOf?: (
+    key: string,
+    excelTotal: number,
+    portalTotal: number,
+  ) => { label: string; amount: number }[];
 };
 
 const norm = (value: string | null | undefined): string => (value ?? '').trim().toUpperCase();
@@ -224,6 +232,24 @@ export function compareDandi(
       }
     }
     row.status = differs ? 'differs' : 'match';
+    if (differs && options.causesOf) {
+      const causes = options
+        .causesOf(group.key, row.excel!.total, row.portal.total)
+        .filter((c) => Math.abs(c.amount) > tolerance);
+      if (causes.length) {
+        row.causes = causes.map((c) => ({ label: c.label, amount: round2(c.amount) }));
+        row.notes.push(
+          'Why: ' +
+            row.causes
+              .map(
+                (c) =>
+                  `${c.label} ${c.amount > 0 ? '+' : '\u2212'}${Math.abs(c.amount).toFixed(2)}`,
+              )
+              .join('; ') +
+            '.',
+        );
+      }
+    }
     rows.push(row);
   }
 

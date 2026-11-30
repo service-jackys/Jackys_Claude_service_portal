@@ -149,3 +149,40 @@ test('other job types in the workbook are ignored and sub-fils differences are t
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0]!.status, 'match');
 });
+
+test('a differing note says why: causes are listed, zero causes are left out', () => {
+  const result = compareDandi(
+    [line({ revenue: 114 })],
+    [job({ types: { CSIDI: { qty: 2, revenue: 174 }, CSIDO: none, CSIII: none } })],
+    {
+      ...options,
+      causesOf: (key, excel, portal) => {
+        assert.equal(key, 'N1');
+        assert.equal(excel, 114);
+        assert.equal(portal, 174);
+        return [
+          { label: 'New fridge rule', amount: 0 },
+          { label: 'Daily trip cap', amount: 60 },
+        ];
+      },
+    },
+  );
+  const row = result.rows[0]!;
+  assert.equal(row.status, 'differs');
+  assert.deepEqual(row.causes, [{ label: 'Daily trip cap', amount: 60 }]);
+  assert.ok(row.notes.includes('Why: Daily trip cap +60.00.'));
+});
+
+test('a matching note gets no causes, even if a cause helper is given', () => {
+  let called = 0;
+  const result = compareDandi([line({})], [job({})], {
+    ...options,
+    causesOf: () => {
+      called += 1;
+      return [{ label: 'x', amount: 1 }];
+    },
+  });
+  assert.equal(result.rows[0]!.status, 'match');
+  assert.equal(called, 0);
+  assert.equal(result.rows[0]!.causes, undefined);
+});
