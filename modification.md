@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #343 — Logic applied: clubbed invoice table laid out cleanly
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — pull, restart the API, hard-refresh. No migration. The master Excel is not changed.
+- **Scope:** Service Revenue Dashboard, Logic applied, Worked example.
+
+**What changed.** The first version of the clubbed-invoice table (#342) squeezed "How it is priced" into a narrow column, because the credited amounts were added to that text and Salesman and Customer each took a column. Now one column, Salesman / customer, shows the salesman in bold with the customer small beneath it (customers shown only when the invoice has more than one). "How it is priced" is back to its original text and keeps a minimum width; the shared charge is shown only in the Credited to column and the Credited per salesman panel. Rows align at the top.
+
+**Files.** apps/api/src/revenue-dashboard/service.ts, apps/web/src/app.js, apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #342 — Logic applied: a clubbed invoice shows who the shared charge is credited to, line by line
 
 - **Date:** 2026-12-01

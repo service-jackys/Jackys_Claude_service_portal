@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 343,
+    "title": "Logic applied: clubbed invoice table laid out cleanly",
+    "area": "Invoices & billing",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard, Logic applied, Worked example.",
+    "changes": [
+      "What changed: The first version of the clubbed-invoice table (#342) squeezed \"How it is priced\" into a narrow column, because the credited amounts were added to that text and Salesman and Customer each took a column. Now one column…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/service.ts, apps/web/src/app.js, apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 342,
     "title": "Logic applied: a clubbed invoice shows who the shared charge is credited to, line by line",
     "area": "Invoices & billing",
