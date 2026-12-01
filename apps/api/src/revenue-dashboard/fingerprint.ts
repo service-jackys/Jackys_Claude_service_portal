@@ -3,7 +3,14 @@ import { createHash } from 'node:crypto';
 // Fingerprint of everything that decides the stored revenue figures (modification #339). When it differs
 // from the one saved at the last recalculation, the dashboard recalculates once by itself.
 
-export const FINGERPRINT_PARTS = ['release', 'masters', 'fridge', 'rates', 'transport'] as const;
+export const FINGERPRINT_PARTS = [
+  'release',
+  'masters',
+  'fridge',
+  'rates',
+  'transport',
+  'salesmen',
+] as const;
 export type FingerprintPart = (typeof FINGERPRINT_PARTS)[number];
 
 export interface Fingerprint {
@@ -37,6 +44,7 @@ export const PART_LABELS: Record<FingerprintPart, string> = {
   fridge: 'fridge or re-price settings',
   rates: 'locked custom rates',
   transport: 'transport rules',
+  salesmen: 'the Salesmen list or its spellings',
 };
 
 /** Which parts differ. A missing saved fingerprint (never recalculated since this feature) counts as everything. */

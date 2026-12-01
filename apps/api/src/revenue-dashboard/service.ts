@@ -42,6 +42,10 @@ import {
 } from '../../../../packages/db/src/revenue-transport-rules.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { CHANGELOG } from '../changelog/changelog-data.js';
+import {
+  remapRevenueSalesmen,
+  salesmanSignature,
+} from '../../../../packages/db/src/revenue-salesmen.js';
 import { buildFingerprint, changedParts, describeChange, type Fingerprint } from './fingerprint.js';
 import type { Pool, PoolClient } from 'pg';
 import {
@@ -361,6 +365,8 @@ export function createRevenueDashboardService(pool: Pool) {
   async function exportFridgeLogic(client: PoolClient, batchId: string) {
     const settings = await getFridgeLogic(client);
     if (!settings.enabled) return undefined;
+    // Salesman names follow the portal's Salesmen list, not the workbook's spelling (modification #346).
+    await remapRevenueSalesmen(client, batchId);
     const { inputs, base } = await loadRevenueInputs(client, batchId);
     const custom = parseRateSet((await getRateOverrides(client)).payload);
     const { lookup, plugQty } = await fridgeContext(client, batchId, inputs);
@@ -1054,7 +1060,11 @@ export function createRevenueDashboardService(pool: Pool) {
       if (i.charge === 0 && i.mixedSingle) status = 'mixed_off';
       else if (!t.rules.dailyCap) status = 'charged_no_cap';
       else status = i.charged ? 'charged' : 'over_cap';
-      if (i.shares.length > 1 && i.shares.some((x: { charged: boolean }) => x.charged) && i.shares.some((x: { charged: boolean }) => !x.charged))
+      if (
+        i.shares.length > 1 &&
+        i.shares.some((x: { charged: boolean }) => x.charged) &&
+        i.shares.some((x: { charged: boolean }) => !x.charged)
+      )
         status = 'partly_over_cap';
     } else if (!jobTypes.some((j) => j === 'CSIDI' || j === 'CSIDO')) status = 'installation_only';
     else status = i.csidiQty === 1 ? 'single_unit' : 'no_transport';
@@ -1374,6 +1384,7 @@ export function createRevenueDashboardService(pool: Pool) {
       fridge,
       rates,
       transport: { dailyCap, deliveryOnlyCap, mixedInvoiceTransport, maxTrips },
+      salesmen: await salesmanSignature(client),
     });
   }
 
@@ -1505,14 +1516,13 @@ export function createRevenueDashboardService(pool: Pool) {
         ? Object.values(
             calc.trips
               .filter((t) => inPeriod(t.date))
-              .reduce<Record<string, { date: string; salesperson: string; trips: typeof calc.trips }>>(
-                (acc, t) => {
-                  const k = `${t.date}|${t.salesperson}`;
-                  (acc[k] ??= { date: t.date, salesperson: t.salesperson, trips: [] }).trips.push(t);
-                  return acc;
-                },
-                {},
-              ),
+              .reduce<
+                Record<string, { date: string; salesperson: string; trips: typeof calc.trips }>
+              >((acc, t) => {
+                const k = `${t.date}|${t.salesperson}`;
+                (acc[k] ??= { date: t.date, salesperson: t.salesperson, trips: [] }).trips.push(t);
+                return acc;
+              }, {}),
           )
             .map((d) => ({
               ...d,

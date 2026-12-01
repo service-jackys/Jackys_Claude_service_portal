@@ -13,6 +13,7 @@ const base = {
   fridge: { enabled: true, smallBase: 30, repriceOlder: false },
   rates: null,
   transport: { dailyCap: true, maxTrips: 2 },
+  salesmen: [['sanu', 'SANU']],
 };
 
 test('key order does not change the fingerprint', () => {
@@ -52,6 +53,12 @@ test('fridge settings, locked rates and transport rules are each noticed', () =>
 
 test('a batch never recalculated since this feature counts as everything changed', () => {
   const all = changedParts(undefined, buildFingerprint(base));
-  assert.equal(all.length, 5);
+  assert.equal(all.length, 6);
   assert.deepEqual(changedParts(null, buildFingerprint(base)), all);
+});
+
+test('a Salesmen list or spelling change is noticed', () => {
+  const edited = { ...base, salesmen: [...base.salesmen, ['sanu 0502011675', 'SANU']] };
+  const changed = changedParts(buildFingerprint(base), buildFingerprint(edited));
+  assert.deepEqual(changed, ['salesmen']);
 });
