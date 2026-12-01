@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #342 — Logic applied: a clubbed invoice shows who the shared charge is credited to, line by line
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — pull, restart the API and hard-refresh (the credited split is now sent with each line). No migration. The master Excel is not changed.
+- **Scope:** Service Revenue Dashboard, Logic applied, Worked example.
+
+**What changed.** On a clubbed invoice such as 16101585 the line table showed the AED 100 flat delivery fee on the first line (one salesman) and 0.00 on the others, while the Credited per salesman panel further down said 50 / 50. The two looked contradictory. The worked example now has a **Credited to** column: the line that carries the charge lists each salesman and his share (AED 50.00 and 50.00), the other lines show a dash. The "How it is priced" text of that line says the charge is credited equally between the salesmen and names the amounts. The Invoice total row adds "= 50.00 + 50.00 credited". The Credited per salesman panel moved directly under the table. The Revenue and Credited to headers have (i) tooltips: revenue stays on the line the portal places the charge on, so line figures, the invoice total and Compare with Excel match the workbook, and who is credited is shown in Credited to. Line revenue and totals are unchanged.
+
+**Files.** apps/api/src/revenue-dashboard/credit.ts, logic-summary.ts, service.ts, apps/web/src/app.js, apps/web/src/index.html, tests/unit/clubbed-invoices.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #341 — Service Revenue Dashboard: clubbed invoices (one invoice, several salesmen)
 
 - **Date:** 2026-12-01

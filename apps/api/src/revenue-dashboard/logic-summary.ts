@@ -64,6 +64,8 @@ export type ExampleLine = {
   checkCause?: string;
   /** Revenue line id, so the invoice lookup can match the portal figure to the line (#314). */
   lineId?: string;
+  /** Clubbed invoice: how the once-per-invoice charge this line carries is shared between the salesmen (AED). */
+  creditedTo?: { salesPerson: string; amount: number }[];
   /** Fridge capacity, e.g. "352 L (400 L and under)" (#314). */
   capacity?: string;
   /** The master workbook's own figure for the line, when the lookup shows portal figures (#314). */
@@ -81,6 +83,8 @@ export type ClubbedCredit = {
   /** The charge shared between the salesmen (AED) and what each is credited for the invoice. */
   pool: number;
   credited: { salesPerson: string; lines: number; qty: number; revenue: number }[];
+  /** Each salesman's share of the once-per-invoice charge alone. */
+  shared: { salesPerson: string; amount: number }[];
   /** Delivery-only and delivery + installation lines for different salesmen on one invoice. */
   mixed: boolean;
 };

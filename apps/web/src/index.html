@@ -7147,6 +7147,30 @@
         text-align: center;
         cursor: help;
       }
+      .rc-table th .rl-credit-tip {
+        text-transform: none;
+      }
+      .rl-credit-line {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        white-space: nowrap;
+        font-size: 0.85rem;
+      }
+      .rl-credit-line b {
+        color: #5b21b6;
+      }
+      .rl-credit-sum {
+        display: block;
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: #5b21b6;
+        white-space: nowrap;
+      }
+      [data-theme='dark'] .rl-credit-line b,
+      [data-theme='dark'] .rl-credit-sum {
+        color: #ddd6fe;
+      }
       .rl-credit .rl-transport {
         margin-top: 10px;
       }

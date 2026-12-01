@@ -181,3 +181,15 @@ test('credited group: totals unchanged, filter by salesman respected', () => {
   const only = applyCreditsToGroup([{ key: 'B', revenue: 0, jobs: 1, qty: 1 }], [credit], () => true, 'B');
   assert.deepEqual(only.map((r) => [r.key, r.revenue]), [['B', 50]]);
 });
+
+test('credit: shared lists each salesman’s share of the charge alone, without unit prices', () => {
+  const c = invoiceCredit('5001', [L('1', 'CSIDO', 'A', 100), L('2', 'CSIDO', 'B', 0)], {
+    carrier: 'CSIDO',
+    scenario: 100,
+  })!;
+  assert.deepEqual(c.shared, [
+    { salesPerson: 'A', amount: 50 },
+    { salesPerson: 'B', amount: 50 },
+  ]);
+  assert.equal(c.anchorId, '1');
+});
