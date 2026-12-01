@@ -5205,6 +5205,25 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #346 — Service Revenue Dashboard: salesmen show the portal's name, not the workbook's spelling
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — pull and restart the API. No migration.
+- **Scope:** Service Revenue Dashboard, salesman names.
+
+**Why.** The master workbook writes some salesmen differently (for example "SANU 0502011675") from the Salesmen list in the portal ("SANU"). The dashboard showed the workbook spelling, so the same person could appear under two names. The portal's Salesmen list, with its Salesman spellings, is now the one name everywhere; only the name changes, every figure stays as uploaded.
+
+**What changed.**
+
+- Before each calculation the stored workbook data (revenue lines and the Salesman / Sales Person / Sm Name columns of the stored sheets) is brought to the portal's spelling, using the Salesmen list and the Salesman spellings (also ignoring capital letters and extra spaces). By Salesperson, the worked example, filters, search, exports, credits and trips all follow it.
+- The dashboard notices a change to the Salesmen list or its spellings and recalculates once by itself (shown as "the Salesmen list or its spellings"), so no re-upload is needed.
+- A name that is not in the Salesmen list is left as the workbook wrote it.
+- Tests: tests/integration/revenue-salesman-names.test.ts (names change, amounts equal), revenue-fingerprint unit test.
+
+**Files.** packages/db/src/revenue-salesmen.ts (new), apps/api/src/revenue-dashboard/service.ts, fingerprint.ts, tests, modification.md.
+
+**Needs you:** pull and restart the API. No migration. Hard-refresh; the first time the dashboard opens it recalculates once.
+
 ## Modification #345 — Logic applied: the worked example no longer runs past the page
 
 - **Date:** 2026-12-01
