@@ -86,6 +86,8 @@ import {
   type RevenueFilters,
 } from '../../../../packages/db/src/revenue-dashboard.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { invoiceCredit } from './credit.js';
+import { revenueGroupCredited } from './credited-group.js';
 import { buildBudgetWorkbook, buildRevenueSourceWorkbook } from './download.js';
 import { buildRevenueReportWorkbook } from './export.js';
 import {
@@ -339,7 +341,7 @@ export function createRevenueDashboardService(pool: Pool) {
   async function group(query: Record<string, unknown>) {
     const { dimension, ...filters } = revenueGroupQuerySchema.parse(query);
     return withActive((client, batchId) =>
-      revenueGroup(client, batchId, filters as RevenueFilters, dimension),
+      revenueGroupCredited(client, batchId, filters as RevenueFilters, dimension),
     );
   }
 
@@ -437,7 +439,7 @@ export function createRevenueDashboardService(pool: Pool) {
         monthly: await revenueMatrix(client, batch.id, filters, 'period', 'jobType'),
         weekly: await revenueMatrix(client, batch.id, filters, 'yearWeek', 'jobType'),
         channel: await revenueGroup(client, batch.id, filters, 'channel'),
-        salesPerson: await revenueGroup(client, batch.id, filters, 'salesPerson'),
+        salesPerson: await revenueGroupCredited(client, batch.id, filters, 'salesPerson'),
         customer: await revenueGroup(client, batch.id, filters, 'customer', 1000),
         billingCode: await revenueGroup(client, batch.id, filters, 'billingCode'),
         exceptions: await revenueExceptions(client, batch.id, filters),
@@ -489,7 +491,7 @@ export function createRevenueDashboardService(pool: Pool) {
       const grand = await revenueGroup(client, batch.id, {}, 'jobType');
       const dimension = groupBy && groupBy !== 'jobs' ? (groupBy as RevenueDimension) : null;
       const breakdown = dimension
-        ? await revenueGroup(client, batch.id, filters, dimension, 2000)
+        ? await revenueGroupCredited(client, batch.id, filters, dimension, 2000)
         : null;
       const MAX_JOBS = 50000;
       const lines = await revenueExportLines(client, batch.id, filters, MAX_JOBS);
@@ -633,7 +635,7 @@ export function createRevenueDashboardService(pool: Pool) {
       const check = buildLogicSummary(batch!, preCap, dandi);
       const rules = await getTransportRules(client);
       const calc = computeTransport(sheet, rules);
-      const dropped = calc.invoices.filter((i) => !i.charged && i.charge > 0);
+      const dropped = calc.invoices.filter((i) => i.notCharged > 0);
       return {
         ...summary,
         reconciliation: check.reconciliation,
@@ -641,7 +643,7 @@ export function createRevenueDashboardService(pool: Pool) {
           rules,
           preset: presetOf(rules),
           tripsNotCharged: dropped.length,
-          notCharged: Math.round(dropped.reduce((t, i) => t + i.charge, 0) * 100) / 100,
+          notCharged: Math.round(dropped.reduce((t, i) => t + i.notCharged, 0) * 100) / 100,
         },
       };
     });
@@ -668,40 +670,54 @@ export function createRevenueDashboardService(pool: Pool) {
       const listed = await revenueInvoiceList(client, batch.id, filters, 5000);
       const rules = await getTransportRules(client);
       const sheet = await listSheetRows(client, batch.id, 'CSIDI');
-      const calc = sheet.length ? computeTransport(sheet, rules) : { invoices: [] };
+      const calc = sheet.length
+        ? computeTransport(sheet, rules)
+        : { invoices: [], trips: [] as ReturnType<typeof computeTransport>['trips'] };
       const byInv = new Map(calc.invoices.map((i) => [i.invoice, i]));
       const customer = new Map(listed.map((l) => [l.invoice, l.customer]));
+      const me = filters.salesPerson;
+      // On a clubbed invoice the trip is split between its salesmen: this salesman's own share and
+      // his own place in his day count here, not the invoice's first salesman's.
+      const myTrip = (inv: string) =>
+        calc.trips.find((t) => t.invoice === inv && t.salesperson === me);
+      const myShare = (inv: string) => {
+        const t = byInv.get(inv);
+        return t?.shares.find((x) => x.salesperson === me)?.share ?? t?.charge ?? 0;
+      };
       const status = (inv: string) => {
         const t = byInv.get(inv);
         if (!t || t.kind === 'none' || t.charge === 0) return 'none';
-        if (!t.charged) return 'not_charged';
+        const trip = myTrip(inv);
+        if (trip ? !trip.charged : !t.charged) return 'not_charged';
         return t.kind === 'delivery' ? 'delivery' : 'charged';
       };
       const invoices = listed.map((l) => {
         const t = byInv.get(l.invoice);
+        const trip = myTrip(l.invoice);
         return {
           invoice: l.invoice,
           date: l.date,
           customer: l.customer,
           status: status(l.invoice),
-          rank: t?.rank ?? null,
-          charge: t?.charge ?? 0,
+          rank: trip?.rank ?? t?.rank ?? null,
+          charge: myShare(l.invoice),
+          clubbed: (t?.shares.length ?? 0) > 1,
         };
       });
       const count = (s: string) => invoices.filter((i) => i.status === s).length;
       const notCharged = invoices.filter((i) => i.status === 'not_charged');
       // Days over the cap: every capped trip of that salesperson-day, so the ranking reads in full.
       const overDates = [...new Set(notCharged.map((i) => i.date))].sort();
-      const people = new Set(notCharged.map((i) => byInv.get(i.invoice)?.salesperson));
       const overDays = overDates.map((date) => {
-        const trips = calc.invoices
-          .filter((t) => t.date === date && people.has(t.salesperson) && t.rank !== null)
-          .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+        const trips = calc.trips
+          .filter((t) => t.date === date && t.salesperson === me)
+          .sort((a, b) => a.rank - b.rank)
           .map((t) => ({
             invoice: t.invoice,
             rank: t.rank,
             charge: t.charge,
             charged: t.charged,
+            clubbed: t.clubbed,
             customer: customer.get(t.invoice) ?? null,
           }));
         return {
@@ -880,6 +896,43 @@ export function createRevenueDashboardService(pool: Pool) {
             fridgeInfo,
           );
           const jobTypes = [...new Set(set.map((l) => l.jobType))];
+          const invT = transport.byInvoice.get(x.number);
+          const credit =
+            x.family === 'delivery'
+              ? invoiceCredit(
+                  x.number,
+                  x.lines.map((r) => ({
+                    id: String(r.id),
+                    invDelNo: x.number,
+                    jobType: r.jobType,
+                    salesPerson: r.salesPerson ?? null,
+                    revenue: Number(r.revenue ?? 0),
+                    qty: Number(r.qty ?? 0),
+                  })),
+                  invT
+                    ? {
+                        carrier: invT.carrier,
+                        scenario: invT.scenario,
+                        shares: invT.shares.length ? invT.shares : undefined,
+                      }
+                    : null,
+                )
+              : null;
+          if (credit) {
+            ex.notes.push(
+              `Clubbed invoice: ${credit.salesmen.length} salesmen (${credit.salesmen.join(', ')}). The charge the invoice makes once is credited equally between them; each salesman keeps the unit prices of his own lines. Line revenue and the invoice total do not change.`,
+            );
+            if (credit.mixed)
+              ex.notes.push(
+                'Check the entry: delivery + installation (CSIDI) and delivery-only (CSIDO) lines for different salesmen sit on one invoice. This is not done going forward; a delivery + installation invoice with a delivery-only line belongs to one salesman.',
+              );
+            ex.clubbed = {
+              salesmen: credit.salesmen,
+              pool: credit.pool,
+              credited: credit.credited,
+              mixed: credit.mixed,
+            };
+          }
           // Transport rules cover delivery documents only; a repair invoice has no transport note.
           const note =
             x.family === 'delivery'
@@ -919,27 +972,35 @@ export function createRevenueDashboardService(pool: Pool) {
     const cappedTrips = new Map<string, number>();
     const tripInfo = new Map<
       string,
-      { rank: number; trips: number; charge: number; charged: boolean }
+      {
+        rank: number;
+        trips: number;
+        charge: number;
+        charged: boolean;
+        shares?: { salesperson: string; share: number; rank: number | null; charged: boolean }[];
+      }
     >();
     const rows = await listSheetRows(client, batchId, 'CSIDI');
     if (!rows.length) return { cappedTrips, tripInfo };
     const rules = await getTransportRules(client);
-    const invoices = computeTransport(rows, rules).invoices;
+    const calc = computeTransport(rows, rules);
     const perDay = new Map<string, number>();
-    for (const i of invoices)
-      if (i.rank !== null) {
-        const k = i.date + '|' + i.salesperson;
-        perDay.set(k, (perDay.get(k) ?? 0) + 1);
-      }
-    for (const i of invoices) {
+    for (const t of calc.trips) {
+      const k = t.date + '|' + t.salesperson;
+      perDay.set(k, (perDay.get(k) ?? 0) + 1);
+    }
+    for (const i of calc.invoices) {
       if (i.rank === null) continue;
+      // A clubbed invoice is a trip in each salesman's day: the export shows the first salesman's day
+      // and the note names every share (see tripDetails consumers).
       tripInfo.set(String(i.invoice), {
         rank: i.rank,
-        trips: perDay.get(i.date + '|' + i.salesperson) ?? 1,
-        charge: i.charge,
-        charged: i.charged,
+        trips: perDay.get(i.date + '|' + (i.shares[0]?.salesperson ?? i.salesperson)) ?? 1,
+        charge: i.shares.length > 1 ? i.shares[0]!.share : i.charge,
+        charged: i.shares.length > 1 ? i.shares[0]!.charged : i.charged,
+        shares: i.shares.length > 1 ? i.shares : undefined,
       });
-      if (!i.charged && i.charge > 0) cappedTrips.set(String(i.invoice), i.charge);
+      if (i.notCharged > 0) cappedTrips.set(String(i.invoice), i.notCharged);
     }
     return { cappedTrips, tripInfo };
   }
@@ -960,11 +1021,10 @@ export function createRevenueDashboardService(pool: Pool) {
       calc.invoices.filter((i) => wanted.has(i.invoice)).map((i) => [i.invoice, i]),
     );
     const dayTrips = new Map<string, number>();
-    for (const i of calc.invoices)
-      if (i.rank !== null) {
-        const k = i.date + '|' + i.salesperson;
-        dayTrips.set(k, (dayTrips.get(k) ?? 0) + 1);
-      }
+    for (const t of calc.trips) {
+      const k = t.date + '|' + t.salesperson;
+      dayTrips.set(k, (dayTrips.get(k) ?? 0) + 1);
+    }
     return { rules, preset: presetOf(rules), byInvoice, dayTrips };
   }
 
@@ -988,6 +1048,8 @@ export function createRevenueDashboardService(pool: Pool) {
       if (i.charge === 0 && i.mixedSingle) status = 'mixed_off';
       else if (!t.rules.dailyCap) status = 'charged_no_cap';
       else status = i.charged ? 'charged' : 'over_cap';
+      if (i.shares.length > 1 && i.shares.some((x: { charged: boolean }) => x.charged) && i.shares.some((x: { charged: boolean }) => !x.charged))
+        status = 'partly_over_cap';
     } else if (!jobTypes.some((j) => j === 'CSIDI' || j === 'CSIDO')) status = 'installation_only';
     else status = i.csidiQty === 1 ? 'single_unit' : 'no_transport';
     return {
@@ -1002,6 +1064,7 @@ export function createRevenueDashboardService(pool: Pool) {
       rank: i.rank,
       trips: i.rank === null ? 0 : (t.dayTrips.get(i.date + '|' + i.salesperson) ?? 0),
       maxTrips: t.rules.maxTrips,
+      shares: i.shares.length > 1 ? i.shares : null,
       workbookCharge: i.actual,
       currentCharge: i.scenario,
       delta: i.delta,
@@ -1434,19 +1497,20 @@ export function createRevenueDashboardService(pool: Pool) {
       }
       const days = calc
         ? Object.values(
-            calc.invoices
-              .filter((i) => i.rank !== null && inPeriod(i.date))
-              .reduce<
-                Record<string, { date: string; salesperson: string; trips: typeof calc.invoices }>
-              >((acc, i) => {
-                const k = `${i.date}|${i.salesperson}`;
-                (acc[k] ??= { date: i.date, salesperson: i.salesperson, trips: [] }).trips.push(i);
-                return acc;
-              }, {}),
+            calc.trips
+              .filter((t) => inPeriod(t.date))
+              .reduce<Record<string, { date: string; salesperson: string; trips: typeof calc.trips }>>(
+                (acc, t) => {
+                  const k = `${t.date}|${t.salesperson}`;
+                  (acc[k] ??= { date: t.date, salesperson: t.salesperson, trips: [] }).trips.push(t);
+                  return acc;
+                },
+                {},
+              ),
           )
             .map((d) => ({
               ...d,
-              trips: d.trips.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)),
+              trips: d.trips.sort((a, b) => a.rank - b.rank),
               overCap: d.trips.length > rules.maxTrips,
             }))
             .sort(

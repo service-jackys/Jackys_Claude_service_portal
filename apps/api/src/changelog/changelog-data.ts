@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 341,
+    "title": "Service Revenue Dashboard: clubbed invoices (one invoice, several salesmen)",
+    "area": "Revenue",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard (By Salesperson, Logic applied worked example and invoice picker, Transport rules), the report and view exports, Compare with Excel (capped trip amounts).",
+    "changes": [
+      "What changed: The ERP now lets one invoice carry lines of more than one salesman (job clubbing). The dashboard read only one salesman per invoice, so the picker and the worked example showed a single name and the once-per-invoice charges…",
+      "Not in this change: The Clubbed job option when creating a Delivery + Installation job (with its migration) and the Compare with Excel notes for it follow as a separate change. Invoice 16101570 (one salesman, two customers) was entered…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/credit.ts, credited-group.ts (new), transport-rules.ts, service.ts, logic-summary.ts, export.ts, view-export.ts, apps/api/src/dandi-jobs/jobs-service.ts…"
+  },
+  {
     "id": 340,
     "title": "Portal alignment pass: icons, labels, numbers, boxes and menu on one line",
     "area": "General",

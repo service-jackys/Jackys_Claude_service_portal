@@ -693,8 +693,7 @@ export function createDiJobService(pool: Pool) {
     if (sheet.length) {
       const rules = await getTransportRules(client);
       for (const i of computeTransport(sheet, rules).invoices)
-        if (!i.charged && i.charge > 0)
-          capped.set(String(i.invoice).trim().toUpperCase(), i.charge);
+        if (i.notCharged > 0) capped.set(String(i.invoice).trim().toUpperCase(), i.notCharged);
     }
     return (key: string, excelTotal: number, portalTotal: number) => {
       const acc = byInvoice.get(key.trim().toUpperCase());
@@ -731,7 +730,7 @@ export function createDiJobService(pool: Pool) {
     const hit = computeTransport(sheet, rules).invoices.find(
       (i) => String(i.invoice).trim().toUpperCase() === invoice.trim().toUpperCase(),
     );
-    return hit && !hit.charged && hit.charge > 0 ? hit.charge : undefined;
+    return hit && hit.notCharged > 0 ? hit.notCharged : undefined;
   }
 
   const exampleQuerySchema = z.object({ invoice: z.string().trim().min(1).max(100) }).strict();

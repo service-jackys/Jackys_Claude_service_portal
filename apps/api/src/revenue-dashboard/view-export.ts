@@ -12,6 +12,8 @@ type Totals = { revenue: number; jobs: number; qty: number };
 type Group = {
   totals: Totals;
   rows: { key: string; revenue: number; jobs: number; qty: number }[];
+  /** By Salesperson only: some amounts are credited shares of clubbed invoices. */
+  credited?: boolean;
 };
 
 export type RevenueViewData = {
@@ -424,6 +426,15 @@ function addBreakdown(wb: ExcelJS.Workbook, data: RevenueViewData, names: Map<st
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE4EAF4' } };
     c.border = { top: { style: 'medium', color: { argb: NAVY } } };
   });
+  if (data.breakdown.credited && dim === 'salesPerson') {
+    const n = sheet.getRow(r + 2);
+    n.getCell(1).value =
+      'Clubbed invoices (one invoice, more than one salesman): the charge the invoice makes once - the flat delivery fee, the regional transport charge on a mixed invoice and the installation trip charge - is credited equally between the salesmen (a salesman whose own 2 highest trips of the day are already used is credited no share). Unit prices stay with the salesman of the line. Line revenue, invoice totals and the grand total are not changed, only who is credited.';
+    sheet.mergeCells(n.number, 1, n.number, 6);
+    n.getCell(1).alignment = { wrapText: true, vertical: 'top' };
+    n.getCell(1).font = { name: FONT, size: 9, italic: true };
+    n.height = 66;
+  }
   sheet.views = [{ state: 'frozen', ySplit: 4, showGridLines: false }];
   sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: last, column: 6 } };
   printSetup(sheet, '1:4');

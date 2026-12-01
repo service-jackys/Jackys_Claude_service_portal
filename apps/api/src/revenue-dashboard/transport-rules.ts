@@ -58,9 +58,35 @@ export interface InvoiceTransport {
   charge: number; // trip charge before the cap, under the toggles
   rank: number | null; // rank within the salesperson's day, when the trip is subject to the cap
   charged: boolean;
+  /** Salesmen on the invoice's lines (in line order). Two or more = a clubbed invoice. */
+  salesmen: string[];
+  /**
+   * Clubbed invoice: the trip charge split equally between the salesmen. Each share is one trip in
+   * that salesman's own day and is charged only if it ranks within his highest charges that day.
+   * Empty for a single-salesman invoice.
+   */
+  shares: TripShare[];
+  /** Part of the trip charge the daily cap left uncharged (the whole charge, or the dropped shares of a clubbed trip). */
+  notCharged: number;
   actual: number; // transport / delivery fee the workbook charged on the carrying line(s)
   scenario: number; // transport / delivery fee under the toggles
   delta: number; // scenario - actual, applied to the carrying line
+}
+
+export interface TripShare {
+  salesperson: string;
+  share: number; // this salesman's part of the trip charge
+  rank: number | null; // rank within his own day, when the trip is subject to the cap
+  charged: boolean;
+}
+
+/** Equal split of a pool between n people to the fils; the last person takes the rounding remainder. */
+export function splitEqually(pool: number, n: number): number[] {
+  if (n <= 0) return [];
+  const each = Math.floor((pool * 100) / n) / 100;
+  const out = Array<number>(n).fill(each);
+  out[n - 1] = money(pool - each * (n - 1));
+  return out;
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -176,43 +202,93 @@ export function computeTransport(
       charge,
       rank: null,
       charged: true,
+      salesmen: [...new Set(lines.map((l) => l.salesperson).filter((x) => x !== ''))],
+      shares: [],
+      notCharged: 0,
       actual: money(actual),
       scenario: 0,
       delta: 0,
     });
   }
 
-  // The cap: rank the trips of each salesperson's day.
-  const days = new Map<string, typeof invoices>();
-  if (rules.dailyCap) {
-    for (const inv of invoices) {
-      const capped =
-        (inv.kind === 'installation' || (inv.kind === 'delivery' && rules.deliveryOnlyCap)) &&
-        inv.charge > 0;
-      if (!capped) continue;
-      const k = `${inv.date}|${inv.salesperson}`;
-      (days.get(k) ?? days.set(k, []).get(k)!).push(inv);
-    }
-    for (const trips of days.values())
-      for (const inv of trips) {
-        inv.rank =
-          1 +
-          trips.filter(
-            (o) =>
-              o.charge > inv.charge || (o.charge === inv.charge && invoiceBefore(o._inv, inv._inv)),
-          ).length;
-        inv.charged = inv.rank <= rules.maxTrips;
-      }
+  // A clubbed invoice (2+ salesmen) is one trip in each salesman's own day: the trip charge is split
+  // equally and each share competes for that salesman's 2 highest charges. Otherwise one trip.
+  interface Trip {
+    inv: (typeof invoices)[number];
+    salesperson: string;
+    charge: number;
+    rank: number;
+    charged: boolean;
   }
+  const days = new Map<string, Trip[]>();
+  const tripsOf = new Map<(typeof invoices)[number], Trip[]>();
   for (const inv of invoices) {
-    inv.scenario = money(inv.charged ? inv.charge : 0);
+    const capped =
+      rules.dailyCap &&
+      (inv.kind === 'installation' || (inv.kind === 'delivery' && rules.deliveryOnlyCap)) &&
+      inv.charge > 0;
+    const clubbed = inv.salesmen.length >= 2 && inv.charge > 0 && inv.kind !== 'none';
+    const parts = clubbed
+      ? splitEqually(inv.charge, inv.salesmen.length).map((c, i) => ({
+          salesperson: inv.salesmen[i],
+          charge: c,
+        }))
+      : [{ salesperson: inv.salesperson, charge: inv.charge }];
+    const trips: Trip[] = parts.map((p) => ({ inv, ...p, rank: 0, charged: true }));
+    tripsOf.set(inv, trips);
+    if (!capped) continue;
+    for (const t of trips) {
+      const k = `${inv.date}|${t.salesperson}`;
+      (days.get(k) ?? days.set(k, []).get(k)!).push(t);
+    }
+  }
+  for (const trips of days.values())
+    for (const t of trips) {
+      t.rank =
+        1 +
+        trips.filter(
+          (o) =>
+            o.charge > t.charge || (o.charge === t.charge && invoiceBefore(o.inv._inv, t.inv._inv)),
+        ).length;
+      t.charged = t.rank <= rules.maxTrips;
+    }
+  for (const inv of invoices) {
+    const trips = tripsOf.get(inv) ?? [];
+    const inCap = trips.length > 0 && days.get(`${inv.date}|${trips[0].salesperson}`)?.includes(trips[0]);
+    if (inCap) {
+      inv.rank = trips[0].rank;
+      inv.charged = trips.some((t) => t.charged);
+    }
+    if (trips.length > 1)
+      inv.shares = trips.map((t) => ({
+        salesperson: t.salesperson,
+        share: t.charge,
+        rank: days.get(`${inv.date}|${t.salesperson}`)?.includes(t) ? t.rank : null,
+        charged: t.charged,
+      }));
+    inv.scenario = money(trips.reduce((s, t) => s + (t.charged ? t.charge : 0), 0));
+    inv.notCharged = inCap
+      ? money(trips.reduce((s, t) => s + (t.charged ? 0 : t.charge), 0))
+      : 0;
     inv.delta = money(inv.scenario - inv.actual);
   }
   const clean = invoices.map(({ _inv, ...rest }) => rest);
   return {
     workbookRule,
     invoices: clean,
-    capDays: [...days.values()].map((t) => t.map((i) => i.invoice)),
+    /** One entry per capped trip: a clubbed invoice has one for each salesman, in that salesman's day. */
+    trips: [...days.values()].flat().map((t) => ({
+      invoice: t.inv.invoice,
+      date: t.inv.date,
+      salesperson: t.salesperson,
+      charge: t.charge,
+      rank: t.rank,
+      charged: t.charged,
+      clubbed: t.inv.shares.length > 1,
+      kind: t.inv.kind,
+      carrier: t.inv.carrier,
+    })),
+    capDays: [...days.values()].map((t) => t.map((i) => i.inv.invoice)),
   };
 }
 
@@ -238,16 +314,17 @@ export function summarise(
     repairs.CSIJW + repairs.CSIJO + unitRevenue + transportActual + feeActual,
   );
   const currentTotal = money(repairs.CSIJW + repairs.CSIJO + unitRevenue + transportNew + feeNew);
-  const capped = inv.filter((i) => i.rank !== null);
+  // Trips, not invoices: a clubbed invoice is one trip in each salesman's own day.
+  const capped = calc.trips.filter((t) => inPeriod(t.date));
   const dayKeys = new Map<string, number>();
-  for (const i of capped)
-    dayKeys.set(`${i.date}|${i.salesperson}`, (dayKeys.get(`${i.date}|${i.salesperson}`) ?? 0) + 1);
+  for (const t of capped)
+    dayKeys.set(`${t.date}|${t.salesperson}`, (dayKeys.get(`${t.date}|${t.salesperson}`) ?? 0) + 1);
   return {
     workbookTotal,
     currentTotal,
     change: money(currentTotal - workbookTotal),
     tripsNotCharged: capped.filter((i) => !i.charged).length,
-    droppedCharges: sum((i) => (i.charged ? 0 : i.charge)),
+    droppedCharges: money(capped.reduce((s, t) => s + (t.charged ? 0 : t.charge), 0)),
     daysOverCap: [...dayKeys.values()].filter((n) => n > maxTrips).length,
     byJobType: [
       {

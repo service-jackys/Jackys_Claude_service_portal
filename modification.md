@@ -5205,6 +5205,26 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #341 — Service Revenue Dashboard: clubbed invoices (one invoice, several salesmen)
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — pull, restart the API, hard-refresh. No migration. The master Excel is not changed. The figures recalculate by themselves once after the restart (release number changed).
+- **Scope:** Service Revenue Dashboard (By Salesperson, Logic applied worked example and invoice picker, Transport rules), the report and view exports, Compare with Excel (capped trip amounts).
+
+**What changed.** The ERP now lets one invoice carry lines of more than one salesman (job clubbing). The dashboard read only one salesman per invoice, so the picker and the worked example showed a single name and the once-per-invoice charges were credited to whichever line came first. Rules agreed with the Head of Service:
+
+- **Credit.** The charge an invoice makes once (the flat delivery fee of AED 100, the regional transport on a mixed invoice, the installation trip charge) is credited equally between the salesmen (2: 50/50, 3: 33.33 / 33.33 / 33.34, the last takes the remainder). Each salesman keeps the unit prices of his own lines. Only who is credited changes: line revenue, invoice totals, the grand total and the Excel figures stay as they are.
+- **2-trip cap.** A clubbed invoice is one trip in each salesman's own day. The trip charge is split equally and each share ranks within that salesman's day; only his 2 highest charges are charged (as the rule works today), so a share that would be his 3rd trip is not charged. Single-salesman invoices follow today's rules unchanged.
+- **By Salesperson** (tab, charts, management email, the Excel report sheet and the view export Breakdown) shows the credited figures, with an (i) tooltip and a note in the Excel files. The job list, the totals under a salesperson filter and Compare with Excel stay by line.
+- **Picker and worked example.** The picker shows "Multiple (n)" (names on hover) and the first customer plus how many more. The worked example gets a Salesmen pill, Salesman and Customer columns when they differ, a "Credited per salesman" panel, and a warning when delivery + installation and delivery-only lines of different salesmen sit on one invoice (an entry mistake, for example 16101578). The Transport note names each salesman's share, his trip number and whether it was charged.
+- **Transport reports** (Transport rules card, the salesperson transport view and its Not charged export, the export's Trip no. of day column and note, Compare with Excel's capped trip amount) count trips per salesman and use the amount the cap really left uncharged, which for a clubbed invoice can be one share.
+
+Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571, 16101578, 16101585, 16101586, 16101590) split as above; 16101586 is the only one the cap changes (-AED 30, Reneesh Jose's share, his 3rd trip that day).
+
+**Not in this change.** The Clubbed job option when creating a Delivery + Installation job (with its migration) and the Compare with Excel notes for it follow as a separate change. Invoice 16101570 (one salesman, two customers) was entered before this logic and is left as it is.
+
+**Files.** apps/api/src/revenue-dashboard/credit.ts, credited-group.ts (new), transport-rules.ts, service.ts, logic-summary.ts, export.ts, view-export.ts, apps/api/src/dandi-jobs/jobs-service.ts, packages/db/src/revenue-dashboard.ts, apps/web/src/app.js, apps/web/src/index.html, tests/unit/clubbed-invoices.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #340 — Portal alignment pass: icons, labels, numbers, boxes and menu on one line
 
 - **Date:** 2026-12-01

@@ -24835,6 +24835,25 @@ ${bodyHtml}
       '</span>'
     );
   }
+  // Clubbed invoice (one invoice, several salesmen): "Multiple (n)", the names on hover.
+  function salesmenPill(salesmen) {
+    const list = (salesmen || []).filter(Boolean);
+    if (!list.length) return '';
+    const many = list.length > 1;
+    return (
+      '<span class="ref-pill ref-pill-club" title="' +
+      escapeHtml(
+        many
+          ? 'Clubbed invoice. Salesmen on its lines: ' +
+              list.join(', ') +
+              '. The charge the invoice makes once is credited equally between them.'
+          : 'Salesman on the invoice lines',
+      ) +
+      '"><span class="ref-pill-label">Salesmen</span>' +
+      escapeHtml(many ? 'Multiple (' + list.length + ')' : list[0]) +
+      '</span>'
+    );
+  }
   function refDocPill(refDocNo) {
     if (!refDocNo) return '';
     const kind = /^direct$/i.test(refDocNo)
@@ -29937,7 +29956,7 @@ ${bodyHtml}
     {
       key: 'dailyCap',
       label: '2-trip daily cap',
-      on: 'Each salesperson pays transport for at most 2 installation trips a day: the 2 highest charges. Further trips that day pay no transport, but keep their unit prices. (New master logic)',
+      on: 'Each salesperson pays transport for at most 2 installation trips a day: the 2 highest charges. Further trips that day pay no transport, but keep their unit prices. A clubbed invoice (several salesmen) is one trip in each salesman\u2019s own day, its charge split equally; each share is charged only if it is within that salesman\u2019s 2 highest charges. (New master logic)',
       off: 'No daily limit. Every invoice pays transport as it does today. (Old master logic)',
     },
     {
@@ -30117,6 +30136,9 @@ ${bodyHtml}
                 (i ? '' : escapeHtml(d.salesperson)) +
                 '</td><td>' +
                 escapeHtml(t.invoice) +
+                (t.clubbed
+                  ? ' <span title="Clubbed invoice: the trip charge is split equally between its salesmen; this row is this salesman\u2019s share, ranked in his own day.">\u00F7</span>'
+                  : '') +
                 '</td><td>' +
                 (t.kind === 'delivery'
                   ? 'Delivery-only'
@@ -32110,6 +32132,9 @@ ${bodyHtml}
     return (
       '<div class="table-wrap"><table class="rc-table"><thead><tr><th>' +
       escapeHtml(options.title || RD_DIM_NAMES[dimension] || 'Item') +
+      (dimension === 'salesPerson' && group.credited
+        ? ' <span class="rl-credit-tip" tabindex="0" title="Clubbed invoices (one invoice, more than one salesman) are credited here: the charge the invoice makes once \u2014 flat delivery fee, regional transport on a mixed invoice, installation trip charge \u2014 is split equally between the salesmen, and a salesman whose 2 highest trips of the day are already used is credited no trip share. Unit prices stay with the salesman of the line. The total does not change. The job list, the totals under a salesperson filter and Compare with Excel stay by line.">i</span>'
+        : '') +
       '</th><th class="num">Jobs</th><th class="num">Qty</th><th class="num">Revenue (\u20C3)</th><th class="num">Share</th><th class="num">Avg / job</th>' +
       (options.drill ? '<th></th>' : '') +
       '</tr></thead><tbody>' +
@@ -35327,7 +35352,22 @@ ${bodyHtml}
         const t = ex.transport;
         if (!t) return '';
         const amt = (n) => '\u20C3 ' + rdMoney2(n).replace(/\.00$/, '');
-        const trip = t.rank
+        const clubbed = t.shares && t.shares.length > 1;
+        const shareText = clubbed
+          ? t.shares
+              .map(
+                (x) =>
+                  x.salesperson +
+                  ' ' +
+                  amt(x.share) +
+                  (x.rank ? ' (his trip ' + x.rank + ' of the day)' : '') +
+                  (x.charged ? ' charged' : ' not charged'),
+              )
+              .join('; ')
+          : '';
+        const trip = clubbed
+          ? 'one trip in each salesman\u2019s day, charge split equally: ' + shareText
+          : t.rank
           ? 'trip ' +
             t.rank +
             ' of ' +
@@ -35345,6 +35385,15 @@ ${bodyHtml}
           case 'charged':
             title = 'Transport charged ' + amt(t.charge);
             text = trip + ' (' + cap + ').';
+            break;
+          case 'partly_over_cap':
+            warn = true;
+            title = 'Transport charged ' + amt(t.currentCharge) + ' of ' + amt(t.charge);
+            text =
+              trip +
+              '. A salesman keeps only his ' +
+              t.maxTrips +
+              ' highest charges a day; the share above his limit is not charged.';
             break;
           case 'over_cap':
             warn = true;
@@ -35400,83 +35449,135 @@ ${bodyHtml}
           '</div></div>'
         );
       };
-      const exampleTable = (ex) =>
-        '<div class="rl-example"><div class="rl-example-head"><b>Invoice ' +
-        e(ex.invoice) +
-        '</b>' +
-        (ex.family
-          ? '<span class="rl-fam">' +
-            (ex.family === 'repair'
-              ? 'Repair invoice'
-              : ex.lines.length && ex.lines.every((l) => l.jobType === 'CSIII')
-                ? 'Installation-only invoice'
-                : ex.lines.length && ex.lines.every((l) => l.jobType === 'CSIDO')
-                  ? 'Delivery-only invoice'
-                  : 'Delivery / installation invoice') +
-            '</span>'
-          : '') +
-        refDocPill(ex.refDocNo) +
-        custCodePill(ex.custCode) +
-        '<span>' +
-        e((ex.customer || '') + (ex.date ? ' · ' + ex.date : '')) +
-        '</span></div>' +
-        table(
-          [
-            'Type',
-            'Item',
+      // Clubbed invoice: who each line belongs to, and what each salesman is credited (clubbed-invoice rules).
+      const creditPanel = (ex) => {
+        const c = ex.clubbed;
+        if (!c) return '';
+        return (
+          '<div class="rl-credit"><div class="rl-credit-hd"><b>Credited per salesman</b>' +
+          '<span class="rl-credit-tip" tabindex="0" title="One invoice, more than one salesman. The charge the invoice makes once (flat delivery fee, regional transport on a mixed invoice, installation trip charge) is credited equally between the salesmen; a salesman whose 2 highest trips of the day are already used is credited no trip share. Each salesman keeps the unit prices of his own lines. Line revenue and the invoice total do not change, only who is credited.">i</span></div>' +
+          table(
+            ['Salesman', 'Lines', 'Qty', 'Credited (⃃)'],
+            c.credited
+              .map((r) => ({
+                cells: [e(r.salesPerson), rdMoney(r.lines), rdMoney(r.qty), '<b>' + rdMoney2(r.revenue) + '</b>'],
+              }))
+              .concat([
+                {
+                  cls: 'rl-row-total',
+                  cells: [
+                    '<b>Invoice total</b>',
+                    rdMoney(c.credited.reduce((t, r) => t + r.lines, 0)),
+                    rdMoney(c.credited.reduce((t, r) => t + r.qty, 0)),
+                    '<b>' + rdMoney2(c.credited.reduce((t, r) => t + r.revenue, 0)) + '</b>',
+                  ],
+                },
+              ]),
+            [1, 2, 3],
+          ) +
+          (c.mixed
+            ? '<div class="rl-transport rl-transport-warn"><span class="rl-transport-ic" aria-hidden="true">!</span><div><b>Check the entry</b> — delivery + installation and delivery-only lines for different salesmen sit on one invoice. A delivery + installation invoice with a delivery-only line belongs to one salesman.</div></div>'
+            : '') +
+          '</div>'
+        );
+      };
+      const exampleTable = (ex) => {
+        const clubbed = ex.salesmen && ex.salesmen.length > 1;
+        const manyCust = ex.customers && ex.customers.length > 1;
+        const extra = (clubbed ? 1 : 0) + (manyCust ? 1 : 0);
+        const heads = ['Type', 'Item']
+          .concat(clubbed ? ['Salesman'] : [])
+          .concat(manyCust ? ['Customer'] : [])
+          .concat([
             'Qty',
             'Capacity',
             'How it is priced (portal rules)',
             'Workbook shows',
-            'Revenue (\u20C3)',
-          ],
-          ex.lines
-            .map((l) => ({
-              cls: l.revenue === 0 ? 'rl-row-zero' : '',
-              cells: [
-                '<span class="rl-code sm" style="--rl-accent:' +
-                  rdJtColor(l.jobType, 0) +
-                  '">' +
-                  e(l.jobType) +
-                  '</span>',
-                e(l.item),
-                rdMoney(l.qty),
-                l.capacity ? e(l.capacity) : '\u2013',
-                e(l.how),
-                typeof l.workbook === 'number'
-                  ? rdMoney2(l.workbook) +
-                    (l.workbookHow
-                      ? '<div class="rl-check" style="font-weight:400">' +
-                        e(l.workbookHow) +
-                        '</div>'
-                      : '')
-                  : '',
-                '<b>' + rdMoney2(l.revenue) + '</b>',
-              ],
-            }))
-            .concat([
-              {
-                cls: 'rl-row-total',
+            'Revenue (⃃)',
+          ]);
+        return (
+          '<div class="rl-example"><div class="rl-example-head"><b>Invoice ' +
+          e(ex.invoice) +
+          '</b>' +
+          (ex.family
+            ? '<span class="rl-fam">' +
+              (ex.family === 'repair'
+                ? 'Repair invoice'
+                : ex.lines.length && ex.lines.every((l) => l.jobType === 'CSIII')
+                  ? 'Installation-only invoice'
+                  : ex.lines.length && ex.lines.every((l) => l.jobType === 'CSIDO')
+                    ? 'Delivery-only invoice'
+                    : 'Delivery / installation invoice') +
+              '</span>'
+            : '') +
+          refDocPill(ex.refDocNo) +
+          custCodePill(ex.custCode) +
+          (ex.family !== 'repair' ? salesmenPill(ex.salesmen) : '') +
+          '<span' +
+          (manyCust ? ' title="' + e(ex.customers.join(' | ')) + '"' : '') +
+          '>' +
+          e(
+            (ex.customer || '') +
+              (manyCust ? ' +' + (ex.customers.length - 1) : '') +
+              (ex.date ? ' · ' + ex.date : ''),
+          ) +
+          '</span></div>' +
+          table(
+            heads,
+            ex.lines
+              .map((l) => ({
+                cls: l.revenue === 0 ? 'rl-row-zero' : '',
                 cells: [
-                  '',
-                  '<b>Invoice total</b>',
-                  '',
-                  '',
-                  '',
-                  typeof ex.workbookTotal === 'number' ? rdMoney2(ex.workbookTotal) : '',
-                  '<b>' + rdMoney2(ex.total) + '</b>',
-                ],
-              },
-            ]),
-          [2, 5, 6],
-        ) +
-        (ex.notes && ex.notes.length
-          ? '<ul class="rl-notes">' +
-            ex.notes.map((n) => '<li>' + e(n) + '</li>').join('') +
-            '</ul>'
-          : '') +
-        transportFlag(ex) +
-        '</div>';
+                  '<span class="rl-code sm" style="--rl-accent:' +
+                    rdJtColor(l.jobType, 0) +
+                    '">' +
+                    e(l.jobType) +
+                    '</span>',
+                  e(l.item),
+                ]
+                  .concat(clubbed ? [e(l.salesman || '–')] : [])
+                  .concat(manyCust ? [e(l.customer || '–')] : [])
+                  .concat([
+                    rdMoney(l.qty),
+                    l.capacity ? e(l.capacity) : '–',
+                    e(l.how),
+                    typeof l.workbook === 'number'
+                      ? rdMoney2(l.workbook) +
+                        (l.workbookHow
+                          ? '<div class="rl-check" style="font-weight:400">' +
+                            e(l.workbookHow) +
+                            '</div>'
+                          : '')
+                      : '',
+                    '<b>' + rdMoney2(l.revenue) + '</b>',
+                  ]),
+              }))
+              .concat([
+                {
+                  cls: 'rl-row-total',
+                  cells: ['', '<b>Invoice total</b>']
+                    .concat(new Array(extra).fill(''))
+                    .concat([
+                      '',
+                      '',
+                      '',
+                      typeof ex.workbookTotal === 'number' ? rdMoney2(ex.workbookTotal) : '',
+                      '<b>' + rdMoney2(ex.total) + '</b>',
+                    ]),
+                },
+              ]),
+            [2 + extra, 5 + extra, 6 + extra],
+          ) +
+          (ex.notes && ex.notes.length
+            ? '<ul class="rl-notes">' +
+              ex.notes.map((n) => '<li>' + e(n) + '</li>').join('') +
+              '</ul>'
+            : '') +
+          creditPanel(ex) +
+          transportFlag(ex) +
+          '</div>'
+        );
+      };
       const liveOpts = (sum && sum.summary && sum.summary.options) || {};
       const liveSel = (name, label, values, labelFor) =>
         '<div class="th-field"><label>' +
@@ -36166,12 +36267,22 @@ ${bodyHtml}
           '" data-sp-inv="' +
           e(t.invoice) +
           '" title="' +
-          e((t.customer || '') + ' · ' + '\u20C3 ' + rdMoney2(t.charge)) +
+          e(
+            (t.customer || '') +
+              ' · ' +
+              '\u20C3 ' +
+              rdMoney2(t.charge) +
+              (t.clubbed
+                ? ' · shared trip: clubbed invoice, the charge is split equally between its salesmen and this is his share'
+                : ''),
+          ) +
           '">' +
           e(t.invoice) +
           ' <em>#' +
           t.rank +
-          '</em></button>';
+          '</em>' +
+          (t.clubbed ? ' <em>\u00F7</em>' : '') +
+          '</button>';
         const table = d.overDays.length
           ? '<div class="table-wrap"><table class="sp-table" data-no-sort><thead><tr><th>Day</th><th class="num">Trips</th><th>Charged</th><th>Not charged</th><th class="num">\u20C3</th></tr></thead><tbody>' +
             d.overDays
@@ -36355,15 +36466,24 @@ ${bodyHtml}
                 return (
                   '<option value="' +
                   e(i.key || i.invoice) +
-                  '">' +
+                  '"' +
+                  (i.salesmen && i.salesmen.length > 1
+                    ? ' title="' + e('Salesmen: ' + i.salesmen.join(', ')) + '"'
+                    : '') +
+                  '>' +
                   e(
                     flag +
                       i.invoice +
                       ' · ' +
                       (i.customer || 'No customer') +
+                      (i.customers > 1 ? ' +' + (i.customers - 1) : '') +
                       ' · ' +
                       (i.date || '') +
-                      (i.salesPerson ? ' · ' + i.salesPerson : '') +
+                      (i.salesmen && i.salesmen.length > 1
+                        ? ' · Multiple (' + i.salesmen.length + ')'
+                        : i.salesPerson
+                          ? ' · ' + i.salesPerson
+                          : '') +
                       ' · ' +
                       i.jobTypes.join('/') +
                       ' · \u20C3 ' +

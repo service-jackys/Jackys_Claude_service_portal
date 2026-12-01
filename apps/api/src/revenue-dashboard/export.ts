@@ -14,6 +14,8 @@ import {
 type Group = {
   totals: { revenue: number; jobs: number; qty: number };
   rows: { key: string; revenue: number; jobs: number; qty: number }[];
+  /** By Salesperson only: some amounts are credited shares of clubbed invoices. */
+  credited?: boolean;
 };
 type Matrix = {
   totals: Group['totals'];
@@ -42,7 +44,16 @@ export type RevenueReportData = {
   /** Invoice -> transport charge the 2-trip daily cap leaves uncharged, under the saved rules. */
   cappedTrips?: Map<string, number>;
   /** Invoice -> its trip number within the salesperson's day (ranked by charge) and that day's trips. */
-  tripInfo?: Map<string, { rank: number; trips: number; charge: number; charged: boolean }>;
+  tripInfo?: Map<
+    string,
+    {
+      rank: number;
+      trips: number;
+      charge: number;
+      charged: boolean;
+      shares?: { salesperson: string; share: number; rank: number | null; charged: boolean }[];
+    }
+  >;
   /** The saved transport rules, so the report says which rules its figures follow. */
   transportRules?: {
     label: string;
@@ -90,7 +101,9 @@ export function transportRulesDetail(r: NonNullable<RevenueReportData['transport
   const on = (v: boolean) => (v ? 'on' : 'off');
   return (
     `Daily trip cap ${on(r.dailyCap)}` +
-    (r.dailyCap ? ` (at most ${r.maxTrips} trips per salesperson per day are charged)` : '') +
+    (r.dailyCap
+      ? ` (at most ${r.maxTrips} trips per salesperson per day are charged), a clubbed invoice with several salesmen counting as one trip in each salesman's own day with its charge split equally`
+      : '') +
     `; delivery-only cap ${on(r.deliveryOnlyCap)}; mixed-invoice transport ${on(r.mixedInvoiceTransport)}.`
   );
 }
@@ -112,6 +125,9 @@ function title(sheet: ExcelJS.Worksheet, text: string, columns: number) {
   cell.font = { bold: true, size: 13, name: 'Arial', color: { argb: NAVY } };
   sheet.addRow([]);
 }
+
+const CLUBBED_NOTE =
+  'Clubbed invoices (one invoice, more than one salesman): the charge the invoice makes once - the flat delivery fee, the regional transport charge on a mixed invoice and the installation trip charge - is credited equally between the salesmen (a salesman whose own 2 highest trips of the day are already used is credited no share). Unit prices stay with the salesman of the line. Line revenue, invoice totals and the grand total are not changed, only who is credited.';
 
 function groupSheet(wb: ExcelJS.Workbook, name: string, label: string, group: Group) {
   const sheet = wb.addWorksheet(name);
@@ -137,6 +153,14 @@ function groupSheet(wb: ExcelJS.Workbook, name: string, label: string, group: Gr
     group.totals.jobs ? group.totals.revenue / group.totals.jobs : 0,
   ]);
   t.font = { bold: true };
+  if (group.credited) {
+    sheet.addRow([]);
+    const n = sheet.addRow([CLUBBED_NOTE]);
+    sheet.mergeCells(n.number, 1, n.number, 6);
+    n.getCell(1).alignment = { wrapText: true, vertical: 'top' };
+    n.height = 78;
+    n.font = { italic: true };
+  }
   sheet.getColumn(1).width = 38;
   [2, 3].forEach((c) => (sheet.getColumn(c).width = 12));
   sheet.getColumn(4).width = 18;
@@ -370,7 +394,16 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       if (trip)
         tripByRow.set(x, {
           rank: trip.rank,
-          note: trip.charged
+          note: trip.shares
+            ? `Clubbed job, one trip in each salesman's day, charge split equally: ` +
+              trip.shares
+                .map(
+                  (x) =>
+                    `${x.salesperson} ${aed(x.share)} ${x.charged ? 'charged' : `not charged (his ${maxTrips} highest charges that day are already used)`}${x.rank ? ` (trip ${x.rank} of his day)` : ''}`,
+                )
+                .join('; ') +
+              '.'
+            : trip.charged
             ? `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} charged.`
             : `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} not charged (only the ${maxTrips} highest charges a day are charged).`,
         });
@@ -406,6 +439,8 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     for (const r of [first + 1, first + 2, first + 3]) summary.getCell('B' + r).numFmt = MONEY;
   }
 
+  if (data.salesPerson.credited)
+    summary.addRow(['Clubbed invoices', CLUBBED_NOTE]);
   if (data.transportRules) {
     const total = [...unchargedByRow.values()].reduce((a, b) => a + b, 0);
     summary.addRow(['Transport rules', data.transportRules.label]);
