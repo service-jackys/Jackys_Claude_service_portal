@@ -5211,7 +5211,7 @@ Display only; no pricing formulas, API or database changes.
 - **Status:** Code complete — front end only: pull and hard-refresh. No migration, no API restart.
 - **Scope:** Service Revenue Dashboard, Logic applied, Worked example.
 
-**What changed.** On an invoice with several salesmen (for example 16101571) the example table was wider than the page, so the Credited to column, the Invoice total line and the Salesmen label at the top were cut off at the right. The card is now kept inside the page: the table scrolls sideways inside its own card if it is still too wide, and the How it is priced and workbook-note columns are narrower so most invoices fit without scrolling. Figures and wording are unchanged.
+**What changed.** On an invoice with several salesmen (for example 16101571) the example table was wider than the page, so the Credited to column, the Invoice total line and the Salesmen label at the top were cut off at the right. The card is now kept inside the page: the table scrolls sideways inside its own card if it is still too wide, and the How it is priced and workbook-note columns are narrower so most invoices fit without scrolling. The text in the worked example table is also one size smaller, so a three-line invoice such as 16101571 fits on screen without scrolling. Figures and wording are unchanged.
 
 **Files.** apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts.
 
