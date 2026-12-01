@@ -35493,10 +35493,9 @@ ${bodyHtml}
       const exampleTable = (ex) => {
         const clubbed = ex.salesmen && ex.salesmen.length > 1;
         const manyCust = ex.customers && ex.customers.length > 1;
-        const extra = (clubbed ? 1 : 0) + (manyCust ? 1 : 0);
+        const extra = clubbed ? 1 : 0;
         const heads = ['Type', 'Item']
-          .concat(clubbed ? ['Salesman'] : [])
-          .concat(manyCust ? ['Customer'] : [])
+          .concat(clubbed ? [manyCust ? 'Salesman / customer' : 'Salesman'] : [])
           .concat([
             'Qty',
             'Capacity',
@@ -35557,12 +35556,22 @@ ${bodyHtml}
                     '</span>',
                   e(l.item),
                 ]
-                  .concat(clubbed ? [e(l.salesman || '–')] : [])
-                  .concat(manyCust ? [e(l.customer || '–')] : [])
+                  .concat(
+                    clubbed
+                      ? [
+                          '<b class="rl-who">' +
+                            e(l.salesman || '–') +
+                            '</b>' +
+                            (manyCust && l.customer
+                              ? '<div class="rl-sub">' + e(l.customer) + '</div>'
+                              : ''),
+                        ]
+                      : [],
+                  )
                   .concat([
                     rdMoney(l.qty),
                     l.capacity ? e(l.capacity) : '–',
-                    e(l.how),
+                    '<div class="rl-how-cell">' + e(l.how) + '</div>',
                     typeof l.workbook === 'number'
                       ? rdMoney2(l.workbook) +
                         (l.workbookHow

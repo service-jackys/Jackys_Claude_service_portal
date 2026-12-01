@@ -937,9 +937,6 @@ export function createRevenueDashboardService(pool: Pool) {
             const carrier = ex.lines.find((l) => l.lineId && l.lineId === credit.anchorId);
             if (carrier) {
               carrier.creditedTo = credit.shared.filter((x) => x.amount !== 0);
-              carrier.how += ` Credited equally between the salesmen (${credit.shared
-                .map((x) => `${x.salesPerson} ${x.amount.toFixed(2)}`)
-                .join(', ')}).`;
             }
           }
           // Transport rules cover delivery documents only; a repair invoice has no transport note.
