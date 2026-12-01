@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 345,
+    "title": "Logic applied: the worked example no longer runs past the page",
+    "area": "General",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard, Logic applied, Worked example.",
+    "changes": [
+      "What changed: On an invoice with several salesmen (for example 16101571) the example table was wider than the page, so the Credited to column, the Invoice total line and the Salesmen label at the top were cut off at the right. The card is…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 344,
     "title": "Delivery + Installation: Clubbed job (one delivery note, several salesmen)",
     "area": "Stock & masters",
