@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #347 — Logic applied: "Workbook shows" moved from a column to a note
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — front end only: pull and hard-refresh. No migration, no API restart.
+- **Scope:** Service Revenue Dashboard, Logic applied, Worked example.
+
+**What changed.** The worked example table lost its "Workbook shows" column, so every column now fits on screen without sideways scrolling. What the workbook shows is kept as information in a small "Workbook shows (for information)" note under the table: each line's workbook figure with its explanation, and the invoice total in the workbook. Figures and logic are unchanged.
+
+**Files.** apps/web/src/app.js, apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #346 — Service Revenue Dashboard: salesmen show the portal's name, not the workbook's spelling
 
 - **Date:** 2026-12-01

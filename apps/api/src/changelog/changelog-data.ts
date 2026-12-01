@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 347,
+    "title": "Logic applied: \"Workbook shows\" moved from a column to a note",
+    "area": "Revenue",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard, Logic applied, Worked example.",
+    "changes": [
+      "What changed: The worked example table lost its \"Workbook shows\" column, so every column now fits on screen without sideways scrolling. What the workbook shows is kept as information in a small \"Workbook shows (for information)\" note…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/app.js, apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 346,
     "title": "Service Revenue Dashboard: salesmen show the portal's name, not the workbook's spelling",
     "area": "Revenue",

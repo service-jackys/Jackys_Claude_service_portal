@@ -380,7 +380,7 @@ test('Logic applied shows the portal figure, capacity and the workbook figure be
   await page.locator('.rd-subtab-btn', { hasText: 'Logic applied' }).click();
   const ex = page.locator('.rl-example').first();
   await expect(ex.getByRole('columnheader', { name: /Capacity/ })).toBeVisible();
-  await expect(ex.getByRole('columnheader', { name: /Workbook shows/ })).toBeVisible();
+  await expect(ex.getByText('Workbook shows (for information)')).toBeVisible();
   await expect(ex.getByText('350 L (400 L and under)')).toBeVisible();
   await expect(
     ex.getByText('2 x AED 57 (batch rate AED 60 less 5% volume discount)'),

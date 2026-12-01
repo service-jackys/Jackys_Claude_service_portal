@@ -36184,6 +36184,34 @@ ${bodyHtml}
           '</div>'
         );
       };
+      // For information only: what the master workbook shows for this invoice (not a column, so the table fits).
+      const workbookNote = (ex) => {
+        const rows = ex.lines.filter((l) => typeof l.workbook === 'number');
+        if (!rows.length && typeof ex.workbookTotal !== 'number') return '';
+        return (
+          '<div class="rl-wbnote"><b>Workbook shows (for information)</b>' +
+          rows
+            .map(
+              (l) =>
+                '<div><span class="rl-code sm" style="--rl-accent:' +
+                rdJtColor(l.jobType, 0) +
+                '">' +
+                e(l.jobType) +
+                '</span> ' +
+                e(l.item) +
+                ': <b>' +
+                rdMoney2(l.workbook) +
+                '</b>' +
+                (l.workbookHow ? ' <span class="rl-check">' + e(l.workbookHow) + '</span>' : '') +
+                '</div>',
+            )
+            .join('') +
+          (typeof ex.workbookTotal === 'number'
+            ? '<div>Invoice total in the workbook: <b>' + rdMoney2(ex.workbookTotal) + '</b></div>'
+            : '') +
+          '</div>'
+        );
+      };
       const exampleTable = (ex) => {
         const clubbed = ex.salesmen && ex.salesmen.length > 1;
         const manyCust = ex.customers && ex.customers.length > 1;
@@ -36194,7 +36222,6 @@ ${bodyHtml}
             'Qty',
             'Capacity',
             'How it is priced (portal rules)',
-            'Workbook shows',
           ])
           .concat(
             clubbed
@@ -36266,14 +36293,6 @@ ${bodyHtml}
                     rdMoney(l.qty),
                     l.capacity ? e(l.capacity) : '–',
                     '<div class="rl-how-cell">' + e(l.how) + '</div>',
-                    typeof l.workbook === 'number'
-                      ? rdMoney2(l.workbook) +
-                        (l.workbookHow
-                          ? '<div class="rl-check" style="font-weight:400">' +
-                            e(l.workbookHow) +
-                            '</div>'
-                          : '')
-                      : '',
                     '<b>' + rdMoney2(l.revenue) + '</b>',
                   ])
                   .concat(
@@ -36304,7 +36323,6 @@ ${bodyHtml}
                       '',
                       '',
                       '',
-                      typeof ex.workbookTotal === 'number' ? rdMoney2(ex.workbookTotal) : '',
                       '<b>' + rdMoney2(ex.total) + '</b>',
                     ])
                     .concat(
@@ -36318,8 +36336,9 @@ ${bodyHtml}
                     ),
                 },
               ]),
-            clubbed ? [2 + extra, 5 + extra, 6 + extra] : [2 + extra, 5 + extra, 6 + extra],
+            [2 + extra, 5 + extra],
           ) +
+          workbookNote(ex) +
           creditPanel(ex) +
           (ex.notes && ex.notes.length
             ? '<ul class="rl-notes">' +
