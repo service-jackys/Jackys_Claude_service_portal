@@ -16,6 +16,8 @@ export type CreditLine = {
 export type CreditTransport = {
   carrier: 'CSIDI' | 'CSIDO' | null;
   scenario: number;
+  /** Clubbed trip: each salesman's share of the trip charge and whether his 2-trip cap kept it. */
+  shares?: { salesperson: string; share: number; charged: boolean }[];
 };
 
 export type InvoiceCredit = {
@@ -34,6 +36,8 @@ export type InvoiceCredit = {
   mixed: boolean;
 };
 
+import { splitEqually } from './transport-rules.js';
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /** The invoice's own credit, or null when it has one salesman (nothing to share). */
@@ -48,37 +52,49 @@ export function invoiceCredit(
     if (s && !salesmen.includes(s)) salesmen.push(s);
   }
   if (salesmen.length < 2) return null;
+  const n = salesmen.length;
   const owned = new Map<string, number>();
   const own = (s: string | null | undefined, amount: number) => {
     const k = (s ?? '').trim();
     if (k) owned.set(k, (owned.get(k) ?? 0) + amount);
   };
-  let pool = 0;
+  const credit = new Map<string, number>(salesmen.map((s) => [s, 0]));
+  const addEqual = (amount: number) =>
+    splitEqually(r2(amount), n).forEach((v, i) =>
+      credit.set(salesmen[i]!, r2((credit.get(salesmen[i]!) ?? 0) + v)),
+    );
   let anchorId: string | null = null;
   // CSIDO lines are charges only: the flat delivery fee, or the regional transport on a mixed invoice.
   const csido = lines.filter((l) => l.jobType === 'CSIDO' && l.revenue > 0);
+  const csidoTotal = csido.reduce((t, l) => t + l.revenue, 0);
   for (const l of csido) {
-    pool += l.revenue;
     own(l.salesPerson, l.revenue);
     anchorId ??= l.id;
   }
   // The installation trip charge sits inside the first CSIDI line, as the transport rules decided it.
   const firstCsidi = lines.find((l) => l.jobType === 'CSIDI');
-  if (firstCsidi && transport?.carrier === 'CSIDI' && transport.scenario > 0) {
-    const t = Math.min(transport.scenario, Math.max(firstCsidi.revenue, 0));
-    pool += t;
-    own(firstCsidi.salesPerson, t);
-    anchorId ??= firstCsidi.id;
-  }
-  pool = r2(pool);
-  const n = salesmen.length;
-  const share = Math.floor((pool * 100) / n) / 100;
-  const shares = salesmen.map((s, i) =>
-    i === n - 1 ? r2(pool - share * (n - 1)) : share,
-  );
-  const deltas = salesmen.map((s, i) => ({
+  const carriesCsidi = !!firstCsidi && transport?.carrier === 'CSIDI' && transport.scenario > 0;
+  const carriesCsido = transport?.carrier === 'CSIDO' && csidoTotal > 0;
+  let carrier = 0;
+  if (carriesCsidi) {
+    carrier = Math.min(transport!.scenario, Math.max(firstCsidi!.revenue, 0));
+    own(firstCsidi!.salesPerson, carrier);
+    anchorId ??= firstCsidi!.id;
+  } else if (carriesCsido) carrier = csidoTotal;
+  // The part of the CSIDO revenue that is not the carrier charge (flat fee beside a CSIDI trip charge).
+  const other = carriesCsidi ? csidoTotal : carriesCsido ? 0 : csidoTotal;
+  const kept = transport?.shares?.filter((x) => x.share > 0 || x.charged);
+  if (carrier > 0 && kept && kept.length === n) {
+    // Clubbed trip: each salesman is credited his own charged share (a share the cap drops is 0).
+    for (const x of kept)
+      if (credit.has(x.salesperson))
+        credit.set(x.salesperson, r2((credit.get(x.salesperson) ?? 0) + (x.charged ? x.share : 0)));
+  } else if (carrier > 0) addEqual(carrier);
+  if (other > 0) addEqual(other);
+  const pool = r2([...credit.values()].reduce((t, v) => t + v, 0));
+  const deltas = salesmen.map((s) => ({
     salesPerson: s,
-    delta: r2(shares[i]! - (owned.get(s) ?? 0)),
+    delta: r2((credit.get(s) ?? 0) - (owned.get(s) ?? 0)),
   }));
   const credited = salesmen.map((s, i) => {
     const mine = lines.filter((l) => (l.salesPerson ?? '').trim() === s);
@@ -91,12 +107,13 @@ export function invoiceCredit(
     };
   });
   const types = new Set(lines.map((l) => l.jobType));
+  const moved = deltas.some((d) => d.delta !== 0);
   return {
     invoice,
     salesmen,
     pool,
     anchorId,
-    deltas: pool > 0 ? deltas : [],
+    deltas: moved ? deltas : [],
     credited,
     mixed: types.has('CSIDI') && types.has('CSIDO'),
   };
@@ -132,11 +149,14 @@ export function applyCreditsToGroup(
   rows: GroupRow[],
   credits: InvoiceCredit[],
   anchorPasses: (id: string) => boolean,
+  /** The report's sales person filter: only that salesman's row is kept (and credited). */
+  onlySalesPerson?: string,
 ): GroupRow[] {
   const map = new Map(rows.map((r) => [r.key, { ...r }]));
   for (const c of credits) {
     if (!c.anchorId || !anchorPasses(c.anchorId)) continue;
     for (const d of c.deltas) {
+      if (onlySalesPerson && d.salesPerson !== onlySalesPerson) continue;
       const row = map.get(d.salesPerson) ?? { key: d.salesPerson, revenue: 0, jobs: 0, qty: 0 };
       row.revenue = r2(row.revenue + d.delta);
       map.set(d.salesPerson, row);

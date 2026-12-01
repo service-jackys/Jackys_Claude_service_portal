@@ -23,6 +23,8 @@ export type LogicSummaryLine = {
   invDelNo: string | null;
   customer: string | null;
   orderDate: string | null;
+  /** Salesman of the line; one invoice can carry several (a clubbed invoice). */
+  salesPerson?: string | null;
   qty: number;
   unitPrice: number;
   revenue: number;
@@ -68,6 +70,19 @@ export type ExampleLine = {
   workbook?: number;
   /** How the workbook priced the line, shown small under its figure (#314). */
   workbookHow?: string;
+  /** Salesman and customer of the line, so a clubbed invoice shows who each line belongs to. */
+  salesman?: string | null;
+  customer?: string | null;
+};
+
+/** How a clubbed invoice (more than one salesman) is credited: shown beside the worked example. */
+export type ClubbedCredit = {
+  salesmen: string[];
+  /** The charge shared between the salesmen (AED) and what each is credited for the invoice. */
+  pool: number;
+  credited: { salesPerson: string; lines: number; qty: number; revenue: number }[];
+  /** Delivery-only and delivery + installation lines for different salesmen on one invoice. */
+  mixed: boolean;
 };
 
 export type WorkedExample = {
@@ -78,6 +93,10 @@ export type WorkedExample = {
   refDocNo: string | null;
   /** The workbook's Cust Code (customer code) for this invoice, when it has one. */
   custCode: string | null;
+  /** Every salesman and customer on the invoice's lines (two or more salesmen = a clubbed invoice). */
+  salesmen?: string[];
+  customers?: string[];
+  clubbed?: ClubbedCredit | null;
   lines: ExampleLine[];
   total: number;
   /** The master workbook's total for the invoice, when the lookup shows portal figures (#314). */
@@ -276,8 +295,12 @@ export function buildWorkedExample(
     date: set[0]?.orderDate ?? null,
     refDocNo: refDocNoOf(set),
     custCode: custCodeOf(set),
+    salesmen: [...new Set(ordered.map((l) => (l.salesPerson ?? '').trim()).filter(Boolean))],
+    customers: [...new Set(ordered.map((l) => (l.customer ?? '').trim()).filter(Boolean))],
     lines: ordered.map((l) => {
       const out = exampleLineText(rules, l);
+      out.salesman = l.salesPerson ?? null;
+      out.customer = l.customer ?? null;
       if (['CSIDI', 'CSIII', 'CSIDO'].includes(l.jobType) && l.pricing) {
         const e = enrichLine(rules, {
           jobType: l.jobType,

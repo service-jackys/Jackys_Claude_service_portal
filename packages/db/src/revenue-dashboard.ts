@@ -550,6 +550,10 @@ export type RevenueInvoiceRow = {
   date: string | null;
   jobTypes: string[];
   salesPerson: string | null;
+  /** Every salesman on the invoice's lines (two or more = a clubbed invoice). */
+  salesmen: string[];
+  /** Distinct customers on the invoice's lines (1 for almost all invoices). */
+  customers: number;
   lines: number;
   revenue: number;
 };
@@ -570,20 +574,41 @@ export async function revenueInvoiceList(
     date: string | null;
     jobTypes: string[];
     salesPerson: string | null;
+    salesmen: string[] | null;
+    customers: string;
     lines: string;
     revenue: string;
   }>(
-    `SELECT inv_del_no AS invoice, ${FAMILY_SQL} AS family, MAX(customer) AS customer, MIN(order_date)::text AS date,
+    `SELECT inv_del_no AS invoice, ${FAMILY_SQL} AS family,
+            (array_agg(customer ORDER BY source_row NULLS LAST, id) FILTER (WHERE customer IS NOT NULL AND customer <> ''))[1] AS customer,
+            COUNT(DISTINCT NULLIF(customer, '')) AS customers, MIN(order_date)::text AS date,
             array_agg(DISTINCT job_type ORDER BY job_type) AS "jobTypes",
-            MAX(NULLIF(sales_person, '')) AS "salesPerson",
+            (array_agg(NULLIF(sales_person, '') ORDER BY source_row NULLS LAST, id) FILTER (WHERE NULLIF(sales_person, '') IS NOT NULL))[1] AS "salesPerson",
+            array_agg(DISTINCT NULLIF(sales_person, '')) FILTER (WHERE NULLIF(sales_person, '') IS NOT NULL) AS salesmen,
             COUNT(*) AS lines, COALESCE(SUM(revenue), 0) AS revenue
      FROM revenue_lines WHERE ${f.where} AND inv_del_no IS NOT NULL AND inv_del_no <> ''
      GROUP BY inv_del_no, ${FAMILY_SQL}
      ORDER BY MIN(order_date) DESC NULLS LAST, inv_del_no DESC, 2 LIMIT ${Math.floor(limit)}`,
     f.params,
   );
+  // A sales person filter keeps only that salesman's lines above; the invoice's other salesmen still count.
+  const all = new Map<string, { salesmen: string[]; customers: number }>();
+  if (rows.rows.length) {
+    const more = await client.query<{ invoice: string; salesmen: string[] | null; customers: string }>(
+      `SELECT inv_del_no AS invoice,
+              array_agg(DISTINCT NULLIF(sales_person, '')) FILTER (WHERE NULLIF(sales_person, '') IS NOT NULL) AS salesmen,
+              COUNT(DISTINCT NULLIF(customer, '')) AS customers
+         FROM revenue_lines WHERE batch_id = $1 AND inv_del_no = ANY($2::text[])
+        GROUP BY inv_del_no`,
+      [batchId, rows.rows.map((r) => r.invoice)],
+    );
+    for (const m of more.rows)
+      all.set(m.invoice, { salesmen: m.salesmen ?? [], customers: Number(m.customers) });
+  }
   return rows.rows.map((r) => ({
     ...r,
+    salesmen: all.get(r.invoice)?.salesmen ?? r.salesmen ?? [],
+    customers: all.get(r.invoice)?.customers ?? Number(r.customers),
     key: `${r.invoice}::${r.family}`,
     lines: Number(r.lines),
     revenue: Number(r.revenue),
@@ -714,4 +739,47 @@ export async function budgetLinesForBatch(
     [batchId],
   );
   return result.rows;
+}
+
+
+// Lines of delivery documents that carry more than one salesman (clubbed invoices), for the credited
+// By Salesperson figures. Not filtered: the filters decide afterwards which of these count.
+export async function revenueClubbedLines(client: PoolClient, batchId: string) {
+  const rows = await client.query<{
+    id: string;
+    invDelNo: string;
+    jobType: string;
+    salesPerson: string | null;
+    revenue: string;
+    qty: string;
+  }>(
+    `SELECT id::text AS id, inv_del_no AS "invDelNo", job_type AS "jobType",
+            NULLIF(sales_person, '') AS "salesPerson", revenue::text AS revenue, qty::text AS qty
+       FROM revenue_lines
+      WHERE batch_id = $1 AND job_type IN ('CSIDI', 'CSIDO', 'CSIII') AND inv_del_no IN (
+        SELECT inv_del_no FROM revenue_lines
+         WHERE batch_id = $1 AND job_type IN ('CSIDI', 'CSIDO', 'CSIII')
+           AND inv_del_no IS NOT NULL AND inv_del_no <> '' AND NULLIF(sales_person, '') IS NOT NULL
+         GROUP BY inv_del_no HAVING COUNT(DISTINCT NULLIF(sales_person, '')) > 1)
+      ORDER BY inv_del_no, source_row NULLS LAST, id`,
+    [batchId],
+  );
+  return rows.rows.map((r) => ({ ...r, revenue: Number(r.revenue), qty: Number(r.qty) }));
+}
+
+// Which of the given lines pass the report filters (the sales person filter ignored: the credited
+// figures apply that filter on the credited salesman).
+export async function revenueIdsPassing(
+  client: PoolClient,
+  batchId: string,
+  filters: RevenueFilters,
+  ids: string[],
+): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const f = filterClause(batchId, filters, { ignore: ['salesPerson'] });
+  const rows = await client.query<{ id: string }>(
+    `SELECT id::text AS id FROM revenue_lines WHERE ${f.where} AND id::text = ANY($${f.params.length + 1}::text[])`,
+    [...f.params, ids],
+  );
+  return new Set(rows.rows.map((r) => r.id));
 }
