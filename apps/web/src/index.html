@@ -16528,6 +16528,146 @@
           border-top: 1px solid var(--line);
         }
       }
+      /* ---- Alignment pass (modification #340) ----
+         Shared rules so icons, labels, numbers and boxes sit on the same lines on every page. */
+      /* Side menu: dot, icon, label, arrow in fixed columns; long names wrap instead of being cut. */
+      .dashboard-link {
+        min-height: 2.5rem;
+      }
+      .dashboard-link .nav-label {
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        line-height: 1.2;
+      }
+      .dashboard-link .nav-arrow {
+        width: 1rem;
+        text-align: center;
+      }
+      .dashboard-link {
+        gap: 0.4rem;
+        padding-inline: 0.6rem;
+      }
+      .dashboard-link::before {
+        margin-right: 0.3rem;
+      }
+      /* Five tiles stay on one row on a laptop screen instead of leaving one alone on a second row. */
+      .dash-hero {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      }
+      /* Dashboard tiles: three fixed rows (icon + label, number, note), top-aligned, so every number
+         in a strip sits on one line whatever the length of its label or note. */
+      .dash-kpi {
+        display: grid;
+        grid-template-rows: 2.4rem 2.9rem auto;
+        align-content: start;
+      }
+      .dash-kpi-label {
+        min-height: 0;
+        align-self: center;
+        gap: 0.6rem;
+        line-height: 1.3;
+      }
+      .dash-kpi-value {
+        align-self: end;
+        margin-top: 0;
+        padding-bottom: 0.35rem;
+        line-height: 1;
+      }
+      .dash-kpi-note {
+        min-height: 2.7em;
+        margin-top: 0.15rem;
+        line-height: 1.35;
+      }
+      /* Inline add rows: input and button share a height and a bottom line; an empty error line takes no room. */
+      .form-inline-add .field-error:empty {
+        display: none;
+      }
+      .form-inline-add input,
+      .form-inline-add select,
+      .form-inline-add .button {
+        height: 2.5rem;
+        min-height: 2.5rem;
+      }
+      .form-inline-add .button {
+        padding-block: 0;
+      }
+      /* Add spelling: the button lines up with the boxes beside it. */
+      #salesmanAliasForm {
+        align-items: end;
+      }
+      #salesmanAliasForm input,
+      #salesmanAliasForm select,
+      #salesmanAliasForm .button {
+        height: 2.5rem;
+        min-height: 2.5rem;
+      }
+      #salesmanAliasForm .button {
+        padding-block: 0;
+      }
+      /* Task toolbar: segmented control, search and dropdowns share one height. */
+      .tk-toolbar select,
+      .tk-search input {
+        min-height: 40px;
+      }
+      .tk-seg {
+        min-height: 40px;
+        align-items: center;
+      }
+      /* Section heading under a calendar or card: same gap above as every other heading; (i) centred on the text. */
+      h3.cal-list-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.2rem 0.5rem;
+        margin: 22px 0 10px;
+      }
+      /* Quote total: the currency symbol shares the number's baseline. */
+      .dc-total small {
+        display: inline-block;
+        line-height: 1;
+        vertical-align: 0.12em;
+      }
+      /* Dark theme: the Case pipeline title was navy on a dark card. */
+      [data-theme='dark'] .dash-pipe .dash-pipe-title {
+        color: var(--ink);
+      }
+      /* The (i) icon: one size, never squeezed, centred on its label text. */
+      .tooltip {
+        flex: none;
+      }
+      .tooltip-icon,
+      .pricing-config-card .tooltip-icon {
+        flex: none;
+        width: 1rem;
+        height: 1rem;
+        font-size: 0.66rem;
+        line-height: 1;
+      }
+      .pricing-config-card > h4 .tooltip-icon,
+      .pricing-config-card .detail-action-card > h4 .tooltip-icon {
+        background: #fff;
+        color: var(--navy);
+      }
+      /* Form labels: room for two lines so the boxes in a row start on one line. */
+      .pricing-config-card .field label {
+        min-height: 2.2rem;
+        align-items: flex-end;
+        line-height: 1.25;
+      }
+      /* Save, Revert and History sit together, not spread across the card. */
+      .pricing-config-card .form-footer {
+        justify-content: flex-start;
+        gap: 0.75rem;
+      }
+      /* Calculators: the (i) sits right after its label. */
+      .dc-label {
+        justify-content: flex-start;
+      }
+      .dc-label > span:first-child {
+        flex: 0 1 auto;
+      }
     </style>
   </head>
   <body>
@@ -16766,6 +16906,19 @@
         <rect x="8" y="12" width="3" height="5" rx="0.5" />
         <rect x="13" y="7" width="3" height="10" rx="0.5" />
         <rect x="18" y="10" width="2" height="7" rx="0.5" />
+      </symbol>
+      <symbol
+        id="icon-trend"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M3 20h18" />
+        <path d="M4 15l5-5 4 3 7-8" />
+        <path d="M15 5h5v5" />
       </symbol>
       <symbol
         id="icon-activity"
@@ -17361,6 +17514,7 @@
                         <use href="#icon-calendar"></use>
                       </svg>
                       <span class="nav-label">Awaiting visits</span>
+                      <span class="nav-arrow" aria-hidden="true">→</span>
                     </button>
                     <button
                       class="dashboard-link"
@@ -17813,7 +17967,7 @@
                       title="Finance"
                     >
                       <svg class="nav-icon" aria-hidden="true">
-                        <use href="#icon-dashboard"></use>
+                        <use href="#icon-trend"></use>
                       </svg>
                       <span class="nav-label">Finance</span>
                       <span class="nav-arrow" aria-hidden="true">→</span>
@@ -17945,7 +18099,6 @@
                 <h2 id="workspace-heading">Complaint inbox</h2>
                 <span id="pricingCurrencyNote" class="pc-currency-note" hidden
                   >All Prices in &#x20C3;</span
-                >
                 >
                 <p id="workspaceDescription">
                   Review incoming service requests and open their history.

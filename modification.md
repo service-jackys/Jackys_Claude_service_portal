@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #340 — Portal alignment pass: icons, labels, numbers, boxes and menu on one line
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — pull and hard-refresh (front end only). No API restart, no migration. The master Excel is not changed.
+- **Scope:** Dashboard, side menu (every page), Pricing Masters, quote calculators, Salesmen & channels, Tasks, Schedules, page header.
+
+**What changed.** Management asked for every tab to be checked for icons, labels, text boxes and numbers that are out of line. All 45 pages were screenshotted and measured, and the shared causes were fixed once. Dashboard tiles: each tile is now three fixed rows (icon and label, number, note), top-aligned, so the numbers in a strip sit on one line whatever the length of the label or note (a button centred its content, so a two-line note or label moved the number); the five tiles also stay on one row at laptop width. Side menu: dot, icon, label and arrow keep their own columns, long names wrap instead of being cut, Awaiting visits gets its arrow, and Finance has its own icon instead of the Dashboard icon. Page header: a stray ">" after the "All prices in AED" pill is removed. The (i) icon is one size and never squeezed; in the dark section banners it is now white and visible. Pricing Masters: labels reserve two lines so boxes line up when one label wraps, and Save, Revert and History sit together. Quote calculators: the (i) sits right after its label. Salesmen & channels: the Add channel and Add spelling buttons line up with their boxes. Tasks: segmented control, search, dropdowns and the archive button share one height. Schedules: the "All appointments" heading has the same gap as other headings. Dark theme: the Case pipeline title was dark blue on a dark card and is now readable.
+
+**Files.** apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #339 — Service Revenue Dashboard: figures recalculate by themselves after a release or a settings change
 
 - **Date:** 2026-11-30
