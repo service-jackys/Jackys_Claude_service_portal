@@ -66,6 +66,9 @@ export type PortalDandiJobRow = {
   serviceDate: string;
   customerName: string | null;
   salesman: string | null;
+  /** Clubbed jobs: every salesman the lines name. */
+  salesmen: string[];
+  clubbed: boolean;
   deliveryNoteRef: string | null;
   erpInvNo: string | null;
   channels: string[];
@@ -92,7 +95,8 @@ export async function portalDandiJobs(
 ): Promise<PortalDandiJobRow[]> {
   const result = await client.query<PortalDandiJobRow>(
     `SELECT j.id, j.reference, to_char(j.service_date, 'YYYY-MM-DD') AS "serviceDate",
-            j.customer_name AS "customerName", j.salesman,
+            j.customer_name AS "customerName", j.salesman, j.clubbed,
+            COALESCE(array_agg(DISTINCT l.salesman) FILTER (WHERE l.salesman IS NOT NULL), '{}') AS salesmen,
             j.delivery_note_ref AS "deliveryNoteRef", j.erp_inv_no AS "erpInvNo",
             COALESCE(array_agg(DISTINCT l.sales_channel) FILTER (WHERE l.sales_channel IS NOT NULL), '{}') AS channels,
             COALESCE(sum(l.qty) FILTER (WHERE l.txn_type = 'CSIDI'), 0)::float8 AS "csidiQty",

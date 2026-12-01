@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 344,
+    "title": "Delivery + Installation: Clubbed job (one delivery note, several salesmen)",
+    "area": "Stock & masters",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Delivery & Installation: New job, Jobs list, job view, Billing, Budget vs Actual, Compare with Excel, reports.",
+    "changes": [
+      "What changed: New job has a Clubbed job switch (with an (i) tooltip). Switched on, the Customer and sales and Items sections give way to Salesman groups: one group is one salesman (and, for Delivery only and Installation only, one…"
+    ],
+    "needsYou": null,
+    "migrations": [
+      "116_di_clubbed_jobs.sql"
+    ],
+    "files": "packages/db/migrations/116_di_clubbed_jobs.sql, packages/db/src/di-jobs.ts, di-compare.ts, billing-ledger.ts, apps/api/src/dandi-jobs/jobs-service.ts, compare.ts…"
+  },
+  {
     "id": 343,
     "title": "Logic applied: clubbed invoice table laid out cleanly",
     "area": "Invoices & billing",

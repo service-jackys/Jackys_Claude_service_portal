@@ -103,6 +103,8 @@ export const diJobSaveSchema = z
     erpInvNo: z.string().trim().max(100).nullish(),
     csoscNo: z.string().trim().max(100).nullish(),
     notes: z.string().trim().max(1000).nullish(),
+    /** One delivery note shared by several salesmen: each line names its own salesman (and customer). */
+    clubbed: z.boolean().default(false),
     lines: z
       .array(
         z
@@ -110,6 +112,10 @@ export const diJobSaveSchema = z
             itemCode: z.string().trim().min(1).max(100),
             qty: z.number().positive().max(100000),
             type: z.enum(['CSIDI', 'CSIDO', 'CSIII']),
+            salesman: z.string().trim().max(200).nullish(),
+            custCode: z.string().trim().max(100).nullish(),
+            customerName: z.string().trim().max(200).nullish(),
+            customerType: z.enum(['B2B', 'B2C']).nullish(),
           })
           .strict(),
       )
@@ -134,6 +140,46 @@ export const diJobSettingsSchema = z.object({ erpInvMandatory: z.boolean() }).st
 type ExcelRow = LogicSummaryLine & { salesPerson: string | null; salesChannel: string | null };
 
 type Duplicate = { id: string; reference: string; status: DiJobStatus; serviceDate: string };
+
+const round2 = (value: number): number => Math.round((value + Number.EPSILON) * 100) / 100;
+
+/**
+ * A clubbed note carries ONE trip charge (Installation transport, or the Delivery-only charge). It is
+ * split equally across the salesmen, the last one taking the remainder, and each share is stored on
+ * that salesman's first line, so each salesman's trip is ranked in his own day by the trip cap.
+ * Line revenue and the job totals are not changed. Edits the lines in place.
+ */
+export function splitTripCharge(
+  lines: {
+    type: string;
+    salesman?: string | null;
+    transport?: number | null;
+    charge?: number | null;
+    tripShare?: number | null;
+  }[],
+): void {
+  for (const line of lines) line.tripShare = null;
+  const installed = round2(
+    lines.filter((l) => l.type === 'CSIDI').reduce((n, l) => n + (l.transport ?? 0), 0),
+  );
+  const pool =
+    installed > 0
+      ? installed
+      : round2(lines.filter((l) => l.type === 'CSIDO').reduce((n, l) => n + (l.charge ?? 0), 0));
+  if (pool <= 0) return;
+  const names = [...new Set(lines.map((l) => (l.salesman ?? '').trim()).filter(Boolean))].sort(
+    (a, b) => a.toLowerCase().localeCompare(b.toLowerCase()),
+  );
+  if (!names.length) return;
+  const each = round2(pool / names.length);
+  let given = 0;
+  names.forEach((name, index) => {
+    const share = index === names.length - 1 ? round2(pool - given) : each;
+    given = round2(given + share);
+    const first = lines.find((l) => (l.salesman ?? '').trim() === name);
+    if (first) first.tripShare = share;
+  });
+}
 
 export function createDiJobService(pool: Pool) {
   const pricing = createDandiPricingService(pool);
@@ -323,7 +369,20 @@ export function createDiJobService(pool: Pool) {
   ): Promise<DiJobLineInput[]> {
     const rules = await listActiveBillingRules(client);
     const out: DiJobLineInput[] = [];
+    const parties = new Map<string, Awaited<ReturnType<typeof resolveParty>>>();
     for (const line of lines) {
+      // A clubbed job: the line's own salesman, customer and the channel that salesman sells under.
+      let party: Awaited<ReturnType<typeof resolveParty>> | null = null;
+      if (header.clubbed) {
+        const key = JSON.stringify([
+          line.salesman,
+          line.custCode,
+          line.customerName,
+          line.customerType,
+        ]);
+        party = parties.get(key) ?? (await resolveParty(client, line));
+        parties.set(key, party);
+      }
       const item = await findDiItem(client, line.itemCode);
       if (!item) {
         throw new DiJobServiceError(
@@ -344,10 +403,13 @@ export function createDiJobService(pool: Pool) {
           `${item.itemCode} is not installable, so it can only be Delivery only (CSIDO).`,
         );
       }
+      const lineSalesman = party ? party.salesman : header.salesman;
+      const lineCustomerType = party ? party.customerType : header.customerType;
+      const lineCustomerName = party ? party.customerName : header.customerName;
       const rule = matchBillingRule(rules, {
-        salesman: header.salesman,
+        salesman: lineSalesman,
         // Billing rules match B2B branches only; a typed B2C name must never match one.
-        b2bBranchSchool: header.customerType === 'B2C' ? null : header.customerName,
+        b2bBranchSchool: lineCustomerType === 'B2C' ? null : lineCustomerName,
         brand: item.brand,
       });
       out.push({
@@ -361,10 +423,128 @@ export function createDiJobService(pool: Pool) {
         type: line.type,
         installable: item.installable,
         pricingCategory: item.pricingCategory,
-        salesChannel: rule?.billToChannel ?? header.salesChannel,
+        salesChannel: rule?.billToChannel ?? (party ? party.salesChannel : header.salesChannel),
+        ...(party
+          ? {
+              salesman: party.salesman,
+              custCode: party.custCode,
+              customerName: party.customerName,
+              customerType: party.customerType,
+            }
+          : {}),
       });
     }
     return out;
+  }
+
+  /** A clubbed line's salesman (master spelling, with his channel) and customer. */
+  async function resolveParty(
+    client: PoolClient,
+    line: DiJobSaveInput['lines'][number],
+  ): Promise<{
+    salesman: string;
+    salesChannel: string | null;
+    custCode: string | null;
+    customerName: string | null;
+    customerType: 'B2B' | 'B2C';
+  }> {
+    const typed = blankToNull(line.salesman);
+    if (!typed) {
+      throw new DiJobServiceError('invalid', `Choose the salesman for ${line.itemCode}.`);
+    }
+    const record = await findSalesmanByNameOrAlias(client, typed);
+    if (!record) {
+      throw new DiJobServiceError(
+        'invalid',
+        `Salesman ${typed} is not in the salesman list. Pick the salesman from the list, or ask an administrator to add the name under Salesmen & channels.`,
+      );
+    }
+    const customerType = line.customerType ?? 'B2B';
+    const wantedCode = blankToNull(line.custCode);
+    let custCode: string | null = null;
+    let customerName = blankToNull(line.customerName);
+    if (customerType === 'B2B' && wantedCode) {
+      const branch = await findB2bBranchByCustCode(client, wantedCode);
+      if (!branch) {
+        throw new DiJobServiceError(
+          'invalid',
+          `Customer ${wantedCode} is not in the B2B customer list. Pick the customer from the list.`,
+        );
+      }
+      custCode = branch.custCode;
+      customerName = branch.branchName;
+    }
+    return {
+      salesman: record.name,
+      salesChannel: record.salesChannel ?? null,
+      custCode,
+      customerName,
+      customerType,
+    };
+  }
+
+  /**
+   * A clubbed note: one ERP delivery note shared by several salesmen. One activity for the whole
+   * note; Delivery + Installation is one customer and one site (the groups differ by salesman only),
+   * Delivery only / Installation only may name a different customer per salesman. The header is
+   * taken from the first group so lists and the comparison still have a salesman and a customer.
+   */
+  async function resolveClubbed(
+    client: PoolClient,
+    data: DiJobSaveInput,
+  ): Promise<{ header: DiJobHeaderInput; lines: DiJobSaveInput['lines'] }> {
+    if (!data.lines.length) {
+      throw new DiJobServiceError('invalid', 'Add at least one line to the clubbed note.');
+    }
+    const types = new Set(data.lines.map((line) => line.type));
+    if (types.size > 1) {
+      throw new DiJobServiceError(
+        'invalid',
+        'A clubbed note has one activity. Use the same activity on every line, or enter the note as a normal job.',
+      );
+    }
+    const type = data.lines[0]!.type;
+    let lines = data.lines;
+    if (type === 'CSIDI') {
+      // One customer, one site: every group gets the note's customer.
+      lines = lines.map((line) => ({
+        ...line,
+        custCode: data.custCode ?? null,
+        customerName: data.customerName ?? null,
+        customerType: data.customerType,
+      }));
+    }
+    const first = await resolveParty(client, lines[0]!);
+    const salesmen = new Set<string>();
+    for (const line of lines) {
+      const party = await resolveParty(client, line);
+      salesmen.add(party.salesman.toLowerCase());
+      if (party.customerType === 'B2B' && !party.custCode) {
+        throw new DiJobServiceError('invalid', `Choose the customer for ${line.itemCode}.`);
+      }
+      if (party.customerType === 'B2C' && !party.customerName) {
+        throw new DiJobServiceError('invalid', `Enter the customer name for ${line.itemCode}.`);
+      }
+    }
+    if (salesmen.size < 2) {
+      throw new DiJobServiceError('invalid', 'This is not a clubbed note. Use the normal form.');
+    }
+    const base = await resolveHeader(client, {
+      ...data,
+      customerType: first.customerType,
+      custCode: first.custCode,
+      customerName: first.customerName,
+      salesman: first.salesman,
+    });
+    return {
+      header: {
+        ...base,
+        salesman: first.salesman,
+        salesChannel: first.salesChannel,
+        clubbed: true,
+      },
+      lines,
+    };
   }
 
   async function withDuplicates(client: PoolClient, id: string) {
@@ -399,8 +579,11 @@ export function createDiJobService(pool: Pool) {
   async function create(input: unknown, profileId: string, requestId: string = randomUUID()) {
     const data = diJobSaveSchema.parse(input);
     return withTransaction(pool, async (client) => {
-      const header = await resolveHeader(client, data);
-      const lines = await resolveLines(client, header, data.lines);
+      const prepared = data.clubbed
+        ? await resolveClubbed(client, data)
+        : { header: await resolveHeader(client, data), lines: data.lines };
+      const header = prepared.header;
+      const lines = await resolveLines(client, header, prepared.lines);
       const reference = await allocateDiJobReference(client, data.serviceDate);
       const job = await insertDiJob(client, reference, header, profileId);
       await replaceDiJobLines(client, job.id, lines);
@@ -409,7 +592,12 @@ export function createDiJobService(pool: Pool) {
         action: 'di_job.created',
         targetType: 'di_job',
         targetId: job.id,
-        metadata: { reference, lines: lines.length, deliveryNoteRef: header.deliveryNoteRef },
+        metadata: {
+          reference,
+          lines: lines.length,
+          deliveryNoteRef: header.deliveryNoteRef,
+          clubbed: header.clubbed ?? false,
+        },
         requestId,
       });
       return withDuplicates(client, job.id);
@@ -433,8 +621,11 @@ export function createDiJobService(pool: Pool) {
           `${existing.reference} is ${existing.status}; only a Draft can be edited. Ask an administrator to reopen it.`,
         );
       }
-      const header = await resolveHeader(client, data);
-      const lines = await resolveLines(client, header, data.lines);
+      const prepared = data.clubbed
+        ? await resolveClubbed(client, data)
+        : { header: await resolveHeader(client, data), lines: data.lines };
+      const header = prepared.header;
+      const lines = await resolveLines(client, header, prepared.lines);
       await updateDiJobHeader(client, id, header, profileId);
       await replaceDiJobLines(client, id, lines);
       await insertAuditEvent(client, {
@@ -463,11 +654,28 @@ export function createDiJobService(pool: Pool) {
         throw new DiJobServiceError('conflict', `${job.reference} is already ${job.status}.`);
       }
       const missing: string[] = [];
-      if (job.customerType === 'B2C') {
+      if (job.clubbed) {
+        for (const line of job.lines) {
+          if (!line.salesman) missing.push(`Choose the salesman for ${line.itemCode}.`);
+          else if (!line.salesChannel) {
+            missing.push(
+              `Salesman ${line.salesman} has no sales channel. Contact the administrator to set it under Salesmen & channels.`,
+            );
+          }
+          if (line.customerType === 'B2C' ? !line.customerName : !line.custCode) {
+            missing.push(`Choose the customer for ${line.itemCode}.`);
+          }
+        }
+        if (new Set(job.lines.map((l) => (l.salesman ?? '').toLowerCase())).size < 2) {
+          missing.push('A clubbed note needs at least two salesmen.');
+        }
+      } else if (job.customerType === 'B2C') {
         if (!job.customerName) missing.push('Enter the customer name.');
         if (!job.customerPhone) missing.push('Enter the customer phone number.');
       } else if (!job.custCode) missing.push('Choose the customer (B2B).');
-      if (!job.salesman) missing.push('Choose the salesman.');
+      if (job.clubbed) {
+        /* the salesman is on each line */
+      } else if (!job.salesman) missing.push('Choose the salesman.');
       else if (!job.salesChannel) {
         missing.push(
           `Salesman ${job.salesman} has no sales channel. Contact the administrator to set it under Salesmen & channels.`,
@@ -477,7 +685,9 @@ export function createDiJobService(pool: Pool) {
       if (mandatoryErp && !job.erpInvNo) missing.push('Enter the ERP Inv No.');
       if (!job.lines.length) missing.push('Add at least one line.');
       if (missing.length) {
-        throw new DiJobServiceError('incomplete', 'The job cannot be completed yet.', missing);
+        throw new DiJobServiceError('incomplete', 'The job cannot be completed yet.', [
+          ...new Set(missing),
+        ]);
       }
 
       // Refresh the item facts and channels from the masters, then price.
@@ -495,11 +705,20 @@ export function createDiJobService(pool: Pool) {
         erpInvNo: job.erpInvNo,
         csoscNo: job.csoscNo,
         notes: job.notes,
+        clubbed: job.clubbed,
       };
       const lines = await resolveLines(
         client,
         header,
-        job.lines.map((line) => ({ itemCode: line.itemCode, qty: line.qty, type: line.type })),
+        job.lines.map((line) => ({
+          itemCode: line.itemCode,
+          qty: line.qty,
+          type: line.type,
+          salesman: line.salesman,
+          custCode: line.custCode,
+          customerName: line.customerName,
+          customerType: line.customerType,
+        })),
       );
       const priced = await pricing.price({
         region: job.region,
@@ -528,6 +747,7 @@ export function createDiJobService(pool: Pool) {
           rateNote: result.note,
         };
       });
+      if (job.clubbed) splitTripCharge(frozen);
       await replaceDiJobLines(client, id, frozen);
       await markDiJobCompleted(
         client,
@@ -638,6 +858,8 @@ export function createDiJobService(pool: Pool) {
         serviceDate: row.serviceDate,
         customerName: row.customerName,
         salesman: row.salesman,
+        salesmen: row.salesmen,
+        clubbed: row.clubbed,
         deliveryNoteRef: row.deliveryNoteRef,
         erpInvNo: row.erpInvNo,
         channels: row.channels,

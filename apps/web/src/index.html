@@ -10781,6 +10781,51 @@
       #deliveryInstallWorkspace [data-di-b2c][hidden] {
         display: none !important;
       }
+      #deliveryInstallWorkspace [data-di-solo][hidden],
+      #deliveryInstallWorkspace [data-di-club][hidden],
+      #deliveryInstallWorkspace [data-di-cust][hidden],
+      #deliveryInstallWorkspace [data-di-club-groups][hidden] {
+        display: none !important;
+      }
+      #deliveryInstallWorkspace .di-club-switch {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin: 0 0 0.8rem;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface-soft);
+        font-size: 0.84rem;
+      }
+      #deliveryInstallWorkspace .di-club-switch label {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        cursor: pointer;
+      }
+      #deliveryInstallWorkspace .di-group {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0.7rem 0.9rem;
+        margin-bottom: 0.8rem;
+        background: #fff;
+      }
+      #deliveryInstallWorkspace .di-group-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 0.5rem;
+        font-size: 0.86rem;
+      }
+      #deliveryInstallWorkspace .di-club-charge {
+        margin-top: 0.7rem;
+        font-size: 0.82rem;
+      }
+      #deliveryInstallWorkspace .di-club-charge table {
+        margin-top: 0.4rem;
+        max-width: 420px;
+      }
       #deliveryInstallWorkspace .di-readonly {
         min-height: 32px;
         display: flex;

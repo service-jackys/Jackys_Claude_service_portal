@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #344 — Delivery + Installation: Clubbed job (one delivery note, several salesmen)
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — pull, run `npm.cmd run db:migrate` (migration 116), restart the API and hard-refresh. The master Excel is not changed. Merge PR #274 first (this PR builds on it).
+- **Scope:** Delivery & Installation: New job, Jobs list, job view, Billing, Budget vs Actual, Compare with Excel, reports.
+
+**What changed.** New job has a **Clubbed job** switch (with an (i) tooltip). Switched on, the Customer and sales and Items sections give way to **Salesman groups**: one group is one salesman (and, for Delivery only and Installation only, one customer), each with its own item search and lines. The activity is chosen once for the whole note, so delivery + installation lines for different salesmen cannot be mixed. Delivery + Installation keeps one customer for the note. Two groups with the same salesman and customer are joined into one. With only one salesman the portal says "This is not a clubbed note. Use the normal form." Switched off, the form is exactly as before. Same permission as today (di_jobs.write).
+- **One job, one charge, shared equally.** The note is priced once (the transport or flat delivery fee is made once). At completion that one charge is split equally between the salesmen, the last one taking any odd fils (three salesmen: 33.33, 33.33, 33.34), and each share is stored on that salesman's first line (trip share). Line revenue and the job total do not change. A "How this note is charged" table under the live price shows the charge and who it is credited to.
+- **Daily trip cap per salesman.** The view di_job_trip_cap now gives a clubbed note one trip for each salesman, in his own day, with his share as the charge; he is charged only if the share is within his highest charges that day. A normal job and a clubbed job of the same salesman both use up his trips. The third trip is free. Billing and Budget vs Actual take the uncharged share off the carrying line (di_line_effective adds the removed amounts), so the job total stays as priced and only the cap reduces it.
+- **Jobs list** shows Multiple (n) for salesmen and customers (names on hover); search also finds line salesmen and customers. Billing, the reports (Salesman shows all salesmen; Clubbed Note and Trip Charge Share columns) and the stickers use each line's own salesman and customer.
+- **Compare with Excel** notes: a clubbed note says its one trip charge is shared equally; Excel clubbed but entered in the portal without the Clubbed job option says to use it.
+
+**Files.** packages/db/migrations/116_di_clubbed_jobs.sql, packages/db/src/di-jobs.ts, di-compare.ts, billing-ledger.ts, apps/api/src/dandi-jobs/jobs-service.ts, compare.ts, apps/api/src/reports/definitions.ts, apps/web/src/app.js, index.html, tests/integration/di-clubbed-job.test.ts, tests/unit/dandi-compare.test.ts, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #343 — Logic applied: clubbed invoice table laid out cleanly
 
 - **Date:** 2026-12-01
