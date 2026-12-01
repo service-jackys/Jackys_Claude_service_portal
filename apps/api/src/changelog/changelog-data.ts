@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 340,
+    "title": "Portal alignment pass: icons, labels, numbers, boxes and menu on one line",
+    "area": "General",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Dashboard, side menu (every page), Pricing Masters, quote calculators, Salesmen & channels, Tasks, Schedules, page header.",
+    "changes": [
+      "What changed: Management asked for every tab to be checked for icons, labels, text boxes and numbers that are out of line. All 45 pages were screenshotted and measured, and the shared causes were fixed once. Dashboard tiles: each tile is…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts."
+  },
+  {
     "id": 339,
     "title": "Service Revenue Dashboard: figures recalculate by themselves after a release or a settings change",
     "area": "Revenue",
