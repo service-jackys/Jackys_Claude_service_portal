@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #345 — Logic applied: the worked example no longer runs past the page
+
+- **Date:** 2026-12-01
+- **Status:** Code complete — front end only: pull and hard-refresh. No migration, no API restart.
+- **Scope:** Service Revenue Dashboard, Logic applied, Worked example.
+
+**What changed.** On an invoice with several salesmen (for example 16101571) the example table was wider than the page, so the Credited to column, the Invoice total line and the Salesmen label at the top were cut off at the right. The card is now kept inside the page: the table scrolls sideways inside its own card if it is still too wide, and the How it is priced and workbook-note columns are narrower so most invoices fit without scrolling. Figures and wording are unchanged.
+
+**Files.** apps/web/src/index.html, modification.md, apps/api/src/changelog/changelog-data.ts.
+
 ## Modification #344 — Delivery + Installation: Clubbed job (one delivery note, several salesmen)
 
 - **Date:** 2026-12-01

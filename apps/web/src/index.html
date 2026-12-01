@@ -4067,6 +4067,17 @@
       .rl-out:empty {
         display: none;
       }
+      /* A wide worked example scrolls inside its own card instead of pushing the card past the page. */
+      .rl-live,
+      .rl-out {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .rl-example {
+        min-width: 0;
+      }
+      .rl-example .table-wrap {
+        overflow-x: auto;
+      }
       .rl-live .rl-example,
       .rl-out .rl-example {
         margin: 0;
@@ -7165,7 +7176,10 @@
         vertical-align: top;
       }
       .rl-how-cell {
-        min-width: 210px;
+        min-width: 150px;
+      }
+      .rl-example .rc-table .rl-check {
+        max-width: 14rem;
       }
       .rl-credit-line {
         display: flex;
