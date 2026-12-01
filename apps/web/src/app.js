@@ -24904,6 +24904,15 @@ ${bodyHtml}
       erpInvNo: '',
       csoscNo: '',
       notes: '',
+      clubbed: false,
+      activity: 'CSIDI',
+    });
+    const newGroup = () => ({
+      salesman: '',
+      customerType: 'B2B',
+      custCode: '',
+      customerName: '',
+      b2cName: '',
     });
     const state = {
       tab: 'job',
@@ -24912,6 +24921,7 @@ ${bodyHtml}
       form: blankForm(),
       custCode: '',
       customerName: '',
+      groups: [],
       lines: [],
       priced: null,
       priceError: '',
@@ -25000,6 +25010,7 @@ ${bodyHtml}
       state.form = blankForm();
       state.custCode = '';
       state.customerName = '';
+      state.groups = [];
       state.lines = [];
       state.priced = null;
       state.priceError = '';
@@ -25022,10 +25033,36 @@ ${bodyHtml}
         erpInvNo: job.erpInvNo || '',
         csoscNo: job.csoscNo || '',
         notes: job.notes || '',
+        clubbed: Boolean(job.clubbed),
+        activity: (job.lines[0] && job.lines[0].type) || 'CSIDI',
       };
       state.custCode = job.custCode || '';
       state.customerName = job.customerName || '';
+      // A clubbed job: one group for each salesman (and customer) its lines name.
+      state.groups = [];
+      const groupKeys = [];
+      const gidOf = (line) => {
+        if (!job.clubbed) return 0;
+        const key = [line.salesman, line.custCode, line.customerName, line.customerType]
+          .map((v) => String(v || '').toLowerCase())
+          .join('|');
+        let index = groupKeys.indexOf(key);
+        if (index < 0) {
+          groupKeys.push(key);
+          index = groupKeys.length - 1;
+          const b2c = line.customerType === 'B2C';
+          state.groups.push({
+            salesman: line.salesman || '',
+            customerType: b2c ? 'B2C' : 'B2B',
+            custCode: b2c ? '' : line.custCode || '',
+            customerName: b2c ? '' : line.customerName || '',
+            b2cName: b2c ? line.customerName || '' : '',
+          });
+        }
+        return index;
+      };
       state.lines = job.lines.map((line) => ({
+        gid: gidOf(line),
         itemCode: line.itemCode,
         itemDesc: line.itemDesc,
         brand: line.brand,
@@ -25084,7 +25121,16 @@ ${bodyHtml}
         statusLine +
         '<div data-di-dup></div>' +
         '<form id="diForm" novalidate>' +
-        '<section class="detail-action-card"><h4>Job</h4><div class="field-grid">' +
+        '<section class="detail-action-card"><h4>Job</h4>' +
+        '<div class="di-club-switch"><label for="diClubbed"><input type="checkbox" id="diClubbed"' +
+        (f.clubbed ? ' checked' : '') +
+        (dis || (state.job ? ' disabled' : '')) +
+        ' /> <strong>Clubbed job</strong></label> ' +
+        tipHtml(
+          'Switch on when one ERP delivery note carries lines of more than one salesman. One job is saved for the whole note. The delivery or transport charge is made once and credited equally between the salesmen, and each salesman’s trip counts in his own day under the daily trip cap. Switched off, the form works as before. It cannot be changed after the job is saved.',
+        ) +
+        '</div>' +
+        '<div class="field-grid">' +
         '<div class="field"><label for="diServiceDate">Service date <span class="required">*</span></label><input id="diServiceDate" type="date" value="' +
         escapeHtml(f.serviceDate) +
         '"' +
@@ -25118,9 +25164,29 @@ ${bodyHtml}
         '"' +
         dis +
         ' /></div>' +
+        '<div class="field" data-di-club><label for="diActivity">Activity for the whole note <span class="required">*</span> ' +
+        tipHtml(
+          'Chosen once for the note. Every salesman group uses it, so delivery + installation lines for different salesmen cannot be mixed on one note.',
+        ) +
+        '</label><select id="diActivity"' +
+        dis +
+        '>' +
+        ['CSIDI', 'CSIDO', 'CSIII']
+          .map(
+            (t) =>
+              '<option value="' +
+              t +
+              '"' +
+              (t === f.activity ? ' selected' : '') +
+              '>' +
+              escapeHtml(TYPE_LABELS[t]) +
+              '</option>',
+          )
+          .join('') +
+        '</select></div>' +
         '</div></section>' +
-        '<section class="detail-action-card"><h4>Customer and sales</h4><div class="field-grid">' +
-        '<div class="field"><label for="diCustType">Customer type <span class="required">*</span> ' +
+        '<section class="detail-action-card"><h4 data-di-custtitle>Customer and sales</h4><div class="field-grid">' +
+        '<div class="field" data-di-cust><label for="diCustType">Customer type <span class="required">*</span> ' +
         tipHtml(
           'B2B: a school or branch from the B2B customer list. B2C: an individual customer, typed in with a phone number.',
         ) +
@@ -25146,12 +25212,12 @@ ${bodyHtml}
           : '<div class="field" data-di-b2b><label for="diCustLookup">Look up B2B customer</label><input id="diCustLookup" type="text" autocomplete="off" placeholder="Type a branch or school name, or its customer code (e.g. 191065)…" /></div>' +
             '<ul id="diCustResults" class="b2b-branch-results field-wide" data-di-b2b hidden></ul>') +
         '<div class="field" data-di-b2b><label>B2B customer <span class="required">*</span></label><div class="di-readonly" data-di-customer></div><span class="field-error" data-error-for="diCustLookup"></span></div>' +
-        '<div class="field"><label for="diSalesman">Salesman <span class="required">*</span></label><select id="diSalesman"' +
+        '<div class="field" data-di-solo><label for="diSalesman">Salesman <span class="required">*</span></label><select id="diSalesman"' +
         dis +
         '>' +
         salesmanOptions +
         '</select><span class="field-error" data-error-for="diSalesman"></span></div>' +
-        '<div class="field"><label>Sales channel</label><div class="di-readonly" data-di-channel></div></div>' +
+        '<div class="field" data-di-solo><label>Sales channel</label><div class="di-readonly" data-di-channel></div></div>' +
         '<div class="field"><label for="diTechnician">Technician ' +
         tipHtml('Who did the delivery or installation. Printed on the unit sticker.') +
         '</label><input id="diTechnician" maxlength="200" value="' +
@@ -25160,7 +25226,16 @@ ${bodyHtml}
         dis +
         ' /></div>' +
         '</div></section>' +
-        '<section class="detail-action-card"><h4>Items</h4>' +
+        '<section class="detail-action-card" data-di-club-groups hidden><h4>Salesman groups ' +
+        tipHtml(
+          'One group is one salesman, and for Delivery only or Installation only also one customer. Add the items that salesman delivered or installed under his group. Two groups with the same salesman and customer are joined into one.',
+        ) +
+        '</h4><div data-di-groups></div><span class="field-error" data-error-for="diGroups"></span>' +
+        (locked()
+          ? ''
+          : '<div class="form-footer"><button class="button button-outline" type="button" data-di-add-group>+ Add another salesman group</button></div>') +
+        '</section>' +
+        '<section class="detail-action-card" data-di-solo><h4>Items</h4>' +
         (locked()
           ? ''
           : '<div class="field"><label for="diItemSearch">Add an item ' +
@@ -25185,14 +25260,41 @@ ${bodyHtml}
     }
 
     // Shows the B2B lookup or the B2C name and phone, depending on the customer type.
+    // A clubbed Delivery + Installation note has one customer; the other activities name one per group.
+    const soloCustomer = () => state.form.activity === 'CSIDI';
     function applyCustomerType() {
       const b2c = state.form.customerType === 'B2C';
+      const showCustomer = !state.form.clubbed || soloCustomer();
       document.querySelectorAll('#diForm [data-di-b2b]').forEach((el) => {
         if (el.id === 'diCustResults') {
-          if (b2c) el.hidden = true;
-        } else el.hidden = b2c;
+          if (b2c || !showCustomer) el.hidden = true;
+        } else el.hidden = b2c || !showCustomer;
       });
-      document.querySelectorAll('#diForm [data-di-b2c]').forEach((el) => (el.hidden = !b2c));
+      document
+        .querySelectorAll('#diForm [data-di-b2c]')
+        .forEach((el) => (el.hidden = !b2c || !showCustomer));
+      document
+        .querySelectorAll('#diForm [data-di-cust]')
+        .forEach((el) => (el.hidden = !showCustomer));
+    }
+
+    // Clubbed job on or off: which sections of the form show.
+    function applyMode() {
+      const clubbed = state.form.clubbed;
+      document.querySelectorAll('#diForm [data-di-solo]').forEach((el) => (el.hidden = clubbed));
+      document.querySelectorAll('#diForm [data-di-club]').forEach((el) => (el.hidden = !clubbed));
+      document
+        .querySelectorAll('#diForm [data-di-club-groups]')
+        .forEach((el) => (el.hidden = !clubbed));
+      const title = q('[data-di-custtitle]');
+      if (title) {
+        title.textContent = !clubbed
+          ? 'Customer and sales'
+          : soloCustomer()
+            ? 'Customer'
+            : 'Technician';
+      }
+      applyCustomerType();
     }
 
     function drawCustomer() {
@@ -25234,6 +25336,378 @@ ${bodyHtml}
         : '';
     }
 
+    // ---------------- Clubbed job: one group for each salesman (and customer) ----------------
+    function groupKey(g) {
+      const customer = soloCustomer()
+        ? ''
+        : g.customerType === 'B2C'
+          ? 'c:' +
+            String(g.b2cName || '')
+              .trim()
+              .toLowerCase()
+          : 'b:' + g.custCode;
+      return String(g.salesman || '').toLowerCase() + '|' + customer;
+    }
+
+    // Two groups with the same salesman and customer are one group.
+    function mergeGroups() {
+      const seen = new Map();
+      const next = [];
+      const moved = [];
+      state.groups.forEach((g, gi) => {
+        const ready =
+          g.salesman &&
+          (soloCustomer() || (g.customerType === 'B2C' ? String(g.b2cName).trim() : g.custCode));
+        const key = groupKey(g);
+        if (ready && seen.has(key)) {
+          moved[gi] = seen.get(key);
+          return;
+        }
+        next.push(g);
+        moved[gi] = next.length - 1;
+        if (ready) seen.set(key, next.length - 1);
+      });
+      state.lines.forEach((line) => {
+        if (moved[line.gid] != null) line.gid = moved[line.gid];
+      });
+      state.groups = next;
+      while (state.groups.length < 2 && !locked()) state.groups.push(newGroup());
+    }
+
+    function groupCardHtml(g, gi) {
+      const isLocked = locked();
+      const dis = isLocked ? ' disabled' : '';
+      const first = state.lines.find((l) => l.gid === gi);
+      const channel =
+        isLocked && first && first.salesChannel
+          ? first.salesChannel
+          : channelOfSalesman(g.salesman);
+      const channelText = !g.salesman
+        ? '—'
+        : channel
+          ? escapeHtml(channel)
+          : '<span class="di-issue-error">No channel linked — contact the admin</span>';
+      const salesmanOptions =
+        '<option value="">Select a salesman</option>' +
+        state.options.salesmen
+          .map(
+            (sm) =>
+              '<option value="' +
+              escapeHtml(sm.name) +
+              '"' +
+              (sm.name === g.salesman ? ' selected' : '') +
+              '>' +
+              escapeHtml(sm.name) +
+              '</option>',
+          )
+          .join('') +
+        (g.salesman && !state.options.salesmen.some((sm) => sm.name === g.salesman)
+          ? '<option selected value="' +
+            escapeHtml(g.salesman) +
+            '">' +
+            escapeHtml(g.salesman) +
+            '</option>'
+          : '');
+      let customer = '';
+      if (!soloCustomer()) {
+        const b2c = g.customerType === 'B2C';
+        customer =
+          '<div class="field"><label>Customer type <span class="required">*</span></label><select data-di-gct="' +
+          gi +
+          '"' +
+          dis +
+          '><option value="B2B"' +
+          (b2c ? '' : ' selected') +
+          '>B2B (business / school)</option><option value="B2C"' +
+          (b2c ? ' selected' : '') +
+          '>B2C (individual customer)</option></select></div>' +
+          (b2c
+            ? '<div class="field"><label>Customer name <span class="required">*</span></label><input data-di-gb="' +
+              gi +
+              '" maxlength="200" value="' +
+              escapeHtml(g.b2cName) +
+              '"' +
+              dis +
+              ' /></div>'
+            : (isLocked
+                ? ''
+                : '<div class="field"><label>Look up B2B customer</label><input type="text" autocomplete="off" data-di-gl="' +
+                  gi +
+                  '" placeholder="Branch, school or customer code…" /></div><ul class="b2b-branch-results field-wide" data-di-gr="' +
+                  gi +
+                  '" hidden></ul>') +
+              '<div class="field"><label>B2B customer <span class="required">*</span></label><div class="di-readonly">' +
+              (g.custCode
+                ? escapeHtml(g.customerName) + ' (' + escapeHtml(g.custCode) + ')'
+                : 'Not chosen yet') +
+              '</div></div>');
+      }
+      return (
+        '<div class="di-group"><div class="di-group-head"><strong>Group ' +
+        (gi + 1) +
+        '</strong>' +
+        (!isLocked && state.groups.length > 2
+          ? '<button class="button-link" type="button" data-di-grm="' +
+            gi +
+            '">Remove group</button>'
+          : '') +
+        '</div><div class="field-grid"><div class="field"><label>Salesman <span class="required">*</span></label><select data-di-gs="' +
+        gi +
+        '"' +
+        dis +
+        '>' +
+        salesmanOptions +
+        '</select></div><div class="field"><label>Sales channel</label><div class="di-readonly">' +
+        channelText +
+        '</div></div>' +
+        customer +
+        '</div>' +
+        (isLocked
+          ? ''
+          : '<div class="field"><label>Add an item</label><input type="text" autocomplete="off" data-di-gi="' +
+            gi +
+            '" placeholder="Item code or description…" /></div><ul class="b2b-branch-results" data-di-gir="' +
+            gi +
+            '" hidden></ul>') +
+        '<div class="di-lines-wrap"><table class="di-lines"><thead><tr><th>#</th><th>Item</th><th>Group</th><th>Qty</th><th class="num">Revenue (⃃)</th><th></th></tr></thead><tbody data-di-glines="' +
+        gi +
+        '"></tbody></table></div></div>'
+      );
+    }
+
+    function drawGroupLines() {
+      const isLocked = locked();
+      document.querySelectorAll('#diForm [data-di-glines]').forEach((tbody) => {
+        const gi = Number(tbody.dataset.diGlines);
+        const rows = state.lines
+          .map((line, i) => ({ line, i }))
+          .filter((x) => x.line.gid === gi)
+          .map(({ line, i }) => {
+            const priceLine = line.frozen || (state.priced && state.priced.lines[i]) || null;
+            return (
+              '<tr><td>' +
+              (i + 1) +
+              '</td><td><strong>' +
+              escapeHtml(line.itemCode) +
+              '</strong><br><span class="form-note">' +
+              escapeHtml(line.itemDesc || '') +
+              '</span></td><td>' +
+              groupBadge(line) +
+              '</td><td>' +
+              (isLocked
+                ? escapeHtml(line.qty)
+                : '<input type="number" min="1" step="1" data-di-gq="' +
+                  i +
+                  '" value="' +
+                  escapeHtml(line.qty) +
+                  '" aria-label="Quantity" />') +
+              '</td><td class="num">' +
+              (priceLine && !priceLine.blocked ? fmt(priceLine.revenue) : '—') +
+              '</td><td>' +
+              (isLocked
+                ? ''
+                : '<button class="button-link" type="button" data-di-gx="' +
+                  i +
+                  '">Remove</button>') +
+              '</td></tr>'
+            );
+          });
+        tbody.innerHTML = rows.length
+          ? rows.join('')
+          : '<tr><td colspan="6" class="empty-state">No items yet. Search for an item above.</td></tr>';
+      });
+    }
+
+    function drawGroups() {
+      const box = q('[data-di-groups]');
+      if (!box) return;
+      if (state.form.clubbed && !state.groups.length) {
+        state.groups.push(newGroup(), newGroup());
+      }
+      box.innerHTML = state.groups.map((g, gi) => groupCardHtml(g, gi)).join('');
+      drawGroupLines();
+    }
+
+    function wireGroups() {
+      const box = q('[data-di-groups]');
+      if (!box) return;
+      const timers = {};
+      const sequence = {};
+      const search = (kind, gi, text, list) => {
+        const key = kind + gi;
+        clearTimeout(timers[key]);
+        if (text.length < 2) {
+          list.hidden = true;
+          return;
+        }
+        timers[key] = setTimeout(async () => {
+          const mine = (sequence[key] = (sequence[key] || 0) + 1);
+          try {
+            const result = await apiRequest(
+              '/api/di-jobs/' + kind + '?query=' + encodeURIComponent(text),
+            );
+            if (mine !== sequence[key]) return;
+            const rows = result[kind] || [];
+            list.innerHTML = rows
+              .map((row, index) =>
+                kind === 'customers'
+                  ? '<li><button type="button" data-i="' +
+                    index +
+                    '"><span class="branch-name">' +
+                    escapeHtml(row.branchName) +
+                    '</span><br><span class="branch-code">Cust_Code ' +
+                    escapeHtml(row.custCode) +
+                    (row.salesman ? ' · ' + escapeHtml(row.salesman) : '') +
+                    '</span></button></li>'
+                  : '<li><button type="button" data-i="' +
+                    index +
+                    '"><span class="branch-name">' +
+                    escapeHtml(row.itemCode) +
+                    ' · ' +
+                    escapeHtml(row.itemDesc || '') +
+                    '</span><br><span class="branch-code">' +
+                    escapeHtml(row.brand || '') +
+                    ' · ' +
+                    groupBadge(row) +
+                    '</span></button></li>',
+              )
+              .join('');
+            list.dataset.rows = JSON.stringify(rows);
+            list.hidden = rows.length === 0;
+          } catch {
+            list.hidden = true;
+          }
+        }, 250);
+      };
+      const changed = () => {
+        mergeGroups();
+        clearErrors(q('#diForm'));
+        drawGroups();
+        state.priced = null;
+        drawPrice();
+        schedulePrice();
+      };
+      box.addEventListener('input', (event) => {
+        const t = event.target;
+        if (t.matches('[data-di-gb]')) state.groups[Number(t.dataset.diGb)].b2cName = t.value;
+        else if (t.matches('[data-di-gq]')) {
+          state.lines[Number(t.dataset.diGq)].qty = t.value;
+          schedulePrice();
+        } else if (t.matches('[data-di-gl]')) {
+          const gi = t.dataset.diGl;
+          search('customers', gi, t.value.trim(), box.querySelector('[data-di-gr="' + gi + '"]'));
+        } else if (t.matches('[data-di-gi]')) {
+          const gi = t.dataset.diGi;
+          search('items', gi, t.value.trim(), box.querySelector('[data-di-gir="' + gi + '"]'));
+        }
+      });
+      box.addEventListener('change', (event) => {
+        const t = event.target;
+        if (t.matches('[data-di-gs]')) {
+          const g = state.groups[Number(t.dataset.diGs)];
+          g.salesman = t.value;
+          const noChannel = g.salesman && !channelOfSalesman(g.salesman);
+          changed();
+          if (noChannel) {
+            notifyDialog(
+              'Salesman has no sales channel',
+              g.salesman +
+                ' is not linked to a sales channel yet, so this job cannot be completed. Contact the admin to link the salesman to a channel under Salesmen & channels, then try again.',
+            );
+          }
+        } else if (t.matches('[data-di-gct]')) {
+          const g = state.groups[Number(t.dataset.diGct)];
+          g.customerType = t.value === 'B2C' ? 'B2C' : 'B2B';
+          g.custCode = '';
+          g.customerName = '';
+          g.b2cName = '';
+          changed();
+        } else if (t.matches('[data-di-gb]')) changed();
+      });
+      box.addEventListener('click', (event) => {
+        const t = event.target;
+        const remove = t.closest('[data-di-gx]');
+        if (remove) {
+          state.lines.splice(Number(remove.dataset.diGx), 1);
+          state.priced = null;
+          drawGroupLines();
+          drawPrice();
+          schedulePrice();
+          return;
+        }
+        const drop = t.closest('[data-di-grm]');
+        if (drop) {
+          const gi = Number(drop.dataset.diGrm);
+          state.lines = state.lines.filter((l) => l.gid !== gi);
+          state.lines.forEach((l) => {
+            if (l.gid > gi) l.gid -= 1;
+          });
+          state.groups.splice(gi, 1);
+          state.priced = null;
+          drawGroups();
+          drawPrice();
+          schedulePrice();
+          return;
+        }
+        const pick = t.closest('button[data-i]');
+        if (!pick) return;
+        const list = pick.closest('ul');
+        const row = JSON.parse(list.dataset.rows || '[]')[Number(pick.dataset.i)];
+        if (!row) return;
+        if (list.hasAttribute('data-di-gr')) {
+          const g = state.groups[Number(list.dataset.diGr)];
+          g.custCode = row.custCode;
+          g.customerName = row.branchName;
+          const match = state.options.salesmen.find(
+            (sm) => sm.name.toLowerCase() === String(row.salesman || '').toLowerCase(),
+          );
+          if (!g.salesman && match) g.salesman = match.name;
+          changed();
+        } else {
+          const gi = Number(list.dataset.diGir);
+          if (row.installable === false && state.form.activity !== 'CSIDO') {
+            notifyDialog(
+              'Not installable',
+              row.itemCode +
+                ' cannot be installed, so it can only be on a Delivery only (CSIDO) note. Choose Delivery only as the activity of the note, or leave this item out.',
+            );
+            return;
+          }
+          const same = state.lines.find((l) => l.itemCode === row.itemCode && l.gid === gi);
+          if (same) same.qty = Number(same.qty) + 1;
+          else {
+            state.lines.push({
+              gid: gi,
+              itemCode: row.itemCode,
+              itemDesc: row.itemDesc,
+              brand: row.brand,
+              groupName: row.groupName,
+              installable: row.installable,
+              qty: 1,
+              type: state.form.activity,
+              salesChannel: null,
+              frozen: null,
+            });
+          }
+          list.hidden = true;
+          const input = box.querySelector('[data-di-gi="' + gi + '"]');
+          if (input) input.value = '';
+          clearErrors(q('#diForm'));
+          state.priced = null;
+          drawGroupLines();
+          drawPrice();
+          schedulePrice();
+        }
+      });
+      const add = q('[data-di-add-group]');
+      if (add) {
+        add.addEventListener('click', () => {
+          state.groups.push(newGroup());
+          drawGroups();
+        });
+      }
+    }
+
     function typeOptionsFor(line) {
       return line.installable === false ? ['CSIDO'] : ['CSIDI', 'CSIDO', 'CSIII'];
     }
@@ -25246,6 +25720,7 @@ ${bodyHtml}
     }
 
     function drawLines() {
+      if (state.form.clubbed) drawGroupLines();
       const tbody = q('[data-di-lines]');
       if (!tbody) return;
       const isLocked = locked();
@@ -25483,6 +25958,76 @@ ${bodyHtml}
       );
     }
 
+    // Clubbed job: the one transport or delivery charge of the note and who it is credited to.
+    function clubbedChargeHtml() {
+      const rows = state.lines.map((l, i) => ({
+        l,
+        r: l.frozen || (state.priced && state.priced.lines && state.priced.lines[i]) || null,
+        salesman: String((state.groups[l.gid] || {}).salesman || '').trim(),
+      }));
+      if (!rows.length || rows.some((x) => !x.r)) return '';
+      const sum = (list, key) => list.reduce((n, x) => n + (Number(x.r[key]) || 0), 0);
+      const installed =
+        Math.round(
+          sum(
+            rows.filter((x) => x.l.type === 'CSIDI'),
+            'transport',
+          ) * 100,
+        ) / 100;
+      const pool =
+        installed > 0
+          ? installed
+          : Math.round(
+              sum(
+                rows.filter((x) => x.l.type === 'CSIDO'),
+                'charge',
+              ) * 100,
+            ) / 100;
+      const names = [...new Set(rows.map((x) => x.salesman).filter(Boolean))].sort((a, b) =>
+        a.toLowerCase().localeCompare(b.toLowerCase()),
+      );
+      if (!names.length) return '';
+      const tip = tipHtml(
+        'The charge is made once for the whole note and credited equally between the salesmen; the last one takes any odd fils. Each share counts as one trip in that salesman’s own day under the daily trip cap, so a share beyond his highest charges that day is not charged in Billing.',
+      );
+      if (!(pool > 0)) {
+        return (
+          '<p class="di-trip-note"><strong>How this note is charged</strong> ' +
+          tip +
+          ' There is no transport or delivery fee on this note, so there is nothing to credit between the salesmen.</p>'
+        );
+      }
+      const each = Math.round((pool / names.length) * 100) / 100;
+      let given = 0;
+      const shares = names.map((name, index) => {
+        const share = index === names.length - 1 ? Math.round((pool - given) * 100) / 100 : each;
+        given = Math.round((given + share) * 100) / 100;
+        return { name, share };
+      });
+      return (
+        '<div class="di-club-charge"><strong>How this note is charged</strong> ' +
+        tip +
+        '<table class="di-lines di-calc"><thead><tr><th>Charge</th><th class="num">⃃</th></tr></thead><tbody><tr><td>' +
+        (installed > 0 ? 'Installation transport' : 'Flat delivery fee') +
+        ' (one per note)</td><td class="num">' +
+        fmt(pool) +
+        '</td></tr></tbody><thead><tr><th>Credited to</th><th class="num">⃃</th></tr></thead><tbody>' +
+        shares
+          .map(
+            (x) =>
+              '<tr><td>' +
+              escapeHtml(x.name) +
+              '</td><td class="num">' +
+              fmt(x.share) +
+              '</td></tr>',
+          )
+          .join('') +
+        '<tr><td><strong>Note total</strong></td><td class="num"><strong>' +
+        fmt(pool) +
+        '</strong></td></tr></tbody></table></div>'
+      );
+    }
+
     function drawPrice() {
       const box = q('[data-di-price]');
       if (!box) return;
@@ -25524,6 +26069,7 @@ ${bodyHtml}
               .join('') +
             '</ul>';
         }
+        if (state.form.clubbed) html += clubbedChargeHtml();
         if (!completed) html += tripNoteHtml(source.tripNote);
         if (!completed) html += breakdownHtml(source);
         html += completed
@@ -25553,8 +26099,8 @@ ${bodyHtml}
           itemDesc: unit.line.itemDesc,
           groupName: unit.line.groupName,
           subGroup: unit.line.subGroup,
-          customerType: job.customerType,
-          customerName: job.customerName,
+          customerType: unit.line.customerType || job.customerType,
+          customerName: unit.line.customerName || job.customerName,
           customerPhone: job.customerPhone,
           technician: job.technicianName,
           serviceDate: job.serviceDate,
@@ -25695,8 +26241,9 @@ ${bodyHtml}
             method: 'POST',
             body: JSON.stringify({
               region: state.form.region,
-              serviceDate: state.form.serviceDate || null,
-              salesman: state.form.salesman || null,
+              // A clubbed note has no single salesman, so it carries no daily trip note.
+              serviceDate: state.form.clubbed ? null : state.form.serviceDate || null,
+              salesman: state.form.clubbed ? null : state.form.salesman || null,
               deliveryNoteRef: state.form.deliveryNoteRef || null,
               jobId: state.job ? state.job.id : null,
               lines: state.lines.map((l) => ({
@@ -25722,6 +26269,8 @@ ${bodyHtml}
     function drawJob() {
       body.innerHTML = jobHtml();
       drawCustomer();
+      applyMode();
+      drawGroups();
       drawChannel();
       drawDuplicates();
       drawLines();
@@ -25751,6 +26300,40 @@ ${bodyHtml}
     function payload() {
       readFields();
       const f = state.form;
+      if (f.clubbed) {
+        const solo = soloCustomer();
+        const ordered = state.lines
+          .map((l) => ({ l, g: state.groups[l.gid] || newGroup() }))
+          .sort((a, b) => a.l.gid - b.l.gid);
+        return {
+          serviceDate: f.serviceDate,
+          customerType: solo ? f.customerType : 'B2B',
+          custCode: solo && f.customerType === 'B2B' ? state.custCode || null : null,
+          customerName: solo && f.customerType === 'B2C' ? f.b2cName || null : null,
+          customerPhone: solo && f.customerType === 'B2C' ? f.b2cPhone || null : null,
+          technicianName: f.technician || null,
+          salesman: null,
+          region: f.region,
+          deliveryNoteRef: f.deliveryNoteRef || null,
+          erpInvNo: f.erpInvNo || null,
+          csoscNo: f.csoscNo || null,
+          notes: f.notes || null,
+          clubbed: true,
+          lines: ordered.map(({ l, g }) => ({
+            itemCode: l.itemCode,
+            qty: Number(l.qty) || 0,
+            type: f.activity,
+            salesman: g.salesman || null,
+            ...(solo
+              ? {}
+              : {
+                  customerType: g.customerType,
+                  custCode: g.customerType === 'B2B' ? g.custCode || null : null,
+                  customerName: g.customerType === 'B2C' ? g.b2cName.trim() || null : null,
+                }),
+          })),
+        };
+      }
       return {
         serviceDate: f.serviceDate,
         customerType: f.customerType,
@@ -25784,29 +26367,70 @@ ${bodyHtml}
         }
       };
       need(Boolean(state.form.serviceDate), 'diServiceDate', 'Enter the service date.');
-      if (state.form.customerType === 'B2C') {
-        need(Boolean(state.form.b2cName), 'diB2cName', 'Enter the customer name.');
-        need(Boolean(state.form.b2cPhone), 'diB2cPhone', 'Enter the customer phone number.');
+      if (state.form.clubbed) {
+        if (soloCustomer()) {
+          if (state.form.customerType === 'B2C') {
+            need(Boolean(state.form.b2cName), 'diB2cName', 'Enter the customer name.');
+            need(Boolean(state.form.b2cPhone), 'diB2cPhone', 'Enter the customer phone number.');
+          } else {
+            need(Boolean(state.custCode), 'diCustLookup', 'Choose the B2B customer from the list.');
+          }
+        }
+        const problems = [];
+        state.groups.forEach((g, gi) => {
+          const label = 'Group ' + (gi + 1) + ': ';
+          if (!g.salesman) problems.push(label + 'choose the salesman.');
+          else if (!channelOfSalesman(g.salesman))
+            problems.push(
+              label + g.salesman + ' has no sales channel. Contact the admin to link one.',
+            );
+          if (!soloCustomer()) {
+            if (g.customerType === 'B2C' ? !g.b2cName.trim() : !g.custCode)
+              problems.push(label + 'choose the customer.');
+          }
+          if (!state.lines.some((l) => l.gid === gi))
+            problems.push(label + 'add at least one item.');
+        });
+        if (
+          !problems.length &&
+          new Set(state.groups.map((g) => g.salesman.toLowerCase())).size < 2
+        ) {
+          problems.push('This is not a clubbed note. Use the normal form.');
+        }
+        state.lines.forEach((l) => {
+          if (l.installable === false && state.form.activity !== 'CSIDO')
+            problems.push(l.itemCode + ' cannot be installed, so it needs a Delivery only note.');
+        });
+        if (problems.length) {
+          showFieldError(form, 'diGroups', problems.join(' '));
+          valid = false;
+        }
       } else {
-        need(Boolean(state.custCode), 'diCustLookup', 'Choose the B2B customer from the list.');
-      }
-      need(Boolean(state.form.salesman), 'diSalesman', 'Choose the salesman.');
-      if (state.form.salesman && !channelOfSalesman(state.form.salesman)) {
-        showFieldError(
-          form,
-          'diSalesman',
-          'This salesman has no sales channel. Contact the admin to link one.',
-        );
-        valid = false;
+        if (state.form.customerType === 'B2C') {
+          need(Boolean(state.form.b2cName), 'diB2cName', 'Enter the customer name.');
+          need(Boolean(state.form.b2cPhone), 'diB2cPhone', 'Enter the customer phone number.');
+        } else {
+          need(Boolean(state.custCode), 'diCustLookup', 'Choose the B2B customer from the list.');
+        }
+        need(Boolean(state.form.salesman), 'diSalesman', 'Choose the salesman.');
+        if (state.form.salesman && !channelOfSalesman(state.form.salesman)) {
+          showFieldError(
+            form,
+            'diSalesman',
+            'This salesman has no sales channel. Contact the admin to link one.',
+          );
+          valid = false;
+        }
       }
       need(Boolean(state.form.deliveryNoteRef), 'diDeliveryNote', 'Enter the ERP delivery note.');
       if (state.options.erpInvMandatory) {
         need(Boolean(state.form.erpInvNo), 'diErpInv', 'Enter the ERP Inv No.');
       }
-      need(state.lines.length > 0, 'diItemSearch', 'Add at least one item.');
+      if (!state.form.clubbed)
+        need(state.lines.length > 0, 'diItemSearch', 'Add at least one item.');
       need(
         state.lines.every((l) => Number(l.qty) > 0),
-        'diItemSearch',
+        state.form.clubbed ? 'diGroups' : 'diItemSearch',
         'Every quantity must be more than zero.',
       );
       return valid;
@@ -25846,6 +26470,59 @@ ${bodyHtml}
         clearErrors(q('#diForm'));
         applyCustomerType();
       });
+      q('#diClubbed').addEventListener('change', (event) => {
+        readFields();
+        const on = event.target.checked;
+        if (!on && state.groups.length > 1 && state.lines.length) {
+          if (
+            !confirm(
+              'Switch off Clubbed job? The salesman groups are removed. Choose one salesman for the note afterwards.',
+            )
+          ) {
+            event.target.checked = true;
+            return;
+          }
+        }
+        state.form.clubbed = on;
+        if (on) {
+          if (!state.groups.length) state.groups.push(newGroup(), newGroup());
+          if (state.form.salesman) state.groups[0].salesman = state.form.salesman;
+          state.lines.forEach((l) => {
+            l.gid = 0;
+            l.type = state.form.activity;
+          });
+        } else {
+          const first = state.groups[0];
+          if (first && first.salesman) state.form.salesman = first.salesman;
+          state.groups = [];
+          state.lines.forEach((l) => {
+            l.gid = 0;
+          });
+        }
+        clearErrors(q('#diForm'));
+        state.priced = null;
+        applyMode();
+        drawGroups();
+        drawChannel();
+        drawLines();
+        drawPrice();
+        schedulePrice();
+      });
+      q('#diActivity').addEventListener('change', (event) => {
+        state.form.activity = event.target.value;
+        state.lines.forEach((l) => {
+          l.type = state.form.activity;
+        });
+        mergeGroups();
+        clearErrors(q('#diForm'));
+        state.priced = null;
+        applyMode();
+        drawGroups();
+        drawLines();
+        drawPrice();
+        schedulePrice();
+      });
+      wireGroups();
       q('#diSalesman').addEventListener('change', () => {
         readFields();
         schedulePrice();
@@ -26854,11 +27531,23 @@ ${bodyHtml}
                   '</td><td>' +
                   escapeHtml(job.serviceDate) +
                   '</td><td>' +
-                  escapeHtml(job.customerName || '—') +
+                  (job.clubbed && job.customerCount > 1
+                    ? '<span title="' +
+                      escapeHtml((job.customers || []).join(', ')) +
+                      '">Multiple (' +
+                      job.customerCount +
+                      ')</span>'
+                    : escapeHtml(job.customerName || '—')) +
                   '</td><td>' +
                   escapeHtml(job.deliveryNoteRef || '—') +
                   '</td><td>' +
-                  escapeHtml(job.salesman || '—') +
+                  (job.clubbed
+                    ? '<span title="' +
+                      escapeHtml((job.salesmen || []).join(', ')) +
+                      '">Multiple (' +
+                      job.salesmanCount +
+                      ')</span>'
+                    : escapeHtml(job.salesman || '—')) +
                   '</td><td>' +
                   escapeHtml(job.salesChannel || '—') +
                   '</td><td>' +
@@ -35377,15 +36066,15 @@ ${bodyHtml}
         const trip = clubbed
           ? 'one trip in each salesman\u2019s day, charge split equally: ' + shareText
           : t.rank
-          ? 'trip ' +
-            t.rank +
-            ' of ' +
-            t.trips +
-            ' for ' +
-            t.salesperson +
-            ' on ' +
-            shortDate(t.date)
-          : '';
+            ? 'trip ' +
+              t.rank +
+              ' of ' +
+              t.trips +
+              ' for ' +
+              t.salesperson +
+              ' on ' +
+              shortDate(t.date)
+            : '';
         const cap = t.maxTrips + '-trip daily cap';
         let warn = false;
         let title = 'No transport';
@@ -35469,7 +36158,12 @@ ${bodyHtml}
             ['Salesman', 'Lines', 'Qty', 'Credited (⃃)'],
             c.credited
               .map((r) => ({
-                cells: [e(r.salesPerson), rdMoney(r.lines), rdMoney(r.qty), '<b>' + rdMoney2(r.revenue) + '</b>'],
+                cells: [
+                  e(r.salesPerson),
+                  rdMoney(r.lines),
+                  rdMoney(r.qty),
+                  '<b>' + rdMoney2(r.revenue) + '</b>',
+                ],
               }))
               .concat([
                 {

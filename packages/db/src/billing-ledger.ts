@@ -34,8 +34,8 @@ const SOURCE = `(
   SELECT 'di:' || l.id, l.id, 'dandi', d.id::text,
          d.reference, d.service_date, d.service_date, l.txn_type,
          l.txn_type, l.txn_type, NULL::text,
-         NULL::text, l.sales_channel, d.customer_name, d.customer_type,
-         CASE WHEN d.customer_type = 'B2C' THEN NULL ELSE d.customer_name END, d.salesman, l.sales_channel, d.region, d.delivery_note_ref,
+         NULL::text, l.sales_channel, COALESCE(l.customer_name, d.customer_name), COALESCE(l.customer_type, d.customer_type),
+         CASE WHEN COALESCE(l.customer_type, d.customer_type) = 'B2C' THEN NULL ELSE COALESCE(l.customer_name, d.customer_name) END, COALESCE(l.salesman, d.salesman), l.sales_channel, d.region, d.delivery_note_ref,
          l.item_code, l.brand, l.main_group, l.group_name, l.sub_group, l.item_code,
          NULL::text, NULL::text, e.effective_revenue, 0::numeric, e.effective_revenue,
          NULL::numeric, d.erp_inv_no, NULL::date, NULL::text,
@@ -48,7 +48,7 @@ const SOURCE = `(
          CASE WHEN e.transport_removed THEN
            'Transport AED ' || e.removed_amount::float8::text || ' not charged: '
            || CASE WHEN e.trip_rank IS NOT NULL
-                   THEN 'trip ' || e.trip_rank || ' of the day for ' || COALESCE(d.salesman, 'the salesman')
+                   THEN 'trip ' || e.trip_rank || ' of the day for ' || COALESCE(l.salesman, d.salesman, 'the salesman')
                         || ' (' || e.max_trips || '-trip daily cap)'
                    ELSE 'mixed-invoice transport is switched off' END
          END

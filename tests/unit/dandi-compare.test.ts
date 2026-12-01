@@ -186,3 +186,21 @@ test('a matching note gets no causes, even if a cause helper is given', () => {
   assert.equal(called, 0);
   assert.equal(result.rows[0]!.causes, undefined);
 });
+
+test('a clubbed job is told apart: a note when it is clubbed, a hint when Excel is clubbed and the portal is not', () => {
+  const clubbedExcel = [
+    line({ salesPerson: 'JAYARAM P', qty: 1, revenue: 50 }),
+    line({ salesPerson: 'HILTON JOSEPH', qty: 1, revenue: 64 }),
+  ];
+  const asClubbed = compareDandi(
+    clubbedExcel,
+    [job({ clubbed: true, salesmen: ['JAYARAM P', 'HILTON JOSEPH'], salesman: 'JAYARAM P' })],
+    options,
+  );
+  assert.ok(
+    asClubbed.rows[0]!.notes.some((n) => /^Clubbed note DIJ-2026-00001 \(2 salesmen\)/.test(n)),
+  );
+  assert.ok(!asClubbed.rows[0]!.notes.some((n) => /^Salesman:/.test(n)));
+  const asNormal = compareDandi(clubbedExcel, [job({ salesman: 'JAYARAM P' })], options);
+  assert.ok(asNormal.rows[0]!.notes.some((n) => /^Clubbed in Excel \(2 salesmen\)/.test(n)));
+});

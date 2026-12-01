@@ -25,6 +25,9 @@ export type PortalJob = {
   serviceDate: string;
   customerName: string | null;
   salesman: string | null;
+  /** Clubbed job: every salesman its lines name. */
+  salesmen?: string[];
+  clubbed?: boolean;
   deliveryNoteRef: string | null;
   erpInvNo: string | null;
   /** Sales channels of the job's lines. */
@@ -205,7 +208,9 @@ export function compareDandi(
       }
     }
     const excelSalesmen = names(group.lines.map((l) => l.salesPerson)).map(options.resolveSalesman);
-    const portalSalesmen = names(matched.map((j) => j.salesman)).map(options.resolveSalesman);
+    const portalSalesmen = names(
+      matched.flatMap((j) => (j.salesmen?.length ? j.salesmen : [j.salesman])),
+    ).map(options.resolveSalesman);
     if (
       excelSalesmen.length &&
       portalSalesmen.length &&
@@ -213,6 +218,11 @@ export function compareDandi(
     ) {
       row.notes.push(
         `Salesman: Excel ${names(group.lines.map((l) => l.salesPerson)).join(', ')}, portal ${portalSalesmen.join(', ')}.`,
+      );
+    }
+    if (excelSalesmen.length > 1 && !matched.some((j) => j.clubbed)) {
+      row.notes.push(
+        `Clubbed in Excel (${excelSalesmen.length} salesmen), entered in the portal without the Clubbed job option. Use Clubbed job so each salesman is credited.`,
       );
     }
     const excelChannels = names(group.lines.map((l) => l.salesChannel));
@@ -227,6 +237,11 @@ export function compareDandi(
       );
     }
     for (const job of matched) {
+      if (job.clubbed) {
+        row.notes.push(
+          `Clubbed note ${job.reference} (${(job.salesmen ?? []).length} salesmen): its one trip charge is shared equally between them.`,
+        );
+      }
       if (monthOf(job.serviceDate) !== options.month) {
         row.notes.push(`${job.reference} is dated ${job.serviceDate}, in another month.`);
       }

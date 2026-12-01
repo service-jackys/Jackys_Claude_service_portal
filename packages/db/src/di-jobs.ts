@@ -30,6 +30,12 @@ export type DiJobLineRecord = {
   charge: number | null;
   revenue: number | null;
   rateNote: string | null;
+  /** Clubbed job only: the salesman and customer this line belongs to, and his share of the trip charge. */
+  salesman: string | null;
+  custCode: string | null;
+  customerName: string | null;
+  customerType: 'B2B' | 'B2C' | null;
+  tripShare: number | null;
 };
 
 export type DiJobRecord = {
@@ -44,6 +50,8 @@ export type DiJobRecord = {
   technicianName: string | null;
   salesman: string | null;
   salesChannel: string | null;
+  /** One delivery note shared by several salesmen (each line names its own). */
+  clubbed: boolean;
   region: string;
   deliveryNoteRef: string | null;
   erpInvNo: string | null;
@@ -75,6 +83,7 @@ const jobColumns = `
   di_jobs.technician_name AS "technicianName",
   di_jobs.salesman,
   di_jobs.sales_channel AS "salesChannel",
+  di_jobs.clubbed,
   di_jobs.region,
   di_jobs.delivery_note_ref AS "deliveryNoteRef",
   di_jobs.erp_inv_no AS "erpInvNo",
@@ -116,7 +125,12 @@ const lineColumns = `
   transport::float8 AS transport,
   charge::float8 AS charge,
   revenue::float8 AS revenue,
-  rate_note AS "rateNote"
+  rate_note AS "rateNote",
+  salesman,
+  cust_code AS "custCode",
+  customer_name AS "customerName",
+  customer_type AS "customerType",
+  trip_share::float8 AS "tripShare"
 `;
 
 export type DiJobHeaderInput = {
@@ -128,6 +142,7 @@ export type DiJobHeaderInput = {
   technicianName: string | null;
   salesman: string | null;
   salesChannel: string | null;
+  clubbed?: boolean;
   region: string;
   deliveryNoteRef: string | null;
   erpInvNo: string | null;
@@ -162,6 +177,11 @@ export type DiJobLineInput = Pick<
       | 'charge'
       | 'revenue'
       | 'rateNote'
+      | 'salesman'
+      | 'custCode'
+      | 'customerName'
+      | 'customerType'
+      | 'tripShare'
     >
   >;
 
@@ -175,8 +195,8 @@ export async function insertDiJob(
     `INSERT INTO di_jobs (
        reference, service_date, cust_code, customer_name, salesman, sales_channel, region,
        delivery_note_ref, erp_inv_no, csosc_no, notes, created_by, updated_by,
-       customer_type, customer_phone, technician_name
-     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13, $14, $15)
+       customer_type, customer_phone, technician_name, clubbed
+     ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13, $14, $15, $16)
      RETURNING ${jobColumns}`,
     [
       reference,
@@ -194,6 +214,7 @@ export async function insertDiJob(
       input.customerType,
       input.customerPhone,
       input.technicianName,
+      input.clubbed ?? false,
     ],
   );
   return result.rows[0]!;
@@ -210,7 +231,7 @@ export async function updateDiJobHeader(
        service_date = $2, cust_code = $3, customer_name = $4, salesman = $5,
        sales_channel = $6, region = $7, delivery_note_ref = $8, erp_inv_no = $9,
        csosc_no = $10, notes = $11, updated_at = now(), updated_by = $12,
-       customer_type = $13, customer_phone = $14, technician_name = $15
+       customer_type = $13, customer_phone = $14, technician_name = $15, clubbed = $16
      WHERE id = $1
      RETURNING ${jobColumns}`,
     [
@@ -229,6 +250,7 @@ export async function updateDiJobHeader(
       input.customerType,
       input.customerPhone,
       input.technicianName,
+      input.clubbed ?? false,
     ],
   );
   return result.rows[0] ?? null;
@@ -249,10 +271,12 @@ export async function replaceDiJobLines(
          job_id, line_no, item_code, item_desc, brand, main_group, group_name, sub_group,
          qty, txn_type, installable, pricing_category, sales_channel,
          rate_kind, base_rate, discount_tier, discount_rate, net_rate,
-         labour, transport, charge, revenue, rate_note
+         labour, transport, charge, revenue, rate_note,
+         salesman, cust_code, customer_name, customer_type, trip_share
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13,
-         $14, $15, $16, $17, $18, $19, $20, $21, $22, $23
+         $14, $15, $16, $17, $18, $19, $20, $21, $22, $23,
+         $24, $25, $26, $27, $28
        )`,
       [
         jobId,
@@ -278,6 +302,11 @@ export async function replaceDiJobLines(
         line.charge ?? null,
         line.revenue ?? null,
         line.rateNote ?? null,
+        line.salesman ?? null,
+        line.custCode ?? null,
+        line.customerName ?? null,
+        line.customerType ?? null,
+        line.tripShare ?? null,
       ],
     );
   }
@@ -380,7 +409,15 @@ export type DiJobListFilters = {
   pageSize: number;
 };
 
-export type DiJobListRow = DiJobRecord & { lineCount: number; totalQty: number };
+export type DiJobListRow = DiJobRecord & {
+  lineCount: number;
+  totalQty: number;
+  /** Clubbed jobs: how many salesmen / customers the lines name (1 for a normal job). */
+  salesmanCount: number;
+  customerCount: number;
+  salesmen: string[];
+  customers: string[];
+};
 
 export async function listDiJobs(
   client: PoolClient,
@@ -400,7 +437,9 @@ export async function listDiJobs(
     where.push(
       `(di_jobs.reference ILIKE ${term} ESCAPE '\\' OR di_jobs.customer_name ILIKE ${term} ESCAPE '\\'
         OR di_jobs.delivery_note_ref ILIKE ${term} ESCAPE '\\' OR di_jobs.erp_inv_no ILIKE ${term} ESCAPE '\\'
-        OR di_jobs.csosc_no ILIKE ${term} ESCAPE '\\' OR di_jobs.salesman ILIKE ${term} ESCAPE '\\')`,
+        OR di_jobs.csosc_no ILIKE ${term} ESCAPE '\\' OR di_jobs.salesman ILIKE ${term} ESCAPE '\\'
+        OR EXISTS (SELECT 1 FROM di_job_lines sl WHERE sl.job_id = di_jobs.id
+                   AND (sl.salesman ILIKE ${term} ESCAPE '\\' OR sl.customer_name ILIKE ${term} ESCAPE '\\')))`,
     );
   }
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -413,7 +452,11 @@ export async function listDiJobs(
   const rows = await client.query<DiJobListRow>(
     `SELECT ${jobColumns},
             (SELECT count(*)::int FROM di_job_lines l WHERE l.job_id = di_jobs.id) AS "lineCount",
-            (SELECT COALESCE(sum(l.qty), 0)::float8 FROM di_job_lines l WHERE l.job_id = di_jobs.id) AS "totalQty"
+            (SELECT COALESCE(sum(l.qty), 0)::float8 FROM di_job_lines l WHERE l.job_id = di_jobs.id) AS "totalQty",
+            CASE WHEN di_jobs.clubbed THEN (SELECT count(DISTINCT lower(btrim(l.salesman)))::int FROM di_job_lines l WHERE l.job_id = di_jobs.id) ELSE 1 END AS "salesmanCount",
+            CASE WHEN di_jobs.clubbed THEN (SELECT count(DISTINCT lower(btrim(COALESCE(l.customer_name, ''))))::int FROM di_job_lines l WHERE l.job_id = di_jobs.id) ELSE 1 END AS "customerCount",
+            CASE WHEN di_jobs.clubbed THEN (SELECT COALESCE(array_agg(DISTINCT l.salesman) FILTER (WHERE l.salesman IS NOT NULL), '{}') FROM di_job_lines l WHERE l.job_id = di_jobs.id) ELSE '{}'::text[] END AS salesmen,
+            CASE WHEN di_jobs.clubbed THEN (SELECT COALESCE(array_agg(DISTINCT l.customer_name) FILTER (WHERE l.customer_name IS NOT NULL), '{}') FROM di_job_lines l WHERE l.job_id = di_jobs.id) ELSE '{}'::text[] END AS customers
      FROM di_jobs ${clause}
      ORDER BY di_jobs.service_date DESC, di_jobs.id DESC
      LIMIT ${limit} OFFSET ${offset}`,
