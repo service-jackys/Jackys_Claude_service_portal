@@ -35321,7 +35321,16 @@ ${bodyHtml}
         heads
           .map(
             (h, i) =>
-              '<th' + (right && right.includes(i) ? ' class="num"' : '') + '>' + e(h) + '</th>',
+              '<th' +
+              (right && right.includes(i) ? ' class="num"' : '') +
+              '>' +
+              (h && typeof h === 'object'
+                ? e(h.t) +
+                  ' <span class="rl-credit-tip" tabindex="0" title="' +
+                  e(h.tip) +
+                  '">i</span>'
+                : e(h)) +
+              '</th>',
           )
           .join('') +
         '</tr></thead><tbody>' +
@@ -35493,8 +35502,21 @@ ${bodyHtml}
             'Capacity',
             'How it is priced (portal rules)',
             'Workbook shows',
-            'Revenue (⃃)',
-          ]);
+          ])
+          .concat(
+            clubbed
+              ? [
+                  {
+                    t: 'Revenue (⃃)',
+                    tip: 'Revenue stays on the line the portal places the charge on, so line figures, the invoice total and Compare with Excel match the workbook. Who is credited with a shared charge is shown in Credited to.',
+                  },
+                  {
+                    t: 'Credited to',
+                    tip: 'A charge the invoice makes once (flat delivery fee, regional transport, installation trip charge) is credited equally between the salesmen. Shown on the line that carries it. Unit prices stay with the salesman of the line.',
+                  },
+                ]
+              : ['Revenue (⃃)'],
+          );
         return (
           '<div class="rl-example"><div class="rl-example-head"><b>Invoice ' +
           e(ex.invoice) +
@@ -35550,7 +35572,25 @@ ${bodyHtml}
                           : '')
                       : '',
                     '<b>' + rdMoney2(l.revenue) + '</b>',
-                  ]),
+                  ])
+                  .concat(
+                    clubbed
+                      ? [
+                          l.creditedTo && l.creditedTo.length
+                            ? l.creditedTo
+                                .map(
+                                  (c) =>
+                                    '<div class="rl-credit-line"><span>' +
+                                    e(c.salesPerson) +
+                                    '</span><b>' +
+                                    rdMoney2(c.amount) +
+                                    '</b></div>',
+                                )
+                                .join('')
+                            : '\u2013',
+                        ]
+                      : [],
+                  ),
               }))
               .concat([
                 {
@@ -35563,17 +35603,26 @@ ${bodyHtml}
                       '',
                       typeof ex.workbookTotal === 'number' ? rdMoney2(ex.workbookTotal) : '',
                       '<b>' + rdMoney2(ex.total) + '</b>',
-                    ]),
+                    ])
+                    .concat(
+                      clubbed
+                        ? [
+                            '<span class="rl-credit-sum" title="The invoice total is shared between the salesmen as shown in Credited per salesman below.">= ' +
+                              ex.clubbed.credited.map((c) => rdMoney2(c.revenue)).join(' + ') +
+                              ' credited</span>',
+                          ]
+                        : [],
+                    ),
                 },
               ]),
-            [2 + extra, 5 + extra, 6 + extra],
+            clubbed ? [2 + extra, 5 + extra, 6 + extra] : [2 + extra, 5 + extra, 6 + extra],
           ) +
+          creditPanel(ex) +
           (ex.notes && ex.notes.length
             ? '<ul class="rl-notes">' +
               ex.notes.map((n) => '<li>' + e(n) + '</li>').join('') +
               '</ul>'
             : '') +
-          creditPanel(ex) +
           transportFlag(ex) +
           '</div>'
         );

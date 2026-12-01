@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 342,
+    "title": "Logic applied: a clubbed invoice shows who the shared charge is credited to, line by line",
+    "area": "Invoices & billing",
+    "date": "2026-12-01",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard, Logic applied, Worked example.",
+    "changes": [
+      "What changed: On a clubbed invoice such as 16101585 the line table showed the AED 100 flat delivery fee on the first line (one salesman) and 0.00 on the others, while the Credited per salesman panel further down said 50 / 50. The two…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard/credit.ts, logic-summary.ts, service.ts, apps/web/src/app.js, apps/web/src/index.html, tests/unit/clubbed-invoices.test.ts, modification.md…"
+  },
+  {
     "id": 341,
     "title": "Service Revenue Dashboard: clubbed invoices (one invoice, several salesmen)",
     "area": "Revenue",

@@ -32,6 +32,8 @@ export type InvoiceCredit = {
   deltas: { salesPerson: string; delta: number }[];
   /** Credit per salesman for the invoice: own unit prices plus his share of the charge. */
   credited: { salesPerson: string; lines: number; qty: number; revenue: number }[];
+  /** Each salesman's share of the once-per-invoice charge alone (AED), without his unit prices. */
+  shared: { salesPerson: string; amount: number }[];
   /** Delivery + installation lines for different salesmen on one invoice: an entry mistake. */
   mixed: boolean;
 };
@@ -115,6 +117,7 @@ export function invoiceCredit(
     anchorId,
     deltas: moved ? deltas : [],
     credited,
+    shared: salesmen.map((s) => ({ salesPerson: s, amount: r2(credit.get(s) ?? 0) })),
     mixed: types.has('CSIDI') && types.has('CSIDO'),
   };
 }

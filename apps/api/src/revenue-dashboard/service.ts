@@ -930,8 +930,17 @@ export function createRevenueDashboardService(pool: Pool) {
               salesmen: credit.salesmen,
               pool: credit.pool,
               credited: credit.credited,
+              shared: credit.shared,
               mixed: credit.mixed,
             };
+            // The line the portal puts the charge on says who it is shared with.
+            const carrier = ex.lines.find((l) => l.lineId && l.lineId === credit.anchorId);
+            if (carrier) {
+              carrier.creditedTo = credit.shared.filter((x) => x.amount !== 0);
+              carrier.how += ` Credited equally between the salesmen (${credit.shared
+                .map((x) => `${x.salesPerson} ${x.amount.toFixed(2)}`)
+                .join(', ')}).`;
+            }
           }
           // Transport rules cover delivery documents only; a repair invoice has no transport note.
           const note =
