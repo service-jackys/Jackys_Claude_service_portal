@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #361 — Compare with Excel: columns fit without scrolling, customer shortened
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Delivery & Installation > Compare with Excel (look only).
+
+**Why.** Long customer names stretched the table so users had to scroll sideways to see the Excel and Portal amounts.
+
+**What changed.**
+
+- The Customer column shows the first 30 characters (then …). Hovering a name shows the full name.
+- Tighter column spacing and a slightly smaller status tag so every column fits on screen.
+- Nothing else changes: same rows, same figures, same buttons.
+- New end-to-end check: long name shortened, full name on hover, no sideways scroll.
+
 ## Modification #360 — Delivery & Installation: Create job from a Compare with Excel line
 
 - **Date:** 2026-12-04

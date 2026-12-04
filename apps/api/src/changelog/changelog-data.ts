@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 361,
+    "title": "Compare with Excel: columns fit without scrolling, customer shortened",
+    "area": "Complaints",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Long customer names stretched the table so users had to scroll sideways to see the Excel and Portal amounts.",
+    "changes": [
+      "The Customer column shows the first 30 characters (then …). Hovering a name shows the full name.",
+      "Tighter column spacing and a slightly smaller status tag so every column fits on screen.",
+      "Nothing else changes: same rows, same figures, same buttons.",
+      "New end-to-end check: long name shortened, full name on hover, no sideways scroll."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 360,
     "title": "Delivery & Installation: Create job from a Compare with Excel line",
     "area": "General",

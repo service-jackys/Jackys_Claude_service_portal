@@ -28221,7 +28221,7 @@ ${bodyHtml}
         const shown = data.rows.filter((r) => c.showMatched || r.status !== 'match');
         html +=
           '<p class="form-note">Click an Inv/Del No to see why it matches or differs in the worked example below.</p>' +
-          '<div class="acc-wrap"><table class="acc-table"><thead><tr><th>Status</th><th>Inv/Del No</th><th>Customer</th><th>Date</th><th class="num">Excel (\u20C3)</th><th class="num">Portal (\u20C3)</th><th class="num">Difference</th><th>Portal job</th></tr></thead><tbody>' +
+          '<div class="acc-wrap"><table class="acc-table di-cmp-table"><thead><tr><th>Status</th><th>Inv/Del No</th><th>Customer</th><th>Date</th><th class="num">Excel (\u20C3)</th><th class="num">Portal (\u20C3)</th><th class="num">Difference</th><th>Portal job</th></tr></thead><tbody>' +
           (shown.length
             ? shown
                 .map(
@@ -28234,8 +28234,14 @@ ${bodyHtml}
                     escapeHtml(r.key) +
                     '" title="Show the worked example">' +
                     escapeHtml(r.key) +
-                    '</button></td><td>' +
-                    escapeHtml(r.customer || '—') +
+                    '</button></td><td class="di-cmp-cust" title="' +
+                    escapeHtml(r.customer || '') +
+                    '">' +
+                    escapeHtml(
+                      r.customer && r.customer.length > 30
+                        ? r.customer.slice(0, 30).trimEnd() + '…'
+                        : r.customer || '—',
+                    ) +
                     '</td><td>' +
                     escapeHtml(r.date || '—') +
                     '</td><td class="num">' +

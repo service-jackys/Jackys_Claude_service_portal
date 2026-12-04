@@ -495,7 +495,7 @@ test.describe('delivery and installation: comparison and salesman spellings', ()
     expect(comparedMonth).toMatch(/^\d{4}-\d{2}$/);
   });
 
-  const onlyExcelCompare = () => {
+  const onlyExcelCompare = (customer = 'School B') => {
     const zero = { qty: 0, revenue: 0 };
     const none = { CSIDI: zero, CSIDO: zero, CSIII: zero };
     const byType = {
@@ -517,7 +517,7 @@ test.describe('delivery and installation: comparison and salesman spellings', ()
         {
           status: 'only-excel',
           key: 'N2',
-          customer: 'School B',
+          customer,
           date: '2026-12-02',
           excel: { ...none, CSIDI: { qty: 3, revenue: 114 }, total: 114 },
           portal: null,
@@ -608,6 +608,28 @@ test.describe('delivery and installation: comparison and salesman spellings', ()
     // Discard goes back to the comparison.
     await page.getByRole('button', { name: 'Discard and go back' }).click();
     await expect(page.locator('[data-di-body]')).toContainText('Master.xlsm');
+  });
+
+  test('Compare with Excel: the customer shows 30 characters, the full name on hover, and no sideways scroll', async ({
+    page,
+  }) => {
+    const longName = 'CROWNE PLAZA HOTEL, DUBAI JUMEIRAH (BR OF MOHAMED & OBAID AL MULLA L.L.C.)';
+    await mockApi(page, ['di_jobs.read', 'di_jobs.write', 'di_jobs.compare'], (url) => {
+      if (url.pathname === '/api/di-jobs/options') {
+        return { regions: ['Dubai'], salesmen: [], erpInvMandatory: false };
+      }
+      if (url.pathname === '/api/di-jobs/compare') return onlyExcelCompare(longName);
+      return undefined;
+    });
+    await signIn(page);
+    await page.locator('#deliveryInstallNav').click();
+    await page.getByRole('tab', { name: 'Compare with Excel' }).click();
+    const cell = page.locator('.di-cmp-table td.di-cmp-cust').first();
+    await expect(cell).toHaveText(longName.slice(0, 30).trimEnd() + '…');
+    await expect(cell).toHaveAttribute('title', longName);
+    const wrap = page.locator('.acc-wrap', { has: page.locator('.di-cmp-table') });
+    const fits = await wrap.evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+    expect(fits).toBe(true);
   });
 
   test('Compare with Excel: no Create job button without the right to create jobs', async ({
