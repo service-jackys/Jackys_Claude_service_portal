@@ -1290,6 +1290,14 @@
     return { start, end: shiftDate(start, weeks * 7 - 1) };
   }
 
+  // First and last day of the month the calendar is showing.
+  function calendarMonthBounds() {
+    return {
+      start: new Date(calendarCursor.getFullYear(), calendarCursor.getMonth(), 1),
+      end: new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 0),
+    };
+  }
+
   // The list under the calendar follows the From/To filters when set,
   // otherwise the month/week the calendar is showing.
   function appointmentListRange() {
@@ -1305,22 +1313,16 @@
         source: 'calendar',
       };
     }
-    // The month grid also shows the end of the previous month and the start of the next, so the
-    // list covers the same days: its count then matches the calendar's Scheduled / In Progress... counts.
-    const grid = calendarRange();
-    return { from: dateInputValue(grid.start), to: dateInputValue(grid.end), source: 'calendar' };
+    // Month view shows one month only, so the list, the calendar and the four counts all cover it.
+    const month = calendarMonthBounds();
+    return { from: dateInputValue(month.start), to: dateInputValue(month.end), source: 'calendar' };
   }
 
   function appointmentListRangeLabel(range) {
     if (range.source === 'all') return 'all dates';
     const fmt = (value) => localDate(value).toLocaleDateString('en-GB', { dateStyle: 'medium' });
     if (range.source === 'calendar' && calendarView === 'month') {
-      const short = (value) =>
-        localDate(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-      return (
-        calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) +
-        ` (${short(range.from)} – ${short(range.to)})`
-      );
+      return calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     }
     if (range.from && range.to) {
       return range.from === range.to ? fmt(range.from) : `${fmt(range.from)} – ${fmt(range.to)}`;
@@ -10150,6 +10152,10 @@ ${bodyHtml}
     const cells = Array.from({ length: days }, (_, index) => {
       const date = shiftDate(range.start, index);
       const key = dateInputValue(date);
+      if (calendarView === 'month' && date.getMonth() !== calendarCursor.getMonth()) {
+        // A day of the previous or next month: hatched and empty, never holds a visit.
+        return `<div class="calendar-cell is-outside" aria-hidden="true"></div>`;
+      }
       const all = (byDate.get(key) || []).sort((left, right) =>
         String(left.customerName).localeCompare(String(right.customerName)),
       );
@@ -10162,7 +10168,7 @@ ${bodyHtml}
         all.length > limit
           ? `<button class="cal-more" type="button" data-cal-more="${key}">+${all.length - limit} more</button>`
           : '';
-      const outside = calendarView === 'month' && date.getMonth() !== calendarCursor.getMonth();
+      const outside = false;
       const selected = key === selectedDay;
       const dayLabel = date.toLocaleDateString('en-GB', { dateStyle: 'full' });
       return `<div class="calendar-cell${key === todayKey ? ' calendar-cell-today' : ''}${outside ? ' is-outside' : ''}${selected ? ' is-selected' : ''}" data-calendar-date="${key}"><button class="cal-day" type="button" data-cal-day="${key}" aria-pressed="${selected}" aria-label="${selected ? 'Selected, click to show all dates: ' : 'Show only appointments on '}${escapeHtml(dayLabel)}" title="${selected ? 'Click to show all dates' : 'Show only this day'}">${date.getDate()}</button>${events}${more}</div>`;
@@ -10171,6 +10177,7 @@ ${bodyHtml}
     calendar.setAttribute('aria-label', `${calendarTitle(range)} appointment calendar`);
     calendar.innerHTML = weekdayHeaders + cells;
     $('#calendarTitle').textContent = calendarTitle(range);
+    renderCalendarOtherMonths();
     $('#calendarLegend').innerHTML = [
       ['Scheduled', 'scheduled'],
       ['In Progress', 'progress'],
@@ -10233,7 +10240,7 @@ ${bodyHtml}
   async function loadCalendar() {
     if (!hasPermission('appointments.read')) return;
     const sequence = ++calendarRequestSequence;
-    const range = calendarRange();
+    const range = calendarView === 'month' ? calendarMonthBounds() : calendarRange();
     const params = new URLSearchParams({
       from: dateInputValue(range.start),
       to: dateInputValue(range.end),
@@ -10264,6 +10271,7 @@ ${bodyHtml}
       if (sequence !== calendarRequestSequence) return;
       calendarAppointments = appointments;
       renderCalendar();
+      loadCalendarOtherMonths(sequence);
     } catch (error) {
       if (sequence !== calendarRequestSequence) return;
       calendarAppointments = [];
@@ -10278,6 +10286,85 @@ ${bodyHtml}
         setMessage('#calendarMessage', error.message);
       }
     }
+  }
+
+  // "Other months" hint: how many matching appointments sit before / after the month on screen
+  // and the nearest month holding them, with a one-click jump. Same filters as the calendar.
+  let calendarOtherMonths = null;
+  function calendarOtherMonthsParams() {
+    const params = new URLSearchParams({ page: '1', pageSize: '1' });
+    const status = $('#appointmentStatusFilter').value;
+    const search = $('#appointmentSearch').value.trim();
+    const technician = $('#appointmentTechnicianFilter').value;
+    const tat = $('#appointmentTatFilter').value;
+    if (status) params.set('status', status);
+    if (search) params.set('search', search);
+    if (technician) params.set('technicianId', technician);
+    if (tat) params.set('tat', tat);
+    return params;
+  }
+
+  async function loadCalendarOtherMonths(sequence) {
+    if (calendarView !== 'month') {
+      calendarOtherMonths = null;
+      renderCalendarOtherMonths();
+      return;
+    }
+    const month = calendarMonthBounds();
+    try {
+      const beforeParams = calendarOtherMonthsParams();
+      beforeParams.set('to', dateInputValue(shiftDate(month.start, -1)));
+      const afterParams = calendarOtherMonthsParams();
+      afterParams.set('from', dateInputValue(shiftDate(month.end, 1)));
+      const [before, after] = await Promise.all([
+        apiRequest('/api/appointments?' + beforeParams),
+        apiRequest('/api/appointments?' + afterParams),
+      ]);
+      const beforeTotal = Number(before.pagination?.total || 0);
+      const afterTotal = Number(after.pagination?.total || 0);
+      let latestBefore = null;
+      if (beforeTotal > 0) {
+        // Results run oldest first, so the last page of one row is the nearest earlier visit.
+        beforeParams.set('page', String(beforeTotal));
+        const last = await apiRequest('/api/appointments?' + beforeParams);
+        latestBefore = last.appointments?.[0]?.appointmentDate || null;
+      }
+      if (sequence !== calendarRequestSequence) return;
+      calendarOtherMonths = {
+        before: { total: beforeTotal, date: latestBefore },
+        after: { total: afterTotal, date: after.appointments?.[0]?.appointmentDate || null },
+      };
+    } catch {
+      if (sequence !== calendarRequestSequence) return;
+      calendarOtherMonths = null;
+    }
+    renderCalendarOtherMonths();
+  }
+
+  function renderCalendarOtherMonths() {
+    const box = $('#calendarOtherMonths');
+    if (!box) return;
+    const info = calendarView === 'month' ? calendarOtherMonths : null;
+    if (!info) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    const part = (label, side) => {
+      if (!side.total || !side.date) return `<span class="cal-other-none">${label}: none</span>`;
+      const target = localDate(side.date);
+      const name = target.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const key = dateInputValue(new Date(target.getFullYear(), target.getMonth(), 1));
+      return `<button class="cal-other-btn" type="button" data-cal-goto="${key}">${label}: ${escapeHtml(name)}, ${side.total} ${side.total === 1 ? 'appointment' : 'appointments'} &rsaquo;</button>`;
+    };
+    box.hidden = false;
+    box.innerHTML = `<span class="cal-other-title">Other months</span>${part('Earlier', info.before)}${part('Later', info.after)}`;
+    box.querySelectorAll('[data-cal-goto]').forEach((button) =>
+      button.addEventListener('click', () => {
+        calendarCursor = localDate(button.dataset.calGoto);
+        navigateCalendar();
+      }),
+    );
   }
 
   // Technician filter for the Appointments page (also drives the print buttons).

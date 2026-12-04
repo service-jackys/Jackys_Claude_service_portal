@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #356 — Schedules: Monet-style calendar that shows one month only
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Schedules > Appointments, calendar and the All appointments list.
+
+**Why.** The month grid mixed days of two months, so the counts and the list did not match what you saw. You asked for a more professional calendar that shows only the selected month, and chose the Monet style in Inter.
+
+**What changed.**
+
+- Month view shows the selected month only. Days of the previous or next month are hatched, empty cells with no number and no visits.
+- The four status counts, the calendar and the All appointments list all cover that month (first to last day), so they always agree.
+- New "Other months" strip: Earlier / Later with the count and the nearest month holding appointments, and one click to go there. It follows the status, technician, search and TAT filters.
+- Monet look: soft watercolour header, pill buttons, status chips in the header, rounded light cells, pastel visit chips, today as a filled circle. Dark mode supported.
+- Not changed: drag to reschedule, Week view, filters, Print list, Print sheets. Export and Print all pending still cover every date unless From / To are set.
+
 ## Modification #355 — Schedules: Export covers every date unless From / To are set
 
 - **Date:** 2026-12-04
