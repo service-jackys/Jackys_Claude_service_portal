@@ -5205,21 +5205,24 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
-## Modification #363 — Delivery & Installation job price follows the dashboard's installation-only tier setting
+## Modification #364 — Delivery & Installation job price: #363 withdrawn, installation-only tier is read on the whole note again
 
 - **Date:** 2026-12-04
 - **Status:** Code complete — pull and **restart the API** (pricing change). No migration.
 - **Scope:** Delivery & Installation job pricing (live price and the price frozen when a job is completed).
 
-**Why.** Invoice 16101592 (installation only: cooker 20, fridge 20, washer 11) priced 1,895.00 on the Revenue Dashboard but 1,857.80 on the job form. The dashboard follows the setting "Installation-only tiers" (each line on its own quantity), the job form always read the whole note. With 51 units on the note the job took the 27% tier (rate 43.80) while the dashboard kept 25% (rate 45) on each line: 20 x 1.20 + 11 x 1.20 = 37.20.
+**Why.** #363 made the job read each installation-only line on its own quantity when the dashboard setting is "each line". That was a wrong reading and it made invoice 16101592 worse: the job showed 2,081.00 (cooker and washer at the 11-20 tier, 15%) against 1,895.00 on the Revenue Dashboard.
+
+**What was really behind the first gap (1,857.80 job against 1,895.00 dashboard).**
+
+- The workbook's own figures for this invoice are 45 per unit (60 less 25%) for both the 20-unit and the 11-unit line. A line of 11 or 20 units on its own would be 15%, so the workbook read the whole invoice (51 units) and its tier table stops at "41+ units: 25%".
+- The portal's D+I pricing master has one more tier, 51-60 units at 27%, so the job read 43.80 for the same 51 units. With the dashboard on "each line", it keeps the workbook's own 45. The 37.20 is only that extra 51-60 tier (20 x 1.20 + 11 x 1.20).
 
 **What changed.**
 
-- The job pricing now reads the same setting as the Revenue Dashboard (Rate card, Installation-only tiers). "Each line on its own quantity" prices every installation-only line on its own units, so the example invoice prices 1,895.00 on both. "Whole invoice" keeps the old behaviour.
-- The price explanation says "units on this line" or "units on the note" accordingly.
-- Not affected: Delivery + Installation, Delivery only, the fridge rule, plug lines, transport and the trip cap.
-- Jobs already Completed keep their frozen price. Only new prices (live price, a Draft being completed, a reopened job completed again) follow the setting.
-- Tests: engine unit test (whole note vs own line, D+I unaffected) and an integration test that the saved setting reaches the price.
+- The job engine is back to reading the tier on the note's total installation units (the change of #363 is reverted). A guard test keeps it so.
+- No figure changes other than undoing 2,081.00: the invoice prices 1,857.80 on the job again.
+- To make the job match the workbook and the dashboard (1,895.00), remove the 51-60 units tier from the D+I pricing master (Pricing Masters, Installation Only discounts). To keep the 27% tier, set the dashboard Installation-only tiers to "Whole invoice (portal rule)"; both then show 1,857.80. This is a pricing decision for Vysakh; nothing is changed here.
 
 ## Modification #362 — Delivery & Installation: technician chosen from the Technicians master
 

@@ -15,19 +15,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    "id": 363,
-    "title": "Delivery & Installation job price follows the dashboard's installation-only tier setting",
-    "area": "Portal look & feel",
+    "id": 364,
+    "title": "Delivery & Installation job price: #363 withdrawn, installation-only tier is read on the whole note again",
+    "area": "General",
     "date": "2026-12-04",
     "approxDate": false,
     "status": "Code complete",
-    "summary": "Invoice 16101592 (installation only: cooker 20, fridge 20, washer 11) priced 1,895.00 on the Revenue Dashboard but 1,857.80 on the job form. The dashboard follows the setting \"Installation-only tiers\" (each line on its own quantity), the job form always read the whole note. With 51 units on the note the job took the…",
+    "summary": "#363 made the job read each installation-only line on its own quantity when the dashboard setting is \"each line\". That was a wrong reading and it made invoice 16101592 worse: the job showed 2,081.00 (cooker and washer at the 11-20 tier, 15%) against 1,895.00 on the Revenue Dashboard.",
     "changes": [
-      "The job pricing now reads the same setting as the Revenue Dashboard (Rate card, Installation-only tiers). \"Each line on its own quantity\" prices every installation-only line on its own units, so the example invoice prices 1,895.00 on…",
-      "The price explanation says \"units on this line\" or \"units on the note\" accordingly.",
-      "Not affected: Delivery + Installation, Delivery only, the fridge rule, plug lines, transport and the trip cap.",
-      "Jobs already Completed keep their frozen price. Only new prices (live price, a Draft being completed, a reopened job completed again) follow the setting.",
-      "Tests: engine unit test (whole note vs own line, D+I unaffected) and an integration test that the saved setting reaches the price."
+      "The job engine is back to reading the tier on the note's total installation units (the change of #363 is reverted). A guard test keeps it so.",
+      "No figure changes other than undoing 2,081.00: the invoice prices 1,857.80 on the job again.",
+      "To make the job match the workbook and the dashboard (1,895.00), remove the 51-60 units tier from the D+I pricing master (Pricing Masters, Installation Only discounts). To keep the 27% tier, set the dashboard Installation-only tiers to…"
     ],
     "needsYou": null,
     "migrations": [],
