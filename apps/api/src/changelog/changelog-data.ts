@@ -25,7 +25,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     "changes": [
       "Clicking a dashboard appointment tile now lists that status across all dates, and the range label reads \"all dates\".",
       "Moving the calendar (Previous, Next, Today) or leaving the page returns the list to the calendar period.",
-      "The calendar itself still shows the current month."
+      "The calendar itself still shows the current month.",
+      "Fixed a race: opening Schedules from the dashboard also starts an unfiltered load, which could finish last and replace the Scheduled list with everything. Only the newest load now draws the list."
     ],
     "needsYou": null,
     "migrations": [],
