@@ -91,3 +91,21 @@ test('without portal tiers nothing is added; a workbook row open-ended at 41+ st
   assert.equal(price(merged, 51).discountRate, 0.27);
   assert.equal(price(open, 51).discountRate, 0.25);
 });
+
+test('an open workbook row is recognised whatever number (or none) its maximum holds', () => {
+  for (const max of [999999, 9999, 1000, 0]) {
+    const rules = {
+      ...workbook,
+      install: {
+        ...workbook.install,
+        discounts: [
+          { minimum: 1, maximum: 1, tier: '1 unit', discount: 0 },
+          { minimum: 41, maximum: max, tier: '41+ units', discount: 0.25 },
+        ],
+      },
+    };
+    const merged = applyPortalTiers(rules, modes);
+    assert.equal(price(merged, 51).discountRate, 0.27, 'maximum ' + max);
+    assert.equal(price(merged, 45).discountRate, 0.25, 'maximum ' + max);
+  }
+});
