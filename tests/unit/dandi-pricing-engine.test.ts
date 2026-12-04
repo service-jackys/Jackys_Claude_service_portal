@@ -481,38 +481,12 @@ test('fridge: installation only follows the same test on the installation total'
   assert.equal(mixed.lines[1]!.labour, 60);
 });
 
-test('installation-only tier follows the dashboard setting: whole note or each line on its own quantity', () => {
-  const lines = [inst(20, COOKER), inst(20, WASHER), inst(11, COOKER)];
-  const alone = (line: EngineLineInput) => price([line]).lines[0]!;
-  // Whole note (default): the tier is read on 51 units for every line.
-  const whole = priceDeliveryNote(master, { region: 'Dubai', lines });
-  assert.match(whole.lines[0]!.note, /51 units on the note/);
-  // Each line on its own quantity (the workbook rule the dashboard is set to): a line prices exactly as it
-  // would alone on a note.
-  const own = priceDeliveryNote(
-    { ...master, installTierBasis: 'line' },
-    { region: 'Dubai', lines },
-  );
-  lines.forEach((line, i) => {
-    assert.equal(own.lines[i]!.netRate, alone(line).netRate);
-    assert.equal(own.lines[i]!.revenue, alone(line).revenue);
-  });
-  assert.match(own.lines[0]!.note, /20 units on this line/);
-  assert.match(own.lines[2]!.note, /11 units on this line/);
-  // A bigger tier for the whole note means a lower rate than the line on its own.
-  assert.ok(whole.lines[0]!.netRate! < own.lines[0]!.netRate!);
-  assert.ok(whole.totals.CSIII < own.totals.CSIII);
-  // Delivery + Installation is not affected by the setting.
-  const di2 = [di(20, COOKER), di(20, WASHER)];
-  assert.deepEqual(
-    priceDeliveryNote({ ...master, installTierBasis: 'line' }, { region: 'Dubai', lines: di2 })
-      .lines,
-    priceDeliveryNote(master, { region: 'Dubai', lines: di2 }).lines,
-  );
-  // The setting reaches the engine through the saved fridge logic row.
-  const fromSettings = engineMasterFromDandi(dandiPricingDefault, {
-    enabled: false,
-    installTierBasis: 'line',
-  } as never);
-  assert.equal(fromSettings.installTierBasis, 'line');
+test('installation-only lines take the discount tier of the whole note, like the workbook', () => {
+  // Invoice 16101592: 20 + 20 + 11 = 51 installation units. Every line reads the same tier, the one for the
+  // note total, never the tier of its own quantity (20 units alone would be the 11-20 tier).
+  const note = price([inst(20, COOKER), inst(20, WASHER), inst(11, COOKER)]);
+  const tiers = new Set(note.lines.map((l) => l.discountTier));
+  assert.equal(tiers.size, 1);
+  assert.notEqual([...tiers][0], '11–20 units');
+  assert.match(note.lines[2]!.note, /51 units on the note/);
 });
