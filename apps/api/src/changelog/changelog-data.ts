@@ -15,6 +15,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 348,
+    "title": "Service job cards: TAT column, filter and CSV",
+    "area": "Job cards",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Users need to see how long each job card has been pending. Mockup approved 4 Dec: bands, stop rule and filter.",
+    "changes": [
+      "New TAT column after Final status: days and hours since the job card was created (for example 9d 3h, or 7h). Running jobs refresh every minute while the list is open.",
+      "Colours: green up to 72 hours, yellow up to 5 days, amber up to 7 days, red above. Hover shows start time, hours and band.",
+      "A finished job stops counting and shows its final TAT in grey with a tick. Finished means status Completed or Cancelled, job status Repair Completed, BER, Rejected or Cancelled, or final status Delivered. Stop time = finalized time, else…",
+      "New filter beside Status: TAT all / running over 72 hours / over 5 days / over 7 days. It is done on the server (running jobs only), so it works on the whole list, not just the page on screen.",
+      "Export CSV gets three columns at the end: TAT (days + hours), TAT (hours, a plain number), TAT band.",
+      "Tests: tests/unit/job-card-tat.test.ts (6), tests/integration/job-card-tat-filter.test.ts."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/job-card-tat.js (new), apps/web/src/app.js, apps/web/src/index.html, packages/db/src/job-cards.ts, apps/api/src/job-cards/service.ts, tests, modification.md."
+  },
+  {
     "id": 347,
     "title": "Logic applied: \"Workbook shows\" moved from a column to a note",
     "area": "Revenue",

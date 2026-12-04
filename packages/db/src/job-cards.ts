@@ -547,6 +547,8 @@ export async function listServiceJobCards(
     status?: string;
     search?: string;
     forApproval?: boolean;
+    /** Running jobs older than this many hours (TAT filter): 72, 120 or 168. */
+    tatOverHours?: number;
     page: number;
     pageSize: number;
   },
@@ -577,6 +579,15 @@ export async function listServiceJobCards(
     } else {
       filters.push(`service_job_cards.job_final_status = ${add(query.status)}`);
     }
+  }
+  if (query.tatOverHours) {
+    // Same meaning of "finished" as the TAT column (apps/web/src/job-card-tat.js).
+    filters.push(
+      `service_job_cards.status NOT IN ('Completed', 'Cancelled')
+       AND service_job_cards.final_status IS DISTINCT FROM 'Delivered'
+       AND service_job_cards.job_final_status NOT IN ('Repair Completed', 'BER', 'Rejected', 'Cancelled')
+       AND service_job_cards.created_at < now() - make_interval(hours => ${add(query.tatOverHours)}::int)`,
+    );
   }
   if (query.search) {
     const parameter = add(`%${query.search}%`);

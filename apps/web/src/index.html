@@ -1476,6 +1476,35 @@
         flex-wrap: wrap;
         gap: 0.5rem;
       }
+      .tat-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px 4px 8px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        white-space: nowrap;
+        border: 1px solid;
+      }
+      .tat-pill::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .tat-g { background: #e4f5ea; color: #14673a; border-color: #b6e2c6; }
+      .tat-y { background: #fff5c2; color: #6e5600; border-color: #efdc80; }
+      .tat-a { background: #ffe5c6; color: #8f3f00; border-color: #f5bb82; }
+      .tat-r { background: #fde0e0; color: #9b1616; border-color: #f3a9a9; }
+      .tat-done { background: #eef1f5; color: #4a5568; border-color: #d3d9e2; }
+      .tat-done::before { content: '\2713'; width: auto; height: auto; background: none; }
+      [data-theme='dark'] .tat-g { background: #123524; color: #8fe0b0; border-color: #1f6b43; }
+      [data-theme='dark'] .tat-y { background: #3a3208; color: #f0dc78; border-color: #7a6a14; }
+      [data-theme='dark'] .tat-a { background: #3d2408; color: #f7b97a; border-color: #85501a; }
+      [data-theme='dark'] .tat-r { background: #3f1414; color: #f4a3a3; border-color: #8a2a2a; }
+      [data-theme='dark'] .tat-done { background: #232b38; color: #b4bfd0; border-color: #3a4556; }
       .inbox-tools {
         display: flex;
         flex-wrap: wrap;
@@ -19061,6 +19090,12 @@
                     <option value="Awaiting final status">Awaiting final status</option>
                     <option value="Closure approval pending">Closure approval pending</option>
                     <option>Delivered</option></select
+                  ><label class="visually-hidden" for="jobCardTatFilter">Filter by TAT</label
+                  ><select id="jobCardTatFilter" title="Running jobs only">
+                    <option value="">TAT: all</option>
+                    <option value="over72">Running over 72 hours</option>
+                    <option value="over120">Running over 5 days</option>
+                    <option value="over168">Running over 7 days</option></select
                   ><button class="button button-outline" type="button" id="exportJobCardsCsvButton">
                     Export CSV
                   </button>
@@ -19104,6 +19139,17 @@
                         <th>Schedule</th>
                         <th>Status</th>
                         <th>Final status</th>
+                        <th>
+                          TAT<span class="tooltip tooltip-right" tabindex="0"
+                            ><span class="tooltip-icon" aria-hidden="true">i</span
+                            ><span class="tooltip-bubble" role="tooltip"
+                              >Turnaround time: days and hours since the job card was created. It
+                              stops when the job is finished (Completed, Cancelled, Repair
+                              Completed, BER, Rejected or Delivered). Green up to 72 hours, yellow up
+                              to 5 days, amber up to 7 days, red above. Grey is a finished job.</span
+                            ></span
+                          >
+                        </th>
                         <th class="jc-print">
                           Sticker<span class="tooltip tooltip-right" tabindex="0"
                             ><span class="tooltip-icon" aria-hidden="true">i</span
@@ -22110,6 +22156,7 @@
     <script src="/portal/amc-v2-core.js" defer></script>
     <script src="/portal/dandi-calc-core.js" defer></script>
     <script src="/portal/label-core.js" defer></script>
+    <script src="/portal/job-card-tat.js" defer></script>
     <script src="/portal/thomson-schedule.js" defer></script>
     <script src="/portal/thomson-terms-core.js" defer></script>
     <script src="/portal/tasks.js" defer></script>

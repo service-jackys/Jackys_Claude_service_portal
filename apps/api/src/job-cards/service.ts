@@ -1804,6 +1804,7 @@ export function createServiceJobCardService(pool: Pool) {
         status: typeof query.status === 'string' ? query.status : undefined,
         search: typeof query.search === 'string' ? query.search : undefined,
         forApproval: query.forApproval === 'true',
+        tatOverHours: { over72: 72, over120: 120, over168: 168 }[String(query.tat ?? '')],
         page: Number(query.page ?? 1),
         pageSize: Number(query.pageSize ?? 25),
       });
