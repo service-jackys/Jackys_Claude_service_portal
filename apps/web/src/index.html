@@ -16945,7 +16945,7 @@
           radial-gradient(100% 140% at 100% 0%, #382f52 0%, transparent 55%), #17222f;
       }
       .cal-card .cal-body {
-        padding: 18px 22px 24px;
+        padding: 16px 14px 22px;
         background: var(--mo-body);
       }
       .cal-card .calendar-toolbar {
@@ -17129,7 +17129,7 @@
       .cal-card .calendar-cell,
       .cal-card .calendar-cell:nth-child(7n) {
         min-height: 6.6rem;
-        padding: 9px 10px;
+        padding: 8px 7px;
         gap: 5px;
         border-radius: 14px;
         border: 1px solid var(--mo-cell-line);
@@ -17187,6 +17187,32 @@
       .cal-card .cal-chip:nth-of-type(3n) {
         background: var(--mo-c3-bg);
         color: var(--mo-c3-ink);
+      }
+      .cal-card .calendar-month .cal-chip,
+      .cal-card .calendar-grid:not(.calendar-week) .cal-chip {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: start;
+        column-gap: 6px;
+        row-gap: 1px;
+        padding: 6px 8px;
+      }
+      .cal-card .calendar-grid:not(.calendar-week) .cal-chip i {
+        margin-top: 5px;
+      }
+      .cal-card .calendar-grid:not(.calendar-week) .cal-chip .cn {
+        white-space: normal;
+        overflow: hidden;
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        line-height: 1.25;
+      }
+      .cal-card .calendar-grid:not(.calendar-week) .cal-chip .cm {
+        grid-column: 2;
+        margin-left: 0;
+        font-size: 0.68rem;
       }
       .cal-card .cal-chip:hover {
         filter: brightness(0.96);
