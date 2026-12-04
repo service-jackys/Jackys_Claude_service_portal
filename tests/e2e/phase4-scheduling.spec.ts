@@ -289,18 +289,19 @@ test.describe('Phase4 appointment calendar and recovery', () => {
       })
       .toBe(true);
     await expect(page.locator('#calendarMonthButton')).toHaveAttribute('aria-pressed', 'true');
-    expect(new URL(api.listUrls.at(-1)!).searchParams.get('pageSize')).toBe('100');
-    expect(new URL(api.listUrls.at(-1)!).searchParams.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const windowCalls = () =>
+      api.listUrls.filter((url) => new URL(url).searchParams.get('pageSize') === '100');
+    expect(new URL(windowCalls().at(-1)!).searchParams.get('from')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
     await page.getByRole('button', { name: 'Week' }).click();
     await expect(page.locator('#appointmentCalendar .calendar-cell')).toHaveCount(7);
     await expect(page.locator('#calendarWeekButton')).toHaveAttribute('aria-pressed', 'true');
-    const weekUrl = new URL(api.listUrls.at(-1)!);
+    const weekUrl = new URL(windowCalls().at(-1)!);
     expect(weekUrl.searchParams.get('to')).not.toBe(weekUrl.searchParams.get('from'));
 
-    const previousUrl = api.listUrls.at(-1);
+    const previousUrl = windowCalls().at(-1);
     await page.getByRole('button', { name: 'Next' }).click();
-    await expect.poll(() => api.listUrls.at(-1)).not.toBe(previousUrl);
+    await expect.poll(() => windowCalls().at(-1)).not.toBe(previousUrl);
     await page.getByRole('button', { name: 'Today' }).click();
     await expect(page.locator('#appointmentCalendar')).toBeVisible();
   });
@@ -319,10 +320,19 @@ test.describe('Phase4 appointment calendar and recovery', () => {
         .filter((url) => url.searchParams.get('pageSize') === '100');
     const last = () => listCalls().at(-1)!.searchParams;
 
-    // Month view: the list is requested for the days the calendar grid shows (Sunday to
-    // Saturday weeks around the month), so its count matches the calendar.
-    expect(new Date(last().get('from')! + 'T00:00:00').getDay()).toBe(0);
-    expect(new Date(last().get('to')! + 'T00:00:00').getDay()).toBe(6);
+    // Month view shows one month only: the list and the calendar are both requested for the
+    // first to the last day of that month, so the counts always match the grid.
+    const now = new Date();
+    const ymd = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    expect(last().get('from')).toBe(ymd(new Date(now.getFullYear(), now.getMonth(), 1)));
+    expect(last().get('to')).toBe(ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)));
+    // Days of neighbouring months are empty hatched cells with no number and no visits.
+    const outside = page.locator('#appointmentCalendar .calendar-cell.is-outside');
+    const outsideCount = await outside.count();
+    for (let i = 0; i < outsideCount; i += 1) {
+      await expect(outside.nth(i)).toHaveText('');
+    }
 
     await page.getByRole('button', { name: 'Week' }).click();
     await expect

@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 356,
+    "title": "Schedules: Monet-style calendar that shows one month only",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The month grid mixed days of two months, so the counts and the list did not match what you saw. You asked for a more professional calendar that shows only the selected month, and chose the Monet style in Inter.",
+    "changes": [
+      "Month view shows the selected month only. Days of the previous or next month are hatched, empty cells with no number and no visits.",
+      "The four status counts, the calendar and the All appointments list all cover that month (first to last day), so they always agree.",
+      "New \"Other months\" strip: Earlier / Later with the count and the nearest month holding appointments, and one click to go there. It follows the status, technician, search and TAT filters.",
+      "Monet look: soft watercolour header, pill buttons, status chips in the header, rounded light cells, pastel visit chips, today as a filled circle. Dark mode supported.",
+      "Not changed: drag to reschedule, Week view, filters, Print list, Print sheets. Export and Print all pending still cover every date unless From / To are set."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 355,
     "title": "Schedules: Export covers every date unless From / To are set",
     "area": "Scheduler",
