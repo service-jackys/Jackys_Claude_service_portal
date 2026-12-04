@@ -9,6 +9,21 @@ Status values used below: **Code complete** (built, typechecked, needs your DB/t
 
 ---
 
+## Modification #2 — Quotations: quick add several units of one model
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Records > Quotations, New quotation and Edit quotation (the Units section).
+
+**Why.** A quote for one model with 9 units meant pressing Add unit nine times and typing the same model and charge nine times.
+
+**What changed.**
+
+- New **Quick add** bar above the units: pick a model (brand and description fill from the stock master), set Quantity (type it or use the plus and minus buttons), optionally a charge for each unit, then **Add N units**.
+- It creates ordinary units, one per quantity, each with its own copy of the charge, shown as compact rows (Unit, model, S/N and location, subtotal). **Edit** opens the full unit card with every field as before; **Collapse** closes it. Expand all / Collapse all and **Paste or scan S/Ns** (fills the units in order) appear when there are two or more units.
+- Up to 50 units per quotation (the existing limit).
+- Unchanged: Add unit (opens a full card as before), unit charges, VAT, totals, saved data, the print-out, approvals and Create job card for each unit. Purchase date and invoice no. are not added to quotations.
+
 ## Modification #1 — B2B Branch / School master list on the public complaint form
 
 - **Date:** 2026-09-29
