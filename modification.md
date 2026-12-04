@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #355 — Schedules: Export covers every date unless From / To are set
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Schedules > Appointments, Export menu (CSV and Excel).
+
+**Why.** With Scheduled selected the dashboard showed 13, but Export gave only the 9 (or 13) falling in the calendar month on screen, because the export used the calendar's dates. The dashboard counts every date.
+
+**What changed.**
+
+- Export (CSV and Excel) now sends dates only when From / To are filled in or a day was clicked. Otherwise it exports every appointment matching the status, technician, search and TAT filters, whatever month the calendar shows.
+- The CSV now also fetches every match (before it only saved the rows on screen).
+- The Excel file's Filter line says "all dates" in that case.
+
 ## Modification #354 — Schedules: list matches the calendar, dashboard tiles clear old filters, Print all pending flows
 
 - **Date:** 2026-12-04

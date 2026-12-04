@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 355,
+    "title": "Schedules: Export covers every date unless From / To are set",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "With Scheduled selected the dashboard showed 13, but Export gave only the 9 (or 13) falling in the calendar month on screen, because the export used the calendar's dates. The dashboard counts every date.",
+    "changes": [
+      "Export (CSV and Excel) now sends dates only when From / To are filled in or a day was clicked. Otherwise it exports every appointment matching the status, technician, search and TAT filters, whatever month the calendar shows.",
+      "The CSV now also fetches every match (before it only saved the rows on screen).",
+      "The Excel file's Filter line says \"all dates\" in that case."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 354,
     "title": "Schedules: list matches the calendar, dashboard tiles clear old filters, Print all pending flows",
     "area": "Invoices & billing",
