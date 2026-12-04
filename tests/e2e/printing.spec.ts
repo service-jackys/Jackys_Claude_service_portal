@@ -270,5 +270,7 @@ test.describe('printing', () => {
     expect(html).toContain('APT-2026-00001');
     // The sample rows are dated October 2026, before today: marked overdue.
     expect(html).toContain('overdue-tag">Overdue');
+    // Days and technicians flow on one after another, not one page each.
+    expect(html).not.toContain('style="page-break-before:always"');
   });
 });

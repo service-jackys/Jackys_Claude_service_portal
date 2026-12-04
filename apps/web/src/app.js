@@ -1305,16 +1305,22 @@
         source: 'calendar',
       };
     }
-    const first = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth(), 1);
-    const last = new Date(calendarCursor.getFullYear(), calendarCursor.getMonth() + 1, 0);
-    return { from: dateInputValue(first), to: dateInputValue(last), source: 'calendar' };
+    // The month grid also shows the end of the previous month and the start of the next, so the
+    // list covers the same days: its count then matches the calendar's Scheduled / In Progress... counts.
+    const grid = calendarRange();
+    return { from: dateInputValue(grid.start), to: dateInputValue(grid.end), source: 'calendar' };
   }
 
   function appointmentListRangeLabel(range) {
     if (range.source === 'all') return 'all dates';
     const fmt = (value) => localDate(value).toLocaleDateString('en-GB', { dateStyle: 'medium' });
     if (range.source === 'calendar' && calendarView === 'month') {
-      return calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+      const short = (value) =>
+        localDate(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      return (
+        calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) +
+        ` (${short(range.from)} – ${short(range.to)})`
+      );
     }
     if (range.from && range.to) {
       return range.from === range.to ? fmt(range.from) : `${fmt(range.from)} – ${fmt(range.to)}`;
@@ -8543,16 +8549,25 @@ ${bodyHtml}
     setWorkspaceMode('appointments');
     appointmentAllDates = true;
     $('#appointmentStatusFilter').value = status || '';
-    $('#appointmentTatFilter').value = '';
+    resetAppointmentSideFilters();
     $('#appointmentFrom').value = '';
     $('#appointmentTo').value = '';
     loadAppointments();
+  }
+
+  // A dashboard tile counts every appointment of its status, so a search, technician or TAT filter
+  // left over from earlier would hide some of them: clear those three.
+  function resetAppointmentSideFilters() {
+    $('#appointmentTatFilter').value = '';
+    $('#appointmentSearch').value = '';
+    $('#appointmentTechnicianFilter').value = '';
   }
 
   function goToAppointmentsToday() {
     setWorkspaceMode('appointments');
     const today = dateInputValue(new Date());
     $('#appointmentStatusFilter').value = '';
+    resetAppointmentSideFilters();
     $('#appointmentFrom').value = today;
     $('#appointmentTo').value = today;
     loadAppointments();
@@ -10231,6 +10246,8 @@ ${bodyHtml}
     if (calendarTechnician) params.set('technicianId', calendarTechnician);
     if (status) params.set('status', status);
     if (search) params.set('search', search);
+    const calendarTat = $('#appointmentTatFilter').value;
+    if (calendarTat) params.set('tat', calendarTat);
     $('#appointmentCalendar').innerHTML = '<div class="calendar-empty">Loading calendar…</div>';
     setMessage('#calendarMessage', '', false);
     try {
@@ -24929,7 +24946,11 @@ ${bodyHtml}
           .join('');
         return (
           '<div' +
-          (index ? ' style="page-break-before:always"' : '') +
+          (index && !pendingMode
+            ? ' style="page-break-before:always"'
+            : pendingMode
+              ? ' style="page-break-inside:avoid"'
+              : '') +
           '><h2>' +
           escapeHtml(dlDayLabel(group.date) + ' — ' + group.label) +
           (pendingMode && group.date < pendingMode.today

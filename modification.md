@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #354 — Schedules: list matches the calendar, dashboard tiles clear old filters, Print all pending flows
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Schedules > Appointments list, dashboard appointment tiles, Print all pending.
+
+**Why.** Three mismatches found on 4 Dec: (1) the calendar showed 9 Scheduled but the list under it only 5, because the list covered 1 to 31 December while the calendar grid also shows the end of November and the start of January; (2) a search, technician or TAT filter left from earlier could hide appointments after clicking a dashboard tile; (3) Print all pending put every technician and day on its own page (13 appointments ran to 9 pages).
+
+**What changed.**
+
+- In month view the list covers the same days as the calendar grid, and the range label shows them (for example December 2026 (29 Nov – 2 Jan)). Week view was already the same.
+- The calendar now also follows the TAT filter, like the list.
+- Clicking a dashboard appointment tile (status or Today) clears the search, technician and TAT filters.
+- Print all pending flows day after day and technician after technician on the same pages, keeping each table together, instead of one page each.
+
 ## Modification #353 — Schedules: TAT column, TAT filter and Export (CSV or Excel)
 
 - **Date:** 2026-12-04

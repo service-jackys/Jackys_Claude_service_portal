@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 354,
+    "title": "Schedules: list matches the calendar, dashboard tiles clear old filters, Print all pending flows",
+    "area": "Invoices & billing",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Three mismatches found on 4 Dec: (1) the calendar showed 9 Scheduled but the list under it only 5, because the list covered 1 to 31 December while the calendar grid also shows the end of November and the start of January; (2) a search, technician or TAT filter left from earlier could hide appointments after clicking…",
+    "changes": [
+      "In month view the list covers the same days as the calendar grid, and the range label shows them (for example December 2026 (29 Nov – 2 Jan)). Week view was already the same.",
+      "The calendar now also follows the TAT filter, like the list.",
+      "Clicking a dashboard appointment tile (status or Today) clears the search, technician and TAT filters.",
+      "Print all pending flows day after day and technician after technician on the same pages, keeping each table together, instead of one page each."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 353,
     "title": "Schedules: TAT column, TAT filter and Export (CSV or Excel)",
     "area": "Scheduler",
