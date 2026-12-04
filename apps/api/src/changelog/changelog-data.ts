@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 362,
+    "title": "Delivery & Installation: technician chosen from the Technicians master",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The Technician field was free text, so names were typed differently each time (and printed that way on the unit sticker).",
+    "changes": [
+      "Technician is now a drop-down of the active technicians in the Technicians master (Select a technician at the top).",
+      "A job saved earlier with a typed name that is not in the master still shows that name, so it is not lost.",
+      "Still optional, still saved as the technician's name, still printed on the sticker. Nothing else changes. Applies to jobs created from Compare with Excel too.",
+      "Tests: options include only active technicians (integration); the field is a drop-down and the chosen name is saved (end-to-end)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 361,
     "title": "Compare with Excel: columns fit without scrolling, customer shortened",
     "area": "Complaints",
