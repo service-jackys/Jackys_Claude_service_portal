@@ -5549,6 +5549,38 @@ ${bodyHtml}
     }
   }
 
+  // TAT column: days and hours since the job card was created; stops when the job is finished.
+  function jobCardTatPill(jobCard) {
+    const tat = window.JdTat && window.JdTat.compute(jobCard, Date.now());
+    if (!tat) return '';
+    const stamp = (iso) =>
+      new Date(iso).toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    const title =
+      `${jobCard.jobCardReference}: created ${stamp(tat.startedAt)}. ` +
+      (tat.finished
+        ? `Finished ${stamp(tat.endedAt)}, final TAT ${tat.text} (${tat.wholeHours} hours).`
+        : `Running ${tat.text} (${tat.wholeHours} hours).`) +
+      ` Band: ${tat.band.label} (${tat.band.text}).`;
+    return `<span class="tat-pill ${tat.finished ? 'tat-done' : 'tat-' + tat.band.cls}" data-tat-id="${escapeHtml(jobCard.id)}" title="${escapeHtml(title)}">${escapeHtml(tat.text)}</span>`;
+  }
+
+  // Running TATs move on their own while the list is open (once a minute).
+  setInterval(() => {
+    if (!lastLoadedJobCards.length || document.hidden) return;
+    const body = $('#jobCardsBody');
+    if (!body) return;
+    lastLoadedJobCards.forEach((jobCard) => {
+      const cell = body.querySelector(`[data-tat-id="${CSS.escape(String(jobCard.id))}"]`);
+      if (cell && !cell.classList.contains('tat-done')) cell.outerHTML = jobCardTatPill(jobCard);
+    });
+  }, 60000);
+
   function renderJobCards(jobCards) {
     const body = $('#jobCardsBody');
     selectedJobCards.clear();
@@ -5556,7 +5588,7 @@ ${bodyHtml}
     body.innerHTML = jobCards
       .map(
         (jobCard) =>
-          `<tr><td class="jc-sel"><input type="checkbox" data-jc-select="${escapeHtml(jobCard.id)}" aria-label="Select ${escapeHtml(jobCard.jobCardReference)} for sticker printing"></td><td><button class="table-link" type="button" data-job-card-id="${escapeHtml(jobCard.id)}">${escapeHtml(jobCard.jobCardReference)}</button></td><td><button class="table-link" type="button" data-appointment-id="${escapeHtml(jobCard.appointmentId)}">${escapeHtml(jobCard.appointmentReference)}</button></td><td><strong>${escapeHtml(jobCard.customerName)}</strong><br>${escapeHtml(jobCard.contactNumber)}</td><td>${customerTypeBadge(jobCard.customerType)}</td><td>${escapeHtml(appointmentDateTime(jobCard))}</td><td><span class="status ${statusClass(jobCard.jobFinalStatus || jobCard.status)}">${escapeHtml(jobCard.jobFinalStatus || jobCard.status)}</span></td><td>${jobCard.finalStatus ? `<span class="status ${statusClass(jobCard.finalStatus)}">${escapeHtml(jobCard.finalStatus)}</span>` : ''}</td><td class="jc-print">${jobCardPrintButton(jobCard)}</td></tr>`,
+          `<tr><td class="jc-sel"><input type="checkbox" data-jc-select="${escapeHtml(jobCard.id)}" aria-label="Select ${escapeHtml(jobCard.jobCardReference)} for sticker printing"></td><td><button class="table-link" type="button" data-job-card-id="${escapeHtml(jobCard.id)}">${escapeHtml(jobCard.jobCardReference)}</button></td><td><button class="table-link" type="button" data-appointment-id="${escapeHtml(jobCard.appointmentId)}">${escapeHtml(jobCard.appointmentReference)}</button></td><td><strong>${escapeHtml(jobCard.customerName)}</strong><br>${escapeHtml(jobCard.contactNumber)}</td><td>${customerTypeBadge(jobCard.customerType)}</td><td>${escapeHtml(appointmentDateTime(jobCard))}</td><td><span class="status ${statusClass(jobCard.jobFinalStatus || jobCard.status)}">${escapeHtml(jobCard.jobFinalStatus || jobCard.status)}</span></td><td>${jobCard.finalStatus ? `<span class="status ${statusClass(jobCard.finalStatus)}">${escapeHtml(jobCard.finalStatus)}</span>` : ''}</td><td>${jobCardTatPill(jobCard)}</td><td class="jc-print">${jobCardPrintButton(jobCard)}</td></tr>`,
       )
       .join('');
     $('#jobCardsEmpty').textContent = 'No service job cards match the selected filters.';
@@ -5608,6 +5640,27 @@ ${bodyHtml}
       ['Grand total (AED)', (jc) => jc.grandTotal],
       ['Created', (jc) => jc.createdAt],
       ['Updated', (jc) => jc.updatedAt],
+      [
+        'TAT (days + hours)',
+        (jc) => {
+          const tat = window.JdTat.compute(jc, Date.now());
+          return tat ? tat.text + (tat.finished ? ' (final)' : '') : '';
+        },
+      ],
+      [
+        'TAT (hours)',
+        (jc) => {
+          const tat = window.JdTat.compute(jc, Date.now());
+          return tat ? tat.wholeHours : '';
+        },
+      ],
+      [
+        'TAT band',
+        (jc) => {
+          const tat = window.JdTat.compute(jc, Date.now());
+          return tat ? tat.band.label + (tat.finished ? ' (finished)' : '') : '';
+        },
+      ],
     ];
     const rows = [
       columns.map(([label]) => csvEscape(label)).join(','),
@@ -5638,8 +5691,10 @@ ${bodyHtml}
     if (search) params.set('search', search);
     const awaiting = status === AWAITING_JOB_CARD_FILTER;
     if (status && !awaiting) params.set('status', status);
+    const tatFilter = $('#jobCardTatFilter').value;
+    if (tatFilter && !awaiting) params.set('tat', tatFilter);
     $('#jobCardsBody').innerHTML =
-      '<tr><td colspan="9" class="empty-state">Loading service job cards…</td></tr>';
+      '<tr><td colspan="10" class="empty-state">Loading service job cards…</td></tr>';
     try {
       if (awaiting) {
         const awaitingResult = await apiRequest('/api/job-cards/awaiting?' + params);
@@ -11867,7 +11922,7 @@ ${bodyHtml}
     otherSelectors.forEach((selector) => $(selector)?.addEventListener('change', load));
   }
   bindLiveFilters(loadComplaints, '#complaintSearch', ['#complaintStatusFilter']);
-  bindLiveFilters(loadJobCards, '#jobCardSearch', ['#jobCardStatusFilter']);
+  bindLiveFilters(loadJobCards, '#jobCardSearch', ['#jobCardStatusFilter', '#jobCardTatFilter']);
   bindLiveFilters(loadAppointments, '#appointmentSearch', [
     '#appointmentStatusFilter',
     '#appointmentFrom',
