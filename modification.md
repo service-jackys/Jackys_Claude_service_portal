@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #357 — Schedules: calendar restyled as a floating toolbar (replaces the Monet look)
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Schedules > Appointments, calendar look only.
+
+**Why.** You did not like the Monet look and chose Style C, the floating toolbar.
+
+**What changed.**
+
+- A dark pill floats over the top of the calendar with the previous / next buttons, month title, Today, Month / Week and the four status counts.
+- Clean full-width grid with thin lines, hatched empty cells for days of other months, today as a filled circle.
+- The "Other months" buttons sit at the bottom left as floating pills.
+- Still one month only, and visit chips still show the full customer name (wraps, reference underneath). Dark mode supported; on a narrow screen the pill sits above the grid.
+- Behaviour is unchanged from #356.
+
 ## Modification #356 — Schedules: Monet-style calendar that shows one month only
 
 - **Date:** 2026-12-04
