@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #352 — Schedules: Print all pending
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull, restart the API (new query option on the daily list), hard-refresh. No migration.
+- **Scope:** Schedules > Appointments, print buttons.
+
+**Why.** Print list and Print sheets only print the From / To dates (today when empty), so there was no way to print every pending Scheduled visit at once.
+
+**What changed.**
+
+- New button Print all pending beside Print sheets. It ignores the dates and the status filter and prints every Scheduled appointment, oldest date first, in the same technician daily list layout (one page per day and technician).
+- The title reads All pending scheduled with the appointment count and the first and last date.
+- Days before today are marked Overdue in the heading.
+- The technician dropdown still narrows it to one technician. If a visit has no technician, printing stops and lists it, as before.
+- Print list and Print sheets are unchanged.
+- API: GET /api/appointments/daily-list accepts pending=true (no dates needed).
+
 ## Modification #351 — Schedules: a dashboard tile always shows its own status
 
 - **Date:** 2026-12-04
