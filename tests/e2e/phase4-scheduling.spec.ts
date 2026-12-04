@@ -319,8 +319,10 @@ test.describe('Phase4 appointment calendar and recovery', () => {
         .filter((url) => url.searchParams.get('pageSize') === '100');
     const last = () => listCalls().at(-1)!.searchParams;
 
-    // Month view: the list is requested for the whole calendar month, not a fixed 50.
-    expect(last().get('from')).toMatch(/^\d{4}-\d{2}-01$/);
+    // Month view: the list is requested for the days the calendar grid shows (Sunday to
+    // Saturday weeks around the month), so its count matches the calendar.
+    expect(new Date(last().get('from')! + 'T00:00:00').getDay()).toBe(0);
+    expect(new Date(last().get('to')! + 'T00:00:00').getDay()).toBe(6);
 
     await page.getByRole('button', { name: 'Week' }).click();
     await expect
@@ -359,6 +361,9 @@ test.describe('Phase4 appointment calendar and recovery', () => {
         .map((url) => new URL(url))
         .filter((url) => url.searchParams.get('pageSize') === '100');
     // Click a Scheduled tile the way the dashboard does (delegated on its container).
+    // Filters left over from earlier must not hide appointments the tile counted.
+    await page.locator('#appointmentSearch').fill('leftover');
+    await page.locator('#appointmentTatFilter').selectOption('over72');
     await page.evaluate(() => {
       const container = document.getElementById('dashAppointmentTiles')!;
       const tile = document.createElement('div');
@@ -368,6 +373,8 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     });
     await expect(page.locator('#appointmentStatusFilter')).toHaveValue('Scheduled');
     await expect(page.locator('#appointmentListRange')).toContainText('all dates');
+    await expect(page.locator('#appointmentSearch')).toHaveValue('');
+    await expect(page.locator('#appointmentTatFilter')).toHaveValue('');
     await expect
       .poll(() => {
         // The calendar makes its own month-windowed call; the list call has no dates.
