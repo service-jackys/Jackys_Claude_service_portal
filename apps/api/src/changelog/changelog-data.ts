@@ -32,6 +32,25 @@ export const CHANGELOG: ChangelogEntry[] = [
     "files": null
   },
   {
+    "id": 349,
+    "title": "Service job cards: Export menu with CSV and Excel (.xlsx)",
+    "area": "Job cards",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job cards list.",
+    "changes": [
+      "\"Export CSV\" is now an Export menu with two choices: CSV (as before, what is on screen) and Excel (.xlsx).",
+      "The Excel file is made on the server for the same filters as the list (status, search, TAT) and holds every matching job card, up to 5,000, not only the rows on screen. It follows the portal look: title band with the export time, filter…",
+      "Columns: Reference, Appointment, Customer, Contact, Customer type, Status, Final status, Final status reason, Technician, Created, Updated, TAT (days + hours), TAT (hours), TAT band, Total cost, Service charge, Grand total.",
+      "New API: GET /api/job-cards/export (permission service_job_card.read). The TAT filter is also listed on GET /api/job-cards.",
+      "Tests: tests/unit/job-card-export.test.ts (same TAT rules as the screen; workbook contents)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/job-cards/export.ts (new), service.ts, routes.ts, apps/api/src/api/route-catalog.ts, apps/web/src/app.js, apps/web/src/index.html, tests, modification.md."
+  },
+  {
     "id": 348,
     "title": "Service job cards: TAT column, filter and CSV",
     "area": "Job cards",

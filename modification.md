@@ -5219,6 +5219,22 @@ Display only; no pricing formulas, API or database changes.
 - Moving the calendar (Previous, Next, Today) or leaving the page returns the list to the calendar period.
 - The calendar itself still shows the current month.
 
+## Modification #349 — Service job cards: Export menu with CSV and Excel (.xlsx)
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull, restart the API (new download), hard-refresh. No migration.
+- **Scope:** Service job cards list.
+
+**What changed.**
+
+- "Export CSV" is now an **Export** menu with two choices: CSV (as before, what is on screen) and Excel (.xlsx).
+- The Excel file is made on the server for the same filters as the list (status, search, TAT) and holds every matching job card, up to 5,000, not only the rows on screen. It follows the portal look: title band with the export time, filter and count; coloured Status, Final status, Customer type and TAT cells (green, yellow, amber, red, grey with a tick for finished jobs); frozen header; filter arrows; a Total row that follows the filter (SUBTOTAL); real dates; a TAT colour legend.
+- Columns: Reference, Appointment, Customer, Contact, Customer type, Status, Final status, Final status reason, Technician, Created, Updated, TAT (days + hours), TAT (hours), TAT band, Total cost, Service charge, Grand total.
+- New API: GET /api/job-cards/export (permission service_job_card.read). The TAT filter is also listed on GET /api/job-cards.
+- Tests: tests/unit/job-card-export.test.ts (same TAT rules as the screen; workbook contents).
+
+**Files.** apps/api/src/job-cards/export.ts (new), service.ts, routes.ts, apps/api/src/api/route-catalog.ts, apps/web/src/app.js, apps/web/src/index.html, tests, modification.md.
+
 ## Modification #348 — Service job cards: TAT column, filter and CSV
 
 - **Date:** 2026-12-04

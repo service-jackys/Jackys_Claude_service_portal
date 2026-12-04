@@ -5626,6 +5626,32 @@ ${bodyHtml}
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }
 
+  async function exportJobCardsXlsx() {
+    const status = $('#jobCardStatusFilter').value;
+    if (status === AWAITING_JOB_CARD_FILTER) {
+      setMessage('#workspaceMessage', 'Awaiting job card is a list of appointments, so there is nothing to export as job cards.');
+      return;
+    }
+    const params = new URLSearchParams();
+    const search = $('#jobCardSearch').value.trim();
+    if (search) params.set('search', search);
+    if (status) params.set('status', status);
+    const tatFilter = $('#jobCardTatFilter').value;
+    if (tatFilter) params.set('tat', tatFilter);
+    const button = $('#jobCardsExportButton');
+    button.disabled = true;
+    button.textContent = 'Preparing…';
+    try {
+      const blob = await apiBlobRequest('/api/job-cards/export?' + params);
+      rdDownloadBlob(blob, `service-job-cards-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (error) {
+      setWorkspaceRecovery(error.message, exportJobCardsXlsx);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Export \u25BE';
+    }
+  }
+
   function exportJobCardsCsv() {
     if (!lastLoadedJobCards.length) {
       setMessage('#workspaceMessage', 'There are no service job cards to export.');
@@ -12135,7 +12161,33 @@ ${bodyHtml}
   });
   $('#createJobCardButton').addEventListener('click', createJobCard);
   $('#uploadJobCardAttachmentButton').addEventListener('click', uploadJobCardAttachment);
-  $('#exportJobCardsCsvButton').addEventListener('click', exportJobCardsCsv);
+  // Export menu: CSV (what is on screen) or Excel (every card matching the filters, in the portal's look).
+  const jobCardsExportPop = $('#jobCardsExportPop');
+  const closeJobCardsExportMenu = () => {
+    jobCardsExportPop.hidden = true;
+    $('#jobCardsExportButton').setAttribute('aria-expanded', 'false');
+  };
+  $('#jobCardsExportButton').addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = jobCardsExportPop.hidden;
+    jobCardsExportPop.hidden = !open;
+    $('#jobCardsExportButton').setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (event) => {
+    if (!jobCardsExportPop.hidden && !event.target.closest('#jobCardsExportMenu'))
+      closeJobCardsExportMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeJobCardsExportMenu();
+  });
+  $('#exportJobCardsCsvButton').addEventListener('click', () => {
+    closeJobCardsExportMenu();
+    exportJobCardsCsv();
+  });
+  $('#exportJobCardsXlsxButton').addEventListener('click', () => {
+    closeJobCardsExportMenu();
+    exportJobCardsXlsx();
+  });
   $('#cancelJobCardCreateButton').addEventListener('click', () => {
     $('#jobCardCreatePanel').hidden = true;
   });

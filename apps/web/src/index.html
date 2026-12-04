@@ -1476,6 +1476,41 @@
         flex-wrap: wrap;
         gap: 0.5rem;
       }
+      .export-menu {
+        position: relative;
+        display: inline-block;
+      }
+      .export-pop {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
+        z-index: 30;
+        min-width: 11rem;
+        display: grid;
+        padding: 6px;
+        background: var(--surface, #fff);
+        border: 1px solid var(--line, #d9e3ee);
+        border-radius: 10px;
+        box-shadow: 0 8px 24px rgba(18, 35, 58, 0.16);
+      }
+      .export-pop[hidden] {
+        display: none;
+      }
+      .export-pop button {
+        text-align: left;
+        padding: 9px 12px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .export-pop button:hover,
+      .export-pop button:focus-visible {
+        background: rgba(27, 98, 163, 0.1);
+      }
       .tat-pill {
         display: inline-flex;
         align-items: center;
@@ -19096,9 +19131,21 @@
                     <option value="over72">Running over 72 hours</option>
                     <option value="over120">Running over 5 days</option>
                     <option value="over168">Running over 7 days</option></select
-                  ><button class="button button-outline" type="button" id="exportJobCardsCsvButton">
-                    Export CSV
-                  </button>
+                  ><span class="export-menu" id="jobCardsExportMenu">
+                    <button
+                      class="button button-outline"
+                      type="button"
+                      id="jobCardsExportButton"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                    >
+                      Export &#9662;
+                    </button>
+                    <span class="export-pop" id="jobCardsExportPop" hidden>
+                      <button type="button" id="exportJobCardsCsvButton">CSV (.csv)</button>
+                      <button type="button" id="exportJobCardsXlsxButton">Excel (.xlsx)</button>
+                    </span>
+                  </span>
                   <button
                     class="button button-outline"
                     type="button"
