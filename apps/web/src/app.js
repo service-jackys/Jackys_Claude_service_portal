@@ -8538,8 +8538,8 @@ ${bodyHtml}
   }
 
   function goToAppointmentsFiltered(status) {
-    appointmentAllDates = true;
     setWorkspaceMode('appointments');
+    appointmentAllDates = true;
     $('#appointmentStatusFilter').value = status || '';
     $('#appointmentFrom').value = '';
     $('#appointmentTo').value = '';
@@ -10278,8 +10278,10 @@ ${bodyHtml}
     }
   }
 
+  let appointmentLoadSeq = 0;
   async function loadAppointments() {
     if (!hasPermission('appointments.read')) return;
+    const loadSeq = ++appointmentLoadSeq;
     clearWorkspaceRecovery();
     loadAppointmentTechnicianFilter();
     const params = new URLSearchParams({ page: '1', pageSize: '100' });
@@ -10304,6 +10306,8 @@ ${bodyHtml}
       do {
         params.set('page', String(page));
         const result = await apiRequest('/api/appointments?' + params);
+        // A newer load (a tile click, a filter change) has started: drop this one.
+        if (loadSeq !== appointmentLoadSeq) return;
         const rows = result.appointments || [];
         appointments.push(...rows);
         total = Number(result.pagination?.total ?? appointments.length);
