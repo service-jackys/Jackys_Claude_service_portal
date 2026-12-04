@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #363 — Delivery & Installation job price follows the dashboard's installation-only tier setting
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and **restart the API** (pricing change). No migration.
+- **Scope:** Delivery & Installation job pricing (live price and the price frozen when a job is completed).
+
+**Why.** Invoice 16101592 (installation only: cooker 20, fridge 20, washer 11) priced 1,895.00 on the Revenue Dashboard but 1,857.80 on the job form. The dashboard follows the setting "Installation-only tiers" (each line on its own quantity), the job form always read the whole note. With 51 units on the note the job took the 27% tier (rate 43.80) while the dashboard kept 25% (rate 45) on each line: 20 x 1.20 + 11 x 1.20 = 37.20.
+
+**What changed.**
+
+- The job pricing now reads the same setting as the Revenue Dashboard (Rate card, Installation-only tiers). "Each line on its own quantity" prices every installation-only line on its own units, so the example invoice prices 1,895.00 on both. "Whole invoice" keeps the old behaviour.
+- The price explanation says "units on this line" or "units on the note" accordingly.
+- Not affected: Delivery + Installation, Delivery only, the fridge rule, plug lines, transport and the trip cap.
+- Jobs already Completed keep their frozen price. Only new prices (live price, a Draft being completed, a reopened job completed again) follow the setting.
+- Tests: engine unit test (whole note vs own line, D+I unaffected) and an integration test that the saved setting reaches the price.
+
 ## Modification #362 — Delivery & Installation: technician chosen from the Technicians master
 
 - **Date:** 2026-12-04

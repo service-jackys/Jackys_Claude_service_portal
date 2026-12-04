@@ -162,6 +162,40 @@ test(
         }
       }
 
+      // Installation-only tier: the job price follows the same setting as the Revenue Dashboard.
+      const priorBasis = (
+        await pool.query<{ b: string }>(
+          `SELECT install_tier_basis AS b FROM revenue_fridge_logic WHERE id = 1`,
+        )
+      ).rows[0]?.b;
+      const setBasis = (basis: string) =>
+        pool.query(
+          `INSERT INTO revenue_fridge_logic (id, enabled, small_base, small_over10, small_minimum, option_b, plug_amount, install_tier_basis)
+           VALUES (1, false, 30, 20, 20, true, 15, $1)
+           ON CONFLICT (id) DO UPDATE SET enabled = false, install_tier_basis = $1`,
+          [basis],
+        );
+      try {
+        const two = {
+          region: 'Dubai',
+          lines: [
+            { itemCode: codes.washer, qty: 20, type: 'CSIII' as const },
+            { itemCode: codes.fridge, qty: 20, type: 'CSIII' as const },
+          ],
+        };
+        const alone = await service.price({ ...two, lines: [two.lines[0]!] });
+        await setBasis('invoice');
+        const whole = await service.price(two);
+        await setBasis('line');
+        const own = await service.price(two);
+        // On its own quantity the washer prices as it would alone; read on the whole note (40 units) it is cheaper.
+        assert.equal(own.lines[0]!.netRate, alone.lines[0]!.netRate);
+        assert.ok(whole.lines[0]!.netRate! < own.lines[0]!.netRate!);
+      } finally {
+        if (priorBasis) await setBasis(priorBasis);
+        else await pool.query(`DELETE FROM revenue_fridge_logic WHERE id = 1`);
+      }
+
       // Bad input is refused before any pricing.
       await assert.rejects(service.price({ region: 'Dubai', lines: [] }));
       await assert.rejects(

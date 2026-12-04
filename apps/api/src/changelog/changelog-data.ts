@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 363,
+    "title": "Delivery & Installation job price follows the dashboard's installation-only tier setting",
+    "area": "Portal look & feel",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Invoice 16101592 (installation only: cooker 20, fridge 20, washer 11) priced 1,895.00 on the Revenue Dashboard but 1,857.80 on the job form. The dashboard follows the setting \"Installation-only tiers\" (each line on its own quantity), the job form always read the whole note. With 51 units on the note the job took the…",
+    "changes": [
+      "The job pricing now reads the same setting as the Revenue Dashboard (Rate card, Installation-only tiers). \"Each line on its own quantity\" prices every installation-only line on its own units, so the example invoice prices 1,895.00 on…",
+      "The price explanation says \"units on this line\" or \"units on the note\" accordingly.",
+      "Not affected: Delivery + Installation, Delivery only, the fridge rule, plug lines, transport and the trip cap.",
+      "Jobs already Completed keep their frozen price. Only new prices (live price, a Draft being completed, a reopened job completed again) follow the setting.",
+      "Tests: engine unit test (whole note vs own line, D+I unaffected) and an integration test that the saved setting reaches the price."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 362,
     "title": "Delivery & Installation: technician chosen from the Technicians master",
     "area": "Scheduler",
