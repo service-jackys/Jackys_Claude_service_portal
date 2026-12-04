@@ -421,6 +421,42 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     await expect(page.locator('#appointmentsBody')).not.toContainText('APT-STALE-1');
   });
 
+  test('the appointment list shows a TAT column, a TAT filter and an Export menu', async ({
+    page,
+  }) => {
+    const createdAt = new Date(Date.now() - 100 * 3600000).toISOString();
+    const api = await installStaffApi(page, {
+      appointment: { ...appointment, createdAt, closedAt: null, updatedAt: createdAt } as never,
+    });
+    const exportUrls: string[] = [];
+    await page.route('**/api/appointments/export?*', async (route) => {
+      exportUrls.push(route.request().url());
+      await route.fulfill({
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        body: 'xlsx',
+      });
+    });
+    await signInAndOpenAppointments(page);
+    // 100 hours open: 4d 4h, in the yellow band.
+    const pill = page.locator('#appointmentsBody .tat-pill').first();
+    await expect(pill).toHaveText(/^4d 4h$/);
+    await expect(pill).toHaveClass(/tat-y/);
+    // The TAT filter is sent to the list.
+    await page.locator('#appointmentTatFilter').selectOption('over72');
+    await expect
+      .poll(() => api.listUrls.some((url) => new URL(url).searchParams.get('tat') === 'over72'))
+      .toBe(true);
+    // Export menu: CSV and Excel.
+    await expect(page.locator('#appointmentsExportPop')).toBeHidden();
+    await page.locator('#appointmentsExportButton').click();
+    await expect(page.locator('#exportAppointmentsCsvButton')).toBeVisible();
+    await page.locator('#exportAppointmentsXlsxButton').click();
+    await expect.poll(() => exportUrls.length).toBe(1);
+    const sent = new URL(exportUrls[0]!).searchParams;
+    expect(sent.get('tat')).toBe('over72');
+    await expect(page.locator('#appointmentsExportPop')).toBeHidden();
+  });
+
   test('Schedules is one sidebar page with Appointments, New request and Daily schedule tabs', async ({
     page,
   }) => {

@@ -245,6 +245,12 @@ const appointmentListParameters: object[] = [
   },
   { name: 'region', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 120 } },
   { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 200 } },
+  {
+    name: 'tat',
+    in: 'query',
+    description: 'Open appointments booked more than 72 hours, 5 days or 7 days ago',
+    schema: { type: 'string', enum: ['over72', 'over120', 'over168'] },
+  },
 ];
 
 function providerUnavailable(response: Parameters<RequestHandler>[1]): void {
@@ -2439,6 +2445,20 @@ export function createRouteCatalog(
         parameters: appointmentListParameters,
         responses: [200, 400, 401, 403, 500],
         handlers: appointmentHandlers.list,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/appointments/export',
+        operationId: 'exportAppointments',
+        tags: ['Appointments'],
+        summary:
+          'Download the appointment list as Excel, with TAT, for the same filters as the list (up to 5,000)',
+        security: 'bearerAuth' as const,
+        parameters: appointmentListParameters.filter(
+          (parameter) => !['page', 'pageSize'].includes((parameter as { name: string }).name),
+        ),
+        responses: [200, 400, 401, 403, 500],
+        handlers: appointmentHandlers.exportXlsx,
       },
       {
         method: 'post' as const,

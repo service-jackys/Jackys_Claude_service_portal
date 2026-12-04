@@ -320,6 +320,13 @@ export async function listAppointments(client: PoolClient, query: Record<string,
   if (query.complaintId) filters.push(`complaint_id = ${add(query.complaintId)}`);
   if (query.status) filters.push(`status = ${add(query.status)}`);
   if (query.region) filters.push(`region = ${add(query.region)}`);
+  const tatHours = { over72: 72, over120: 120, over168: 168 }[String(query.tat ?? '')];
+  if (tatHours) {
+    // Still open: the TAT column keeps counting for these only.
+    filters.push(
+      `status NOT IN ('Completed', 'Cancelled') AND created_at < now() - make_interval(hours => ${add(tatHours)}::int)`,
+    );
+  }
   if (query.search) {
     const parameter = add(`%${query.search}%`);
     filters.push(

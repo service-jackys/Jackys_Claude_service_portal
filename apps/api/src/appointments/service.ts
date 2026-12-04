@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import type { z } from 'zod';
+import { buildAppointmentsWorkbook } from './export.js';
 import { createAppointmentIcs } from './ics.js';
 import { buildMessageDrafts, canSendMessages, messageLink } from './messages.js';
 import {
@@ -361,6 +362,45 @@ export function createAppointmentService(pool: Pool) {
     }
   }
 
+  const EXPORT_LIMIT = 5000;
+  const TAT_TEXT = { over72: '72 hours', over120: '5 days', over168: '7 days' } as const;
+
+  /** The appointment list as an Excel file: every appointment matching the list's filters (up to 5,000). */
+  async function exportXlsx(input: unknown) {
+    const query = appointmentListQuerySchema.parse({
+      ...(input as Record<string, unknown>),
+      page: '1',
+      pageSize: '100',
+    });
+    const client = await pool.connect();
+    try {
+      const items: Awaited<ReturnType<typeof listAppointments>>['items'] = [];
+      let total = 0;
+      for (let page = 1; items.length < EXPORT_LIMIT; page += 1) {
+        const result = await listAppointments(client, { ...query, page, pageSize: 100 });
+        total = result.total;
+        items.push(...result.items);
+        if (!result.items.length || items.length >= total) break;
+      }
+      const filter =
+        [
+          query.status ? `Status ${query.status}` : null,
+          query.from || query.to ? `dates ${query.from ?? '…'} to ${query.to ?? '…'}` : 'all dates',
+          query.technicianId ? 'one technician' : null,
+          query.tat ? `open over ${TAT_TEXT[query.tat]}` : null,
+          query.search ? `search "${query.search}"` : null,
+        ]
+          .filter(Boolean)
+          .join(', ') || 'none';
+      const now = new Date();
+      const buffer = await buildAppointmentsWorkbook(items, { filter, total, now });
+      const day = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+      return { buffer, fileName: `appointments-${day}.xlsx`, rows: items.length };
+    } finally {
+      client.release();
+    }
+  }
+
   async function detail(id: string) {
     const client = await pool.connect();
     try {
@@ -715,6 +755,7 @@ export function createAppointmentService(pool: Pool) {
     listDrafts,
     removeDraft,
     list,
+    exportXlsx,
     detail,
     history,
     ics,

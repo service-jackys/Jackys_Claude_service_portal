@@ -16,14 +16,15 @@ const BANDS: { key: BandKey; label: string; upTo: number }[] = [
   { key: 'r', label: 'Red', upTo: Infinity },
 ];
 
-export function jobCardTat(card: ServiceJobCardRecord, now: number) {
-  const finished =
-    card.status === 'Completed' ||
-    card.status === 'Cancelled' ||
-    card.finalStatus === 'Delivered' ||
-    FINISHED_JOB_STATUSES.includes(card.jobFinalStatus);
-  const start = new Date(card.createdAt).getTime();
-  const stop = finished ? (card.finalizedAt ?? card.finalStatusAt ?? card.updatedAt) : null;
+/** TAT between a start and a stop (or now while running), with its colour band. */
+export function tatBetween(
+  createdAt: Date | string,
+  stopAt: Date | string | null | undefined,
+  finished: boolean,
+  now: number,
+) {
+  const start = new Date(createdAt).getTime();
+  const stop = finished ? stopAt : null;
   let end = stop ? new Date(stop).getTime() : now;
   if (Number.isNaN(end) || end < start) end = Math.max(start, now);
   const hours = (end - start) / HOUR;
@@ -34,11 +35,25 @@ export function jobCardTat(card: ServiceJobCardRecord, now: number) {
   return { finished, hours, wholeHours: whole, text, band };
 }
 
-const NAVY = 'FF12233A';
-const BLUE = 'FF1B62A3';
-const PALE = 'FFE8F2FB';
-const LINE = 'FFD9E3EE';
-const PILL: Record<string, { bg: string; fg: string }> = {
+export function jobCardTat(card: ServiceJobCardRecord, now: number) {
+  const finished =
+    card.status === 'Completed' ||
+    card.status === 'Cancelled' ||
+    card.finalStatus === 'Delivered' ||
+    FINISHED_JOB_STATUSES.includes(card.jobFinalStatus);
+  return tatBetween(
+    card.createdAt,
+    card.finalizedAt ?? card.finalStatusAt ?? card.updatedAt,
+    finished,
+    now,
+  );
+}
+
+export const NAVY = 'FF12233A';
+export const BLUE = 'FF1B62A3';
+export const PALE = 'FFE8F2FB';
+export const LINE = 'FFD9E3EE';
+export const PILL: Record<string, { bg: string; fg: string }> = {
   g: { bg: 'FFE4F5EA', fg: 'FF14673A' },
   y: { bg: 'FFFFF5C2', fg: 'FF6E5600' },
   a: { bg: 'FFFFE5C6', fg: 'FF8F3F00' },
@@ -71,7 +86,7 @@ const COLUMNS: { label: string; width: number; tat?: boolean; right?: boolean }[
   { label: 'Grand total (AED)', width: 17, right: true },
 ];
 
-const fill = (argb: string): ExcelJS.Fill => ({
+export const fill = (argb: string): ExcelJS.Fill => ({
   type: 'pattern',
   pattern: 'solid',
   fgColor: { argb },

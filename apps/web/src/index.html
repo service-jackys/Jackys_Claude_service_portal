@@ -21778,7 +21778,32 @@
                     title="Show one technician’s appointments."
                   >
                     <option value="">All technicians</option></select
-                  ><button
+                  ><label class="visually-hidden" for="appointmentTatFilter">Filter by TAT</label
+                  ><select
+                    id="appointmentTatFilter"
+                    title="Open appointments only (Scheduled or In Progress), by how long ago they were booked."
+                  >
+                    <option value="">TAT: all</option>
+                    <option value="over72">Open over 72 hours</option>
+                    <option value="over120">Open over 5 days</option>
+                    <option value="over168">Open over 7 days</option></select
+                  ><span class="export-menu" id="appointmentsExportMenu">
+                    <button
+                      class="button button-outline"
+                      type="button"
+                      id="appointmentsExportButton"
+                      aria-haspopup="true"
+                      aria-expanded="false"
+                      title="Download this list as CSV or Excel."
+                    >
+                      Export &#9662;
+                    </button>
+                    <span class="export-pop" id="appointmentsExportPop" hidden>
+                      <button type="button" id="exportAppointmentsCsvButton">CSV (.csv)</button>
+                      <button type="button" id="exportAppointmentsXlsxButton">Excel (.xlsx)</button>
+                    </span>
+                  </span>
+                  <button
                     class="button button-outline"
                     type="button"
                     id="appointmentPrintListButton"
@@ -21903,6 +21928,7 @@
                         <th>Technician</th>
                         <th>Status</th>
                         <th>Region</th>
+                        <th>TAT</th>
                         <th><span class="visually-hidden">Actions</span></th>
                       </tr>
                     </thead>
