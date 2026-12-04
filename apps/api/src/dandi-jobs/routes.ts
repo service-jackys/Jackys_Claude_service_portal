@@ -136,6 +136,10 @@ export function createDiJobHandlers(
       requirePermission('di_jobs.compare'),
       wrap((request) => service.workedExample(request.query)),
     ],
+    prefillFromWorkbook: [
+      requirePermission('di_jobs.write'),
+      wrap((request) => service.prefillFromWorkbook(request.query)),
+    ],
     transportRules: [
       requirePermission('di_jobs.transport_rules.read'),
       wrap(() => service.transportRules()),

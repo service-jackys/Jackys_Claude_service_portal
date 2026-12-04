@@ -70,6 +70,7 @@ test('each D&I route asks for the right permission', async () => {
     updateSettings: async () => ({}),
     compare: async () => ({ rows: [] }),
     workedExample: async () => ({ invoice: 'X' }),
+    prefillFromWorkbook: async () => ({ invoice: 'X' }),
     transportRules: async () => ({}),
     saveTransportRules: async () => ({}),
   } as unknown as Partial<DiJobService>;
@@ -82,6 +83,7 @@ test('each D&I route asks for the right permission', async () => {
   ]);
   assert.deepEqual((await call(service, 'compare')).body?._needed, ['di_jobs.compare']);
   assert.deepEqual((await call(service, 'workedExample')).body?._needed, ['di_jobs.compare']);
+  assert.deepEqual((await call(service, 'prefillFromWorkbook')).body?._needed, ['di_jobs.write']);
   assert.deepEqual((await call(service, 'transportRules')).body?._needed, [
     'di_jobs.transport_rules.read',
   ]);

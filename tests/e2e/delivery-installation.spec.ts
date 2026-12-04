@@ -495,6 +495,138 @@ test.describe('delivery and installation: comparison and salesman spellings', ()
     expect(comparedMonth).toMatch(/^\d{4}-\d{2}$/);
   });
 
+  const onlyExcelCompare = () => {
+    const zero = { qty: 0, revenue: 0 };
+    const none = { CSIDI: zero, CSIDO: zero, CSIII: zero };
+    const byType = {
+      CSIDI: { excelQty: 3, excelRevenue: 114, portalQty: 0, portalRevenue: 0, difference: -114 },
+      CSIDO: { excelQty: 0, excelRevenue: 0, portalQty: 0, portalRevenue: 0, difference: 0 },
+      CSIII: { excelQty: 0, excelRevenue: 0, portalQty: 0, portalRevenue: 0, difference: 0 },
+    };
+    return {
+      month: '2026-12',
+      workbook: { fileName: 'Master.xlsm', uploadedAt: '2026-12-01T08:00:00Z' },
+      summary: {
+        byType,
+        excelTotal: 114,
+        portalTotal: 0,
+        difference: -114,
+        counts: { match: 0, differs: 0, onlyExcel: 1, onlyPortal: 0 },
+      },
+      rows: [
+        {
+          status: 'only-excel',
+          key: 'N2',
+          customer: 'School B',
+          date: '2026-12-02',
+          excel: { ...none, CSIDI: { qty: 3, revenue: 114 }, total: 114 },
+          portal: null,
+          difference: -114,
+          jobs: [],
+          notes: [],
+        },
+      ],
+    };
+  };
+
+  test('Compare with Excel: Create job opens a New job filled from the Excel lines, to review', async ({
+    page,
+  }) => {
+    await mockApi(page, ['di_jobs.read', 'di_jobs.write', 'di_jobs.compare'], (url) => {
+      if (url.pathname === '/api/di-jobs/options') {
+        return {
+          regions: ['Dubai'],
+          salesmen: [{ name: 'Raneesh Jose', salesChannel: 'JDI' }],
+          erpInvMandatory: false,
+        };
+      }
+      if (url.pathname === '/api/di-jobs/compare') return onlyExcelCompare();
+      if (url.pathname === '/api/di-jobs/compare/prefill') {
+        expect(url.searchParams.get('invoice')).toBe('N2');
+        return {
+          invoice: 'N2',
+          serviceDate: '2026-12-02',
+          customer: 'School B',
+          custCode: 'C200',
+          csoscNo: null,
+          salesmen: ['Raneesh Jose'],
+          workbookTotal: 114,
+          existing: [],
+          workbook: { fileName: 'Master.xlsm', uploadedAt: '2026-12-01T08:00:00Z' },
+          lines: [
+            {
+              jobType: 'CSIDI',
+              description: 'Fridge',
+              models: 'FR-100',
+              qty: 2,
+              salesman: 'Raneesh Jose',
+              custCode: 'C200',
+              customer: 'School B',
+              workbookRevenue: 100,
+              item: fridge,
+              candidates: [],
+            },
+            {
+              jobType: 'CSIDI',
+              description: 'Unknown gadget',
+              models: null,
+              qty: 1,
+              salesman: 'Raneesh Jose',
+              custCode: 'C200',
+              customer: 'School B',
+              workbookRevenue: 14,
+              item: null,
+              candidates: [kettle],
+            },
+          ],
+        };
+      }
+      return undefined;
+    });
+    await signIn(page);
+    await page.locator('#deliveryInstallNav').click();
+    await page.getByRole('tab', { name: 'Compare with Excel' }).click();
+    await page.getByRole('button', { name: 'Create job' }).click();
+
+    // The New job tab is filled from Excel and says so.
+    await expect(page.locator('[data-di-prefill]')).toContainText(
+      'Pre-filled from the master workbook',
+    );
+    await expect(page.locator('[data-di-prefill]')).toContainText('Invoice N2');
+    await expect(page.locator('#diDeliveryNote')).toHaveValue('N2');
+    await expect(page.locator('#diServiceDate')).toHaveValue('2026-12-02');
+    await expect(page.locator('#diSalesman')).toHaveValue('Raneesh Jose');
+    await expect(page.locator('[data-di-lines]')).toContainText('FR-100');
+    // The line Excel could not place waits for the user to pick it.
+    await expect(page.locator('[data-di-prefill]')).toContainText('Pick the portal item');
+    await page.getByRole('button', { name: /KT-200/ }).click();
+    await expect(page.locator('[data-di-lines]')).toContainText('KT-200');
+    await expect(page.locator('[data-di-prefill]')).not.toContainText('Pick the portal item');
+    // Fields the user already edited are kept when the lines change.
+    await expect(page.locator('#diDeliveryNote')).toHaveValue('N2');
+
+    // Discard goes back to the comparison.
+    await page.getByRole('button', { name: 'Discard and go back' }).click();
+    await expect(page.locator('[data-di-body]')).toContainText('Master.xlsm');
+  });
+
+  test('Compare with Excel: no Create job button without the right to create jobs', async ({
+    page,
+  }) => {
+    await mockApi(page, ['di_jobs.read', 'di_jobs.compare'], (url) => {
+      if (url.pathname === '/api/di-jobs/options') {
+        return { regions: ['Dubai'], salesmen: [], erpInvMandatory: false };
+      }
+      if (url.pathname === '/api/di-jobs/compare') return onlyExcelCompare();
+      return undefined;
+    });
+    await signIn(page);
+    await page.locator('#deliveryInstallNav').click();
+    await page.getByRole('tab', { name: 'Compare with Excel' }).click();
+    await expect(page.locator('[data-di-body]')).toContainText('N2');
+    await expect(page.getByRole('button', { name: 'Create job' })).toHaveCount(0);
+  });
+
   test('the Compare tab shows a worked example for any invoice, line by line', async ({ page }) => {
     let compareCalls = 0;
     const asked: string[] = [];
