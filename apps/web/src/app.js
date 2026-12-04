@@ -2646,6 +2646,25 @@
       </div>
       <h5>Units</h5>
       <p class="form-note">Add one unit for each appliance. For a school or a building, enter the villa or apartment and that unit's own complaint, then add its charges under it.</p>
+      <div class="q-quick" id="${prefix}QuickAdd">
+        <div class="q-quick-title">Quick add: same model, several units</div>
+        <div class="q-quick-row">
+          <div class="field q-quick-model"><label for="${prefix}QuickModel">Model (item code or description)</label><input type="text" id="${prefix}QuickModel" maxlength="300" list="qUnitCodes" autocomplete="off" data-q="model"></div>
+          <div class="field"><label for="${prefix}QuickQty">Quantity ${tipHtml('How many units of this model the quote is for. One unit is created for each, so each can have its own serial number, location, complaint and job card. A quotation holds up to 50 units.')}</label><div class="q-stepper"><button type="button" class="button button-outline" data-q="minus" aria-label="One less">&minus;</button><input type="number" id="${prefix}QuickQty" min="1" max="50" step="1" value="1" data-q="qty"><button type="button" class="button button-outline" data-q="plus" aria-label="One more">+</button></div></div>
+          <div class="field"><label for="${prefix}QuickChargeType">Charge for each unit</label><div class="q-quick-charge"><select id="${prefix}QuickChargeType" data-q="ctype">${chargeTypes.map((t) => `<option${t === 'Service' ? ' selected' : ''}>${t}</option>`).join('')}</select><input type="text" data-q="cdesc" maxlength="300" placeholder="Description" aria-label="Charge description"><input type="number" min="0" step="0.01" data-q="cprice" placeholder="Price" aria-label="Unit price"></div></div>
+          <button type="button" class="button" id="${prefix}QuickAddButton" data-q="add">Add 1 unit</button>
+        </div>
+        <p class="form-note" data-q="note">Brand and description fill from the stock master when you pick a model. Each unit is then edited on its own.</p>
+      </div>
+      <div class="q-units-tools" id="${prefix}UnitsTools" hidden>
+        <button type="button" class="q-link" data-q="toggleAll">Collapse all</button>
+        <button type="button" class="button button-outline q-small" data-q="pasteToggle">Paste or scan S/Ns</button>
+      </div>
+      <div class="q-paste" id="${prefix}PastePanel" hidden>
+        <textarea rows="3" data-q="pasteText" placeholder="One serial number per line" aria-label="Serial numbers, one per line"></textarea>
+        <button type="button" class="button q-small" data-q="pasteApply">Fill the units</button>
+        <p class="form-note">Fills the units in order, starting from the first one without a serial number.</p>
+      </div>
       <div id="${prefix}Units"></div>
       <button class="button button-outline" type="button" id="${prefix}AddUnitButton">Add unit</button>
       <h5>Charges for the whole quotation</h5>
@@ -2926,13 +2945,35 @@
     }</tbody></table></div>`;
   }
 
+  function quotationUnitCollapsed(state, key) {
+    return Boolean(state.collapsed && state.collapsed[key]);
+  }
+
+  function unitRowHtml(state, unit, number) {
+    const sub = state.charges
+      .filter((c) => (c.unitKey || '') === unit.unitKey)
+      .reduce((sum, c) => sum + (c.qty || 0) * (c.unitPrice || 0), 0);
+    const name = [unit.partNo, unit.description].filter(Boolean).join(' · ') || 'No model yet';
+    const meta =
+      [unit.serialNo ? 'S/N ' + unit.serialNo : 'no S/N yet', unit.location]
+        .filter(Boolean)
+        .join(' · ') + (unit.complaint ? ' · own complaint' : '');
+    return `<section class="q-unit q-unit-row" data-unit="${escapeHtml(unit.unitKey)}">
+      <strong>Unit ${number}</strong>
+      <span class="q-ur-name">${escapeHtml(name)}</span>
+      <span class="q-ur-meta">${escapeHtml(meta)}</span>
+      <span class="q-ur-sub" data-row-sub>\u20C3 ${money(sub)}</span>
+      <button type="button" class="q-link" data-toggle-unit="${escapeHtml(unit.unitKey)}">Edit</button>
+    </section>`;
+  }
+
   function unitCardHtml(state, unit, number, rate) {
     const lines = state.charges.filter((c) => (c.unitKey || '') === unit.unitKey);
     const sub = lines.reduce((sum, c) => sum + (c.qty || 0) * (c.unitPrice || 0), 0);
     const field = (label, name, extra = '') =>
       `<div class="field"><label>${label}</label><input type="text" data-ufield="${name}" value="${escapeHtml(unit[name])}" maxlength="300" ${extra}></div>`;
     return `<section class="q-unit" data-unit="${escapeHtml(unit.unitKey)}">
-      <header><strong>Unit ${number}</strong><button type="button" class="q-remove" data-remove-unit="${escapeHtml(unit.unitKey)}">Remove unit</button></header>
+      <header><strong>Unit ${number}</strong><span class="q-unit-actions"><button type="button" class="q-link" data-toggle-unit="${escapeHtml(unit.unitKey)}">Collapse</button><button type="button" class="q-remove" data-remove-unit="${escapeHtml(unit.unitKey)}">Remove unit</button></span></header>
       <div class="field-grid">
         ${field('Item code', 'partNo', 'autocomplete="off" list="qUnitCodes"')}
         ${field('Description', 'description', 'autocomplete="off" list="qUnitNames"')}
@@ -2955,8 +2996,22 @@
     const rate = state.vat ? quotationVatRate : 0;
     const host = $(`#${prefix}Units`);
     host.innerHTML = state.units.length
-      ? state.units.map((unit, i) => unitCardHtml(state, unit, i + 1, rate)).join('')
+      ? state.units
+          .map((unit, i) =>
+            quotationUnitCollapsed(state, unit.unitKey)
+              ? unitRowHtml(state, unit, i + 1)
+              : unitCardHtml(state, unit, i + 1, rate),
+          )
+          .join('')
       : '<p class="form-note q-empty">No units yet. Use Add unit.</p>';
+    const tools = $(`#${prefix}UnitsTools`);
+    if (tools) {
+      tools.hidden = state.units.length < 2;
+      const anyOpen = state.units.some((u) => !quotationUnitCollapsed(state, u.unitKey));
+      tools.querySelector('[data-q="toggleAll"]').textContent = anyOpen
+        ? 'Collapse all'
+        : 'Expand all';
+    }
     $(`#${prefix}GeneralCharges`).innerHTML = chargeTableHtml(state, '', rate);
     quotationDatalist('qUnitCodes');
     quotationDatalist('qUnitNames');
@@ -2990,8 +3045,12 @@
         const sub = state.charges
           .filter((c) => (c.unitKey || '') === key)
           .reduce((sum, c) => sum + (c.qty || 0) * (c.unitPrice || 0), 0);
-        card.querySelector('[data-unit-sub]').innerHTML =
-          `Unit subtotal (excl. VAT): <strong>${money(sub)}</strong>${t.rate ? ` · incl. VAT: <strong>${money(sub * (1 + t.rate))}</strong>` : ''}`;
+        const subLabel = card.querySelector('[data-unit-sub]');
+        if (subLabel) {
+          subLabel.innerHTML = `Unit subtotal (excl. VAT): <strong>${money(sub)}</strong>${t.rate ? ` · incl. VAT: <strong>${money(sub * (1 + t.rate))}</strong>` : ''}`;
+        }
+        const rowSub = card.querySelector('[data-row-sub]');
+        if (rowSub) rowSub.textContent = `\u20C3 ${money(sub)}`;
       });
   }
 
@@ -3032,7 +3091,12 @@
     });
     root.addEventListener('click', (event) => {
       const t = event.target;
-      if (t.dataset.removeUnit) {
+      if (t.dataset.toggleUnit) {
+        const st = state();
+        st.collapsed = st.collapsed || {};
+        st.collapsed[t.dataset.toggleUnit] = !st.collapsed[t.dataset.toggleUnit];
+        renderQuotationEditor(prefix);
+      } else if (t.dataset.removeUnit) {
         state().units = state().units.filter((u) => u.unitKey !== t.dataset.removeUnit);
         state().charges = state().charges.filter((c) => c.unitKey !== t.dataset.removeUnit);
         renderQuotationEditor(prefix);
@@ -3065,6 +3129,7 @@
       });
       renderQuotationEditor(prefix);
     });
+    wireQuotationQuickAdd(prefix);
     $(`#${prefix}AddGeneralChargeButton`).addEventListener('click', () => {
       state().charges.push({
         unitKey: '',
@@ -3081,6 +3146,131 @@
       renderQuotationEditor(prefix);
     });
     $(`#${prefix}LabourAmount`).addEventListener('input', () => refreshQuotationTotals(prefix));
+  }
+
+  // Quick add: one model, several units. It only creates ordinary units (and a copy of the
+  // chosen charge on each), so totals, print, approvals and per-unit job cards work as before.
+  const QUOTATION_MAX_UNITS = 50;
+  function wireQuotationQuickAdd(prefix) {
+    const bar = $(`#${prefix}QuickAdd`);
+    if (!bar) return;
+    const q = (name) => bar.querySelector(`[data-q="${name}"]`);
+    const note = q('note');
+    const defaultNote = note.textContent;
+    const state = () => quotationState[prefix];
+    const room = () => Math.max(0, QUOTATION_MAX_UNITS - state().units.length);
+    const qty = () => Math.max(1, Math.floor(Number(q('qty').value) || 1));
+    const say = (text, bad = false) => {
+      note.textContent = text;
+      note.classList.toggle('pg-error', bad);
+    };
+    const refreshButton = () => {
+      const n = Math.min(qty(), Math.max(1, room()));
+      q('add').textContent = `Add ${n} ${n === 1 ? 'unit' : 'units'}`;
+    };
+    const known = () => {
+      const key = q('model').value.trim().toLowerCase();
+      if (!key) return null;
+      for (const item of quotationKnownItems.values()) {
+        if (item.itemCode.toLowerCase() === key || (item.itemDesc || '').toLowerCase() === key) {
+          return item;
+        }
+      }
+      return null;
+    };
+    q('model').addEventListener('input', () => {
+      const item = known();
+      q('model').classList.toggle('master-filled', Boolean(item));
+      if (item) {
+        say(
+          `${item.itemCode} · ${item.itemDesc || ''}${item.brand ? ' · brand ' + item.brand : ''}`,
+        );
+      } else {
+        say(defaultNote);
+        quotationSearchItems(q('model').value.trim());
+      }
+    });
+    q('qty').addEventListener('input', refreshButton);
+    q('minus').addEventListener('click', () => {
+      q('qty').value = String(Math.max(1, qty() - 1));
+      refreshButton();
+    });
+    q('plus').addEventListener('click', () => {
+      q('qty').value = String(Math.min(QUOTATION_MAX_UNITS, qty() + 1));
+      refreshButton();
+    });
+    q('add').addEventListener('click', () => {
+      const typed = q('model').value.trim();
+      if (!typed) {
+        say('Type or pick a model first.', true);
+        q('model').focus();
+        return;
+      }
+      if (!room()) {
+        say(`A quotation holds up to ${QUOTATION_MAX_UNITS} units.`, true);
+        return;
+      }
+      const item = known();
+      const count = Math.min(qty(), room());
+      const st = state();
+      st.collapsed = st.collapsed || {};
+      for (let i = 0; i < count; i += 1) {
+        const unit = quotationBlankUnit(st);
+        unit.partNo = item ? item.itemCode : typed;
+        unit.description = item ? item.itemDesc || '' : '';
+        unit.brand = item ? item.brand || '' : '';
+        st.units.push(unit);
+        st.charges.push({
+          unitKey: unit.unitKey,
+          type: q('ctype').value || 'Service',
+          partNo: '',
+          description: q('cdesc').value.trim(),
+          qty: 1,
+          unitPrice: parseNumber(q('cprice').value),
+        });
+        st.collapsed[unit.unitKey] = true;
+      }
+      q('model').value = '';
+      q('model').classList.remove('master-filled');
+      q('qty').value = '1';
+      renderQuotationEditor(prefix);
+      refreshButton();
+      say(
+        `Added ${count} ${count === 1 ? 'unit' : 'units'}.` +
+          (count < qty() ? ` The limit is ${QUOTATION_MAX_UNITS} units.` : '') +
+          ' Press Edit on a unit to add its serial number, location or own complaint.',
+      );
+    });
+    const tools = $(`#${prefix}UnitsTools`);
+    const panel = $(`#${prefix}PastePanel`);
+    tools.querySelector('[data-q="toggleAll"]').addEventListener('click', () => {
+      const st = state();
+      const open = st.units.some((u) => !quotationUnitCollapsed(st, u.unitKey));
+      st.collapsed = {};
+      if (open) st.units.forEach((u) => (st.collapsed[u.unitKey] = true));
+      renderQuotationEditor(prefix);
+    });
+    tools.querySelector('[data-q="pasteToggle"]').addEventListener('click', () => {
+      panel.hidden = !panel.hidden;
+      if (!panel.hidden) panel.querySelector('textarea').focus();
+    });
+    panel.querySelector('[data-q="pasteApply"]').addEventListener('click', () => {
+      const lines = panel
+        .querySelector('textarea')
+        .value.split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const st = state();
+      let index = st.units.findIndex((u) => !u.serialNo);
+      if (index < 0) index = 0;
+      lines.slice(0, st.units.length - index).forEach((serial, i) => {
+        st.units[index + i].serialNo = serial.slice(0, 80);
+      });
+      panel.querySelector('textarea').value = '';
+      panel.hidden = true;
+      renderQuotationEditor(prefix);
+    });
+    refreshButton();
   }
 
   // Item code / description: suggest items from the stock master. Picking one fills
@@ -3122,6 +3312,11 @@
     input.classList.remove('master-filled');
     const term = input.value.trim();
     if (committed || term.length < 2) return;
+    quotationSearchItems(term);
+  }
+
+  function quotationSearchItems(term) {
+    if (term.length < 2) return;
     clearTimeout(quotationLookupTimer);
     quotationLookupTimer = setTimeout(async () => {
       const mine = ++quotationLookupSeq;

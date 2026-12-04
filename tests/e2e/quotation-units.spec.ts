@@ -206,6 +206,52 @@ test.describe('quotation units, charges and VAT', () => {
     await expect(unit.locator('[data-cell="vat"]').first()).toHaveText('0.00');
   });
 
+  test('quick add creates several units of one model, each editable and priced', async ({
+    page,
+  }) => {
+    const calls: { create?: Json } = {};
+    await mockPortal(page, calls);
+    await page.getByRole('tab', { name: 'New quotation' }).click();
+    await page.locator('#qtcQuickModel').fill('VG352CSDX');
+    await page.locator('#qtcQuickModel').dispatchEvent('input');
+    await page.locator('#qtcQuickQty').fill('9');
+    await expect(page.locator('#qtcQuickAddButton')).toHaveText('Add 9 units');
+    await page.locator('#qtcQuickAdd [data-q="cdesc"]').fill('Inspection and repair');
+    await page.locator('#qtcQuickAdd [data-q="cprice"]').fill('120');
+    await page.locator('#qtcQuickAddButton').click();
+    // Nine compact rows, each a normal unit with its own charge; totals add up.
+    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(9);
+    await expect(page.locator('#qtcUnits .q-unit-row')).toHaveCount(9);
+    await expect(page.locator('#qtcTotals .q-grand')).toContainText('1134.00');
+    // Paste serial numbers: fills the units in order.
+    await page.getByRole('button', { name: 'Paste or scan S/Ns' }).click();
+    await page.locator('#qtcPastePanel textarea').fill('SN-1\nSN-2\nSN-3');
+    await page.getByRole('button', { name: 'Fill the units' }).click();
+    await expect(page.locator('#qtcUnits .q-unit-row').nth(1)).toContainText('S/N SN-2');
+    await expect(page.locator('#qtcUnits .q-unit-row').nth(3)).toContainText('no S/N yet');
+    // Edit opens the full unit card with every field; Collapse closes it again.
+    await page
+      .locator('#qtcUnits .q-unit-row')
+      .first()
+      .getByRole('button', { name: 'Edit' })
+      .click();
+    const card = page.locator('#qtcUnits .q-unit').first();
+    await expect(card.locator('[data-ufield="serialNo"]')).toHaveValue('SN-1');
+    await expect(card.locator('[data-ufield="partNo"]')).toHaveValue('VG352CSDX');
+    await expect(card.locator('[data-ufield="brand"]')).toHaveValue('VENUS');
+    for (const field of ['warranty', 'location', 'complaint', 'diagnosis']) {
+      await expect(card.locator(`[data-ufield="${field}"]`)).toBeVisible();
+    }
+    await expect(card.locator('[data-cfield="unitPrice"]')).toHaveValue('120');
+    await card.locator('[data-ufield="location"]').fill('Villa 12');
+    await card.getByRole('button', { name: 'Collapse' }).click();
+    await expect(page.locator('#qtcUnits .q-unit-row').first()).toContainText('Villa 12');
+    // A separate Add unit still adds one open, ordinary unit card.
+    await page.locator('#qtcAddUnitButton').click();
+    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(10);
+    await expect(page.locator('#qtcUnits .q-unit-row')).toHaveCount(9);
+  });
+
   test('an old-format quotation opens with its labour amount and the same total', async ({
     page,
   }) => {

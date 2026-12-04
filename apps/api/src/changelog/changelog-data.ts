@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 358,
+    "title": "Quotations: quick add several units of one model",
+    "area": "Stock & masters",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "A quote for one model with 9 units meant pressing Add unit nine times and typing the same model and charge nine times.",
+    "changes": [
+      "New Quick add bar above the units: pick a model (brand and description fill from the stock master), set Quantity (type it or use the plus and minus buttons), optionally a charge for each unit, then Add N units.",
+      "It creates ordinary units, one per quantity, each with its own copy of the charge, shown as compact rows (Unit, model, S/N and location, subtotal). Edit opens the full unit card with every field as before; Collapse closes it. Expand all /…",
+      "Up to 50 units per quotation (the existing limit).",
+      "Unchanged: Add unit (opens a full card as before), unit charges, VAT, totals, saved data, the print-out, approvals and Create job card for each unit. Purchase date and invoice no. are not added to quotations."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 357,
     "title": "Schedules: calendar restyled as a floating toolbar (replaces the Monet look)",
     "area": "Scheduler",
