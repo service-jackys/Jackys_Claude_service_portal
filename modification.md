@@ -5219,6 +5219,7 @@ Display only; no pricing formulas, API or database changes.
 - Clean full-width grid with thin lines, hatched empty cells for days of other months, today as a filled circle.
 - The "Other months" buttons sit at the bottom left as floating pills.
 - Still one month only, and visit chips still show the full customer name (wraps, reference underneath). Dark mode supported; on a narrow screen the pill sits above the grid.
+- The pill is a little narrower than the calendar and takes its colour from the chosen palette (navy, emerald, indigo, teal, amber), as do today's circle and the selected day.
 - Behaviour is unchanged from #356.
 
 ## Modification #356 — Schedules: Monet-style calendar that shows one month only

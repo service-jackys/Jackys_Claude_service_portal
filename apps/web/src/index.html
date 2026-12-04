@@ -16901,9 +16901,9 @@
         --fl-off-a: #fafcfe;
         --fl-off-b: #f3f7fb;
         --fl-chip: #eaf2fb;
-        --fl-accent: #1b62a3;
+        --fl-accent: var(--blue);
         position: relative;
-        padding: 88px 0 0;
+        padding: 84px 0 0;
         overflow: hidden;
         border-radius: 20px;
         font-family: Inter, system-ui, sans-serif;
@@ -16917,7 +16917,6 @@
         --fl-off-a: #182331;
         --fl-off-b: #1e2b3b;
         --fl-chip: #23374d;
-        --fl-accent: #5aa9e6;
       }
       .cal-card .cal-bar {
         position: absolute;
@@ -16930,21 +16929,25 @@
         align-items: center;
         justify-content: center;
         gap: 4px 6px;
-        max-width: calc(100% - 24px);
-        padding: 8px 12px;
-        border-radius: 28px;
+        justify-content: space-between;
+        width: calc(100% - 72px);
+        box-sizing: border-box;
+        padding: 8px 14px;
+        border-radius: 999px;
         color: #fff;
-        background: rgb(18 35 58 / 94%);
+        /* Follows the chosen colour palette (navy, emerald, indigo, teal, amber). */
+        background: color-mix(in srgb, var(--navy) 95%, transparent);
         box-shadow:
-          0 14px 34px rgb(18 35 58 / 28%),
-          0 2px 6px rgb(18 35 58 / 20%);
+          0 14px 34px color-mix(in srgb, var(--navy) 30%, transparent),
+          0 2px 6px color-mix(in srgb, var(--navy) 22%, transparent);
       }
       .cal-card .calendar-toolbar {
         display: flex;
+        flex: 1 1 auto;
         flex-wrap: wrap;
         align-items: center;
-        justify-content: center;
-        gap: 4px 6px;
+        justify-content: space-between;
+        gap: 4px 10px;
         margin: 0;
       }
       .cal-card .cal-nav {
@@ -16956,6 +16959,7 @@
         order: 0;
         margin: 0 6px;
         min-width: 9.5rem;
+        flex: 1 1 auto;
         text-align: center;
         font-size: 1rem;
         font-weight: 700;
@@ -17000,7 +17004,7 @@
       }
       .cal-card .cal-seg-btn.is-active {
         background: #fff;
-        color: #12233a;
+        color: var(--navy);
       }
       .cal-card .cal-iconbtn:focus-visible,
       .cal-card .cal-today:focus-visible,
@@ -17197,7 +17201,7 @@
         .cal-card .cal-bar {
           position: static;
           transform: none;
-          max-width: none;
+          width: auto;
           margin: 12px;
           border-radius: 20px;
         }
