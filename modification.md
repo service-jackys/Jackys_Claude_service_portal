@@ -5205,6 +5205,24 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #360 — Delivery & Installation: Create job from a Compare with Excel line
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull, **restart the API** (one new read-only endpoint), hard-refresh. No migration.
+- **Scope:** Delivery & Installation > Compare with Excel and New job.
+
+**Why.** Compare with Excel showed rows "Only in Excel" (for example three December invoices) but the only way to act was to re-type each job by hand.
+
+**What changed.**
+
+- Every "Only in Excel" row has a **Create job** button, shown only to users who can already create jobs (`di_jobs.write`).
+- It opens the New job tab filled from the master workbook: service date, ERP delivery note (the Inv/Del No), CSOSC no. when Excel has one, customer (B2B by customer code, otherwise B2C name), salesman, and each line's quantity and type. An invoice with several salesmen opens as a clubbed job with one group each.
+- Items are matched to the stock master when one of the Excel model codes (or its billing code) is exactly an item code. A line that cannot be placed is listed in the blue banner with the closest items to pick, or Skip.
+- The banner shows the Excel total next to the normal live portal price. Region and technician are not in Excel, so the user chooses them.
+- Nothing is saved until Save. The job is a normal Draft: pricing, the 2-trip daily cap, duplicate check and Complete work exactly as before. If a job already carries the note the button explains and does not open a second one.
+- New read-only endpoint `GET /api/di-jobs/compare/prefill?invoice=` (permission `di_jobs.write`). It changes no data.
+- Tests: integration (pre-fill, existing-job check, the completed job pairs with its Excel line), route permission, and two end-to-end tests (button fills the form; no button without the right).
+
 ## Modification #359 — Quotations: tidier look for quick add and the units list
 
 - **Date:** 2026-12-04

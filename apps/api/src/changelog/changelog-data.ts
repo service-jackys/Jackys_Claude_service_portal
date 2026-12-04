@@ -15,6 +15,27 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 360,
+    "title": "Delivery & Installation: Create job from a Compare with Excel line",
+    "area": "General",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Compare with Excel showed rows \"Only in Excel\" (for example three December invoices) but the only way to act was to re-type each job by hand.",
+    "changes": [
+      "Every \"Only in Excel\" row has a Create job button, shown only to users who can already create jobs (di_jobs.write).",
+      "It opens the New job tab filled from the master workbook: service date, ERP delivery note (the Inv/Del No), CSOSC no. when Excel has one, customer (B2B by customer code, otherwise B2C name), salesman, and each line's quantity and type. An…",
+      "Items are matched to the stock master when one of the Excel model codes (or its billing code) is exactly an item code. A line that cannot be placed is listed in the blue banner with the closest items to pick, or Skip.",
+      "The banner shows the Excel total next to the normal live portal price. Region and technician are not in Excel, so the user chooses them.",
+      "Nothing is saved until Save. The job is a normal Draft: pricing, the 2-trip daily cap, duplicate check and Complete work exactly as before. If a job already carries the note the button explains and does not open a second one.",
+      "New read-only endpoint GET /api/di-jobs/compare/prefill?invoice= (permission di_jobs.write). It changes no data.",
+      "Tests: integration (pre-fill, existing-job check, the completed job pairs with its Excel line), route permission, and two end-to-end tests (button fills the form; no button without the right)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 359,
     "title": "Quotations: tidier look for quick add and the units list",
     "area": "Portal look & feel",

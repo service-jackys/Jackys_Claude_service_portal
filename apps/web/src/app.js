@@ -25579,6 +25579,7 @@ ${bodyHtml}
       priceError: '',
       duplicates: [],
       completionWarnings: [],
+      prefill: null,
       list: { status: '', from: '', to: '', search: '', page: 1, data: null },
       compare: {
         refreshedAt: null,
@@ -25656,6 +25657,187 @@ ${bodyHtml}
       return found ? found.salesChannel || '' : '';
     }
 
+    // ---------------- Create a job from a Compare with Excel line ----------------
+    // The job is only pre-filled: it stays a Draft the user reviews, saves and completes as any other.
+    function prefillHtml() {
+      const pf = state.prefill;
+      if (!pf || state.job) return '';
+      const pick = pf.pending
+        .map(
+          (line, li) =>
+            '<div class="di-prefill-pick"><strong>Pick the portal item</strong> for Excel line: ' +
+            escapeHtml([line.description, line.models].filter(Boolean).join(' · ') || 'item') +
+            ' · ' +
+            escapeHtml(line.jobType) +
+            ' · qty ' +
+            escapeHtml(String(line.qty)) +
+            '<div class="opts">' +
+            (line.candidates.length
+              ? line.candidates
+                  .map(
+                    (item, ci) =>
+                      '<button type="button" class="button button-outline" data-di-pick="' +
+                      li +
+                      ':' +
+                      ci +
+                      '">' +
+                      escapeHtml(item.itemCode + ' · ' + (item.itemDesc || '')) +
+                      '</button>',
+                  )
+                  .join('')
+              : '<span class="form-note">No close item found. Use “Add an item” below.</span>') +
+            '<button type="button" class="button button-outline" data-di-skip="' +
+            li +
+            '">Skip this line</button></div></div>',
+        )
+        .join('');
+      return (
+        '<div class="di-prefill" data-di-prefill><div class="di-prefill-head"><strong>Pre-filled from the master workbook</strong>' +
+        '<span class="grow">Invoice ' +
+        escapeHtml(pf.invoice) +
+        ' · ' +
+        pf.lineCount +
+        ' Excel line(s) · Excel total ⃃ ' +
+        fmt(pf.total) +
+        '. Check everything, choose the region and technician, then Save.</span>' +
+        '<button type="button" class="button button-outline" data-di-prefill-discard>Discard and go back</button></div>' +
+        pick +
+        '</div>'
+      );
+    }
+
+    function wirePrefill() {
+      const box = q('[data-di-prefill]');
+      if (!box) return;
+      const finish = () => {
+        readFields();
+        state.priced = null;
+        drawJob();
+      };
+      box.querySelector('[data-di-prefill-discard]').addEventListener('click', () => {
+        resetJob();
+        state.tab = 'compare';
+        syncTabs();
+        loadCompare();
+      });
+      box.querySelectorAll('[data-di-pick]').forEach((button) =>
+        button.addEventListener('click', () => {
+          const [li, ci] = button.dataset.diPick.split(':').map(Number);
+          const line = state.prefill.pending[li];
+          if (!line) return;
+          addPrefillLine(line, line.candidates[ci]);
+          state.prefill.pending.splice(li, 1);
+          finish();
+        }),
+      );
+      box.querySelectorAll('[data-di-skip]').forEach((button) =>
+        button.addEventListener('click', () => {
+          state.prefill.pending.splice(Number(button.dataset.diSkip), 1);
+          finish();
+        }),
+      );
+    }
+
+    function addPrefillLine(line, item) {
+      if (!item) return;
+      const type = ['CSIDI', 'CSIDO', 'CSIII'].includes(line.jobType)
+        ? line.jobType
+        : item.installable === true
+          ? 'CSIDI'
+          : 'CSIDO';
+      const gid = state.form.clubbed
+        ? Math.max(
+            0,
+            state.groups.findIndex((g) => g.salesman === (line.salesman || '')),
+          )
+        : 0;
+      const same = state.lines.find(
+        (l) => l.itemCode === item.itemCode && l.type === type && l.gid === gid,
+      );
+      if (same) same.qty = Number(same.qty) + Number(line.qty || 0);
+      else
+        state.lines.push({
+          gid,
+          itemCode: item.itemCode,
+          itemDesc: item.itemDesc,
+          brand: item.brand,
+          groupName: item.groupName,
+          installable: item.installable,
+          qty: Number(line.qty) || 1,
+          type,
+          salesChannel: null,
+          frozen: null,
+        });
+    }
+
+    async function createFromExcel(invoice) {
+      let data;
+      try {
+        data = await apiRequest(
+          '/api/di-jobs/compare/prefill?invoice=' + encodeURIComponent(invoice),
+        );
+      } catch (error) {
+        setMessage('#workspaceMessage', error.message);
+        return;
+      }
+      if (data.existing.length) {
+        setMessage(
+          '#workspaceMessage',
+          'A portal job already carries ' +
+            data.invoice +
+            ' (' +
+            data.existing.map((j) => j.reference + ', ' + j.status).join('; ') +
+            '). Open that job instead of creating a second one.',
+        );
+        return;
+      }
+      resetJob();
+      const f = state.form;
+      f.serviceDate = data.serviceDate || localToday();
+      f.deliveryNoteRef = data.invoice;
+      f.csoscNo = data.csoscNo || '';
+      f.activity = ['CSIDI', 'CSIDO', 'CSIII'].includes(data.lines[0].jobType)
+        ? data.lines[0].jobType
+        : 'CSIDI';
+      if (data.custCode) {
+        f.customerType = 'B2B';
+        state.custCode = data.custCode;
+        state.customerName = data.customer || data.custCode;
+      } else {
+        f.customerType = 'B2C';
+        f.b2cName = data.customer || '';
+      }
+      if (data.salesmen.length > 1) {
+        f.clubbed = true;
+        state.groups = data.salesmen.map((name) => {
+          const line = data.lines.find((l) => l.salesman === name) || {};
+          const b2b = Boolean(line.custCode);
+          return {
+            salesman: name,
+            customerType: b2b ? 'B2B' : 'B2C',
+            custCode: b2b ? line.custCode : '',
+            customerName: b2b ? line.customer || line.custCode : '',
+            b2cName: b2b ? '' : line.customer || '',
+          };
+        });
+      } else if (data.salesmen.length === 1) {
+        f.salesman = data.salesmen[0];
+      }
+      state.prefill = {
+        invoice: data.invoice,
+        total: data.workbookTotal,
+        lineCount: data.lines.length,
+        pending: [],
+      };
+      for (const line of data.lines) {
+        if (line.item) addPrefillLine(line, line.item);
+        else state.prefill.pending.push(line);
+      }
+      state.tab = 'job';
+      syncTabs();
+      drawJob();
+    }
+
     // ---------------- New job / open job ----------------
     function resetJob() {
       state.job = null;
@@ -25668,6 +25850,7 @@ ${bodyHtml}
       state.priceError = '';
       state.duplicates = [];
       state.completionWarnings = [];
+      state.prefill = null;
     }
 
     function applyJob(result) {
@@ -25771,6 +25954,7 @@ ${bodyHtml}
         : '';
       return (
         statusLine +
+        prefillHtml() +
         '<div data-di-dup></div>' +
         '<form id="diForm" novalidate>' +
         '<section class="detail-action-card"><h4>Job</h4>' +
@@ -26930,6 +27114,7 @@ ${bodyHtml}
       drawActions();
       drawStickers();
       wireJob();
+      wirePrefill();
       schedulePrice();
     }
 
@@ -28070,6 +28255,11 @@ ${bodyHtml}
                           '</button>',
                       )
                       .join(' ') +
+                    (r.status === 'only-excel' && canWrite
+                      ? '<button class="button" type="button" data-di-create-from="' +
+                        escapeHtml(r.key) +
+                        '" title="Open a new job filled from this Excel line, to review and save">Create job</button>'
+                      : '') +
                     '</td></tr>',
                 )
                 .join('')
@@ -28103,6 +28293,11 @@ ${bodyHtml}
         .querySelectorAll('[data-di-ex-key]')
         .forEach((button) =>
           button.addEventListener('click', () => loadExample(button.dataset.diExKey, true)),
+        );
+      body
+        .querySelectorAll('[data-di-create-from]')
+        .forEach((button) =>
+          button.addEventListener('click', () => createFromExcel(button.dataset.diCreateFrom)),
         );
       body.querySelectorAll('[data-di-cmp-open]').forEach((button) =>
         button.addEventListener('click', async () => {

@@ -955,6 +955,98 @@ export function createDiJobService(pool: Pool) {
     return hit && hit.notCharged > 0 ? hit.notCharged : undefined;
   }
 
+  /**
+   * Compare with Excel -> Create job: what the master workbook holds for one Inv/Del No, shaped for the
+   * New job form to pre-fill. Nothing is saved here. Each workbook line is matched to a stock-master item
+   * when one of its model codes (or its billing code) is exactly an item code; otherwise the closest
+   * items are offered so the user can pick. Jobs that already carry the note are returned so the screen
+   * can stop a second job being made by mistake.
+   */
+  async function prefillFromWorkbook(query: unknown) {
+    const { invoice } = exampleQuerySchema.parse(query ?? {});
+    const client = await pool.connect();
+    try {
+      const batch = await findActiveBatch(client, 'revenue');
+      if (!batch) {
+        throw new DiJobServiceError(
+          'conflict',
+          'No master workbook has been uploaded yet. Upload it under Revenue Dashboard first.',
+        );
+      }
+      const rows = (await revenueDandiInvoiceLines(client, batch.id, invoice)) as (ExcelRow & {
+        pricing?: { erpModels?: string | null; erpBrand?: string | null } | null;
+        csoscOrderNo?: string | null;
+        workbookRevenue?: number | null;
+      })[];
+      if (!rows.length) {
+        throw new DiJobServiceError(
+          'not-found',
+          'The master workbook has no Delivery & Installation line for this number.',
+        );
+      }
+      const names = await salesmanNameLookup(client);
+      const lines = [];
+      for (const row of rows) {
+        const terms = [
+          ...String(row.pricing?.erpModels ?? '')
+            .split(/[,;/|]/)
+            .map((t) => t.trim())
+            .filter((t) => t.length >= 2),
+          String(row.billingCode ?? '').trim(),
+          String(row.description ?? '').trim(),
+        ]
+          .filter((t) => t.length >= 2)
+          .slice(0, 4);
+        let matched: Awaited<ReturnType<typeof searchDiItems>>[number] | null = null;
+        const candidates = new Map<string, Awaited<ReturnType<typeof searchDiItems>>[number]>();
+        for (const term of terms) {
+          const hits = await searchDiItems(client, term, 5);
+          const exact = hits.find((h) => h.itemCode.toUpperCase() === term.toUpperCase());
+          if (exact) {
+            matched = exact;
+            break;
+          }
+          for (const hit of hits) candidates.set(hit.itemCode, hit);
+        }
+        const salesPerson = (row.salesPerson ?? '').trim();
+        lines.push({
+          jobType: String(row.jobType ?? '').toUpperCase(),
+          description: row.description ?? null,
+          billingCode: row.billingCode ?? null,
+          models: row.pricing?.erpModels ?? null,
+          brand: row.pricing?.erpBrand ?? null,
+          qty: Number(row.qty ?? 0),
+          salesman: salesPerson ? (names.get(salesPerson.toLowerCase()) ?? salesPerson) : null,
+          customer: row.customer ?? null,
+          custCode: row.custCode ?? null,
+          workbookRevenue: Number(row.workbookRevenue ?? row.revenue ?? 0),
+          item: matched,
+          candidates: matched ? [] : [...candidates.values()].slice(0, 6),
+        });
+      }
+      const first = rows[0]!;
+      const existing: { id: string; reference: string; status: string }[] = [];
+      for (const id of await findDiJobIdsByNote(client, invoice)) {
+        const job = await findDiJob(client, id);
+        if (job) existing.push({ id: job.id, reference: job.reference, status: job.status });
+      }
+      return {
+        invoice: String(first.invDelNo ?? invoice).trim(),
+        serviceDate: first.orderDate ?? null,
+        customer: first.customer ?? null,
+        custCode: lines.find((l) => l.custCode)?.custCode ?? null,
+        csoscNo: first.csoscOrderNo ?? null,
+        salesmen: [...new Set(lines.map((l) => l.salesman).filter((v): v is string => Boolean(v)))],
+        workbookTotal: lines.reduce((sum, l) => sum + l.workbookRevenue, 0),
+        lines,
+        existing,
+        workbook: { fileName: batch.fileName, uploadedAt: batch.uploadedAt },
+      };
+    } finally {
+      client.release();
+    }
+  }
+
   const exampleQuerySchema = z.object({ invoice: z.string().trim().min(1).max(100) }).strict();
 
   /**
@@ -1117,6 +1209,7 @@ export function createDiJobService(pool: Pool) {
     reopen,
     compare,
     workedExample,
+    prefillFromWorkbook,
     updateSettings,
     transportRules,
     saveTransportRules,

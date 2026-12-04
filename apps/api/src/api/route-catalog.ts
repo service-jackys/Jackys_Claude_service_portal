@@ -485,6 +485,7 @@ export function createRouteCatalog(
     'reopen',
     'compare',
     'workedExample',
+    'prefillFromWorkbook',
     'updateSettings',
     'transportRules',
     'saveTransportRules',
@@ -2179,6 +2180,18 @@ export function createRouteCatalog(
         parameters: [{ name: 'invoice', in: 'query', required: true, schema: { type: 'string' } }],
         responses: [200, 400, 401, 403, 409, 500],
         handlers: diJobHandlers.workedExample,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/di-jobs/compare/prefill',
+        operationId: 'prefillDiJobFromWorkbook',
+        tags: ['Delivery & installation'],
+        summary:
+          'What the master workbook holds for one invoice / delivery note, shaped to pre-fill a new job (nothing is saved)',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'invoice', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: diJobHandlers.prefillFromWorkbook,
       },
       {
         method: 'get' as const,
