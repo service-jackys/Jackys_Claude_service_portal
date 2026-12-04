@@ -60,17 +60,34 @@ test('tiers above the workbook last row come from the portal; the workbook tiers
   assert.equal(price(merged, 65).discountRate, 0.29);
 });
 
-test('without portal tiers, or when the workbook already reaches further, nothing is added', () => {
+test('without portal tiers nothing is added; a workbook row open-ended at 41+ still gets the portal tiers above 41', () => {
   assert.equal(applyPortalTiers(workbook, undefined), workbook);
-  const long = {
+  const open = {
     ...workbook,
     deliveryInstall: {
       ...workbook.deliveryInstall,
       discounts: [{ minimum: 41, maximum: 999999, tier: '41+ units', discount: 0.22 }],
     },
+    install: {
+      ...workbook.install,
+      discounts: [
+        { minimum: 1, maximum: 1, tier: '1 unit', discount: 0 },
+        { minimum: 41, maximum: 999999, tier: '41+ units', discount: 0.25 },
+      ],
+    },
   };
+  const merged = applyPortalTiers(open, modes);
   assert.deepEqual(
-    applyPortalTiers(long, modes).deliveryInstall.discounts,
-    long.deliveryInstall.discounts,
+    merged.install.discounts.map((d) => [d.minimum, d.maximum, d.discount]),
+    [
+      [1, 1, 0],
+      [41, 50, 0.25],
+      [51, 60, 0.27],
+      [61, 70, 0.29],
+    ],
   );
+  // The workbook's own 41+ rate stays (the portal's 41-50 row is not read over it), and 51 units reads 27%.
+  assert.equal(price(merged, 45).discountRate, 0.25);
+  assert.equal(price(merged, 51).discountRate, 0.27);
+  assert.equal(price(open, 51).discountRate, 0.25);
 });

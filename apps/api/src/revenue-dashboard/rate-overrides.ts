@@ -254,7 +254,17 @@ export function installTierAdjustments(lines: RateLine[], rules: PricingRules, s
     if (l.jobType !== 'CSIII' || !l.pricing || !l.invDelNo || skip?.has(l.id)) continue;
     const invoiceQty = total.get(l.invDelNo) ?? l.qty;
     if (invoiceQty === l.qty) continue;
-    const own = enrichLine(rules, toLike(l)).labourAfterDiscount;
+    // The baseline is the tier the workbook itself applied to this row (its stated discount rate), which for an
+    // invoice the workbook already read on its total is the total's tier, not the line's own quantity's.
+    const wbRate = (l.pricing as { discountRate?: number | null }).discountRate;
+    const wbTier =
+      typeof wbRate === 'number'
+        ? rules.install.discounts.find((d) => Math.abs(d.discount - wbRate) < 1e-9)
+        : undefined;
+    const own = enrichLine(rules, {
+      ...toLike(l),
+      ...(wbTier ? { tierQtyOverride: wbTier.minimum } : {}),
+    }).labourAfterDiscount;
     const whole = enrichLine(rules, {
       ...toLike(l),
       tierQtyOverride: invoiceQty,

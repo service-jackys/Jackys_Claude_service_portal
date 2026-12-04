@@ -5205,6 +5205,27 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #365 — Service Revenue Dashboard: installation-only invoices follow the portal's discount tiers (51 units and above)
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and **restart the API** (revenue calculation). No migration. Then set the dashboard's installation-only basis to "Whole invoice" (Rate card > Portal overrides > Advanced rule) so the portal tiers are used.
+- **Scope:** Service Revenue Dashboard (rate rebuild of installation-only and delivery + installation lines). The master workbook is untouched.
+
+**Why.** The portal's pricing master gives 27% for 51 to 60 units (and more above). The job already used it, but the dashboard never did, for two reasons.
+
+1. The workbook's discount table ends in an open row ("41+ units", 25%). The dashboard only added the portal's tiers above the workbook's last *finite* row, so with an open row nothing above 41 was ever added. 51 units therefore read 25%, not 27%.
+2. The "Whole invoice" setting moved each line from the tier of its *own* quantity to the tier of the invoice total. For invoice 16101592 the workbook had already priced both lines on the whole invoice (45 per unit), so that step was taken twice: the dashboard fell to 1,709.00.
+
+**What changed.**
+
+- The portal's tiers above the start of the workbook's open row (51 to 60, 61 to 70 ... up to 35%) are now added. The workbook's own rows (up to 41+ at 25%) are never overwritten, and the open row is closed below the first portal tier.
+- The whole-invoice step now starts from the tier the workbook actually applied to the row (its own discount rate), so it changes 25% to 27% once, not twice.
+- Unchanged and already in place: the AED 35 minimum rate (per unit, after the discount) and the discount taken on each line (units x net rate), never on the invoice total.
+
+**Expected for invoice 16101592** with the setting on "Whole invoice": cooker 20 x 43.80 = 876.00, fridge 500.00, washer 11 x 43.80 = 481.80, total 1,857.80, the same as the job.
+
+**Tests.** Portal tiers are added above an open "41+" row and the workbook's rows are kept; the whole-invoice step does not take the workbook's tier twice. Both fail without the change.
+
 ## Modification #364 — Delivery & Installation job price: #363 withdrawn, installation-only tier is read on the whole note again
 
 - **Date:** 2026-12-04
