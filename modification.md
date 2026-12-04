@@ -5219,6 +5219,7 @@ Display only; no pricing formulas, API or database changes.
 - The four status counts, the calendar and the All appointments list all cover that month (first to last day), so they always agree.
 - New "Other months" strip: Earlier / Later with the count and the nearest month holding appointments, and one click to go there. It follows the status, technician, search and TAT filters.
 - Monet look: soft watercolour header, pill buttons, status chips in the header, rounded light cells, pastel visit chips, today as a filled circle. Dark mode supported.
+- Visit chips give the customer name the full width (wraps to two lines) with the reference underneath, so names are no longer cut off.
 - Not changed: drag to reschedule, Week view, filters, Print list, Print sheets. Export and Print all pending still cover every date unless From / To are set.
 
 ## Modification #355 — Schedules: Export covers every date unless From / To are set
