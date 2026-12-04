@@ -98,20 +98,19 @@ export function applyPortalTiers(
     mode: PortalTierModes['dandi'] | undefined,
   ): PricingMaster => {
     if (!mode || !master.discounts.length) return master;
-    // The workbook's last row may be open-ended ("41+ units", maximum 999999): the portal's finer tiers above that
-    // row's minimum still apply (for example 51-60 units at 27%); the open row is then closed below the first one.
+    // The workbook's last row is a floor, not a ceiling ("41+ units" holds a maximum of 100, 999999 or nothing,
+    // depending on the upload): the portal's tiers that start above that row's minimum still apply (for example
+    // 51-60 units at 27%). The workbook's own rows are never overwritten; its last row is closed below the
+    // first portal tier it overlaps.
     const top = master.discounts.reduce((a, d) => (d.minimum > a.minimum ? d : a));
-    // The workbook's open row may carry any large number, or none at all (read as 0), as its maximum.
-    const open = top.maximum >= 1000 || top.maximum < top.minimum;
-    const last = open ? top.minimum : Math.max(...master.discounts.map((d) => d.maximum));
     const extra = mode.discounts
-      .filter((t) => t.min > last)
+      .filter((t) => t.min > top.minimum)
       .sort((a, b) => a.min - b.min)
       .map((t) => ({ minimum: t.min, maximum: t.max, tier: t.label, discount: t.rate }));
     if (!extra.length) return master;
-    const kept = open
-      ? master.discounts.map((d) => (d === top ? { ...d, maximum: extra[0]!.minimum - 1 } : d))
-      : master.discounts;
+    const kept = master.discounts.map((d) =>
+      d === top && top.maximum >= extra[0]!.minimum ? { ...d, maximum: extra[0]!.minimum - 1 } : d,
+    );
     return { ...master, discounts: [...kept, ...extra] };
   };
   return {
