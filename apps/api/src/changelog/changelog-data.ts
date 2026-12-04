@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 357,
+    "title": "Schedules: calendar restyled as a floating toolbar (replaces the Monet look)",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "You did not like the Monet look and chose Style C, the floating toolbar.",
+    "changes": [
+      "A dark pill floats over the top of the calendar with the previous / next buttons, month title, Today, Month / Week and the four status counts.",
+      "Clean full-width grid with thin lines, hatched empty cells for days of other months, today as a filled circle.",
+      "The \"Other months\" buttons sit at the bottom left as floating pills.",
+      "Still one month only, and visit chips still show the full customer name (wraps, reference underneath). Dark mode supported; on a narrow screen the pill sits above the grid.",
+      "Behaviour is unchanged from #356."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 356,
     "title": "Schedules: Monet-style calendar that shows one month only",
     "area": "Scheduler",
