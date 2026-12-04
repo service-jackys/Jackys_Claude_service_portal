@@ -9977,6 +9977,21 @@
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
+      /* Compare with Excel: fits without sideways scrolling; the customer shows 30 characters, the full name on hover. */
+      .di-cmp-table th,
+      .di-cmp-table td {
+        padding: 5px 6px;
+      }
+      .di-cmp-table .di-st {
+        font-size: 0.7rem;
+        padding: 0.1rem 0.45rem;
+      }
+      .di-cmp-table .button-link {
+        padding: 0 0.3rem;
+      }
+      .di-cmp-table td.di-cmp-cust {
+        cursor: help;
+      }
       .acc-table tbody tr:nth-child(even) td {
         background: rgba(31, 58, 95, 0.035);
       }
