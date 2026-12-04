@@ -87,6 +87,7 @@ import {
   saveWalkInSettings,
 } from '../../../../packages/db/src/walk-in-settings.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { buildJobCardsWorkbook } from './export.js';
 
 export class ServiceJobCardError extends Error {
   constructor(
@@ -1813,6 +1814,45 @@ export function createServiceJobCardService(pool: Pool) {
     }
   }
 
+  const EXPORT_LIMIT = 5000;
+
+  /** The job card list as an Excel file: every card matching the list's filters (up to 5,000). */
+  async function exportXlsx(query: Record<string, unknown>) {
+    const client = await pool.connect();
+    try {
+      const tatOverHours = { over72: 72, over120: 120, over168: 168 }[String(query.tat ?? '')];
+      const status = typeof query.status === 'string' && query.status ? query.status : undefined;
+      const search = typeof query.search === 'string' && query.search ? query.search : undefined;
+      const result = await listServiceJobCards(client, {
+        status,
+        search,
+        tatOverHours,
+        page: 1,
+        pageSize: EXPORT_LIMIT,
+      });
+      const filter =
+        [
+          status ? `Status ${status}` : null,
+          tatOverHours
+            ? `running over ${tatOverHours === 72 ? '72 hours' : `${tatOverHours / 24} days`}`
+            : null,
+          search ? `search "${search}"` : null,
+        ]
+          .filter(Boolean)
+          .join(', ') || 'none (all job cards)';
+      const now = new Date();
+      const buffer = await buildJobCardsWorkbook(result.items, {
+        filter,
+        total: result.total,
+        now,
+      });
+      const day = now.toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+      return { buffer, fileName: `service-job-cards-${day}.xlsx`, rows: result.items.length };
+    } finally {
+      client.release();
+    }
+  }
+
   async function detail(id: string) {
     const client = await pool.connect();
     try {
@@ -1926,6 +1966,7 @@ export function createServiceJobCardService(pool: Pool) {
 
   return {
     list,
+    exportXlsx,
     create,
     prefill,
     updateContent,

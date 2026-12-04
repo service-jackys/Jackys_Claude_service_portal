@@ -37,6 +37,22 @@ export function createServiceJobCardHandlers(
         }
       },
     ],
+    exportXlsx: [
+      requirePermission('service_job_card.read'),
+      async (request, response, next) => {
+        try {
+          const result = await service.exportXlsx(request.query);
+          response
+            .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .set('Content-Disposition', `attachment; filename="${result.fileName}"`)
+            .set('X-Report-Rows', String(result.rows))
+            .set('Access-Control-Expose-Headers', 'Content-Disposition, X-Report-Rows')
+            .send(result.buffer);
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
     prefill: [
       requirePermission('service_job_card.write'),
       async (request, response, next) => {
