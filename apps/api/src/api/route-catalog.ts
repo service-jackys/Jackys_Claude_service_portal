@@ -2626,9 +2626,35 @@ export function createRouteCatalog(
             schema: { type: 'string', enum: ['Open', 'In Progress', 'Completed', 'Cancelled'] },
           },
           { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 200 } },
+          {
+            name: 'tat',
+            in: 'query',
+            description: 'Running jobs older than 72 hours, 5 days or 7 days',
+            schema: { type: 'string', enum: ['over72', 'over120', 'over168'] },
+          },
         ]),
         responses: [200, 400, 401, 403, 500],
         handlers: serviceJobCardHandlers.list,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/job-cards/export',
+        operationId: 'exportServiceJobCards',
+        tags: ['Service Job Cards'],
+        summary:
+          'Download the service job card list as Excel, with TAT, for the same filters as the list (up to 5,000 cards)',
+        security: 'bearerAuth' as const,
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'search', in: 'query', schema: { type: 'string', minLength: 1, maxLength: 200 } },
+          {
+            name: 'tat',
+            in: 'query',
+            schema: { type: 'string', enum: ['over72', 'over120', 'over168'] },
+          },
+        ],
+        responses: [200, 401, 403, 500],
+        handlers: serviceJobCardHandlers.exportXlsx,
       },
       {
         method: 'get' as const,
