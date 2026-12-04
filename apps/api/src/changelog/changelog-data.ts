@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 359,
+    "title": "Quotations: tidier look for quick add and the units list",
+    "area": "Portal look & feel",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The first version of Quick add (#358) looked cluttered: the columns did not line up, the model name was cut off and the currency sign was oversized.",
+    "changes": [
+      "Units list is one clean table with column headings (Unit, Model, Serial no., Location, Subtotal) and a Units total row. Item code in bold with the description under it (wraps, not cut), \"S/N missing\" and \"Add location\" prompts, amounts…",
+      "Quick add bar is two calmer rows (model, quantity, Add button; then the optional charge) with a green confirmation after adding.",
+      "The open unit panel is lighter (thin border, soft tint). All its fields are unchanged.",
+      "Behaviour, saved data, totals and print are unchanged."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 358,
     "title": "Quotations: quick add several units of one model",
     "area": "Stock & masters",

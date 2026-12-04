@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #359 — Quotations: tidier look for quick add and the units list
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Records > Quotations, the Units section (look only).
+
+**Why.** The first version of Quick add (#358) looked cluttered: the columns did not line up, the model name was cut off and the currency sign was oversized.
+
+**What changed.**
+
+- Units list is one clean table with column headings (Unit, Model, Serial no., Location, Subtotal) and a Units total row. Item code in bold with the description under it (wraps, not cut), "S/N missing" and "Add location" prompts, amounts right-aligned with the currency in the heading, a plain Edit link. On a phone the rows stack.
+- Quick add bar is two calmer rows (model, quantity, Add button; then the optional charge) with a green confirmation after adding.
+- The open unit panel is lighter (thin border, soft tint). All its fields are unchanged.
+- Behaviour, saved data, totals and print are unchanged.
+
 ## Modification #358 — Quotations: quick add several units of one model
 
 - **Date:** 2026-12-04
