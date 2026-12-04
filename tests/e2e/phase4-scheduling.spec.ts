@@ -461,6 +461,9 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     await expect.poll(() => exportUrls.length).toBe(1);
     const sent = new URL(exportUrls[0]!).searchParams;
     expect(sent.get('tat')).toBe('over72');
+    // The calendar month on screen does not limit an export: no dates unless From / To are set.
+    expect(sent.get('from')).toBeNull();
+    expect(sent.get('to')).toBeNull();
     await expect(page.locator('#appointmentsExportPop')).toBeHidden();
   });
 

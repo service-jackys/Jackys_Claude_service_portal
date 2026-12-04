@@ -10357,15 +10357,18 @@ ${bodyHtml}
     const params = new URLSearchParams();
     const search = $('#appointmentSearch').value.trim();
     const status = $('#appointmentStatusFilter').value;
-    const listRange = appointmentListRange();
+    const from = $('#appointmentFrom').value;
+    const to = $('#appointmentTo').value;
     const technicianId = $('#appointmentTechnicianFilter').value;
     const tatFilter = $('#appointmentTatFilter').value;
     if (technicianId) params.set('technicianId', technicianId);
     if (search) params.set('search', search);
     if (status) params.set('status', status);
     if (tatFilter) params.set('tat', tatFilter);
-    if (listRange.from) params.set('from', listRange.from);
-    if (listRange.to) params.set('to', listRange.to);
+    // Dates only when the user typed From / To (or clicked a day): the calendar month on screen
+    // does not limit an export, so Export with Scheduled selected gives every Scheduled one.
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
     return params;
   }
 
@@ -10384,8 +10387,32 @@ ${bodyHtml}
     }
   }
 
-  function exportAppointmentsCsv() {
-    if (!lastLoadedAppointments.length) {
+  async function exportAppointmentsCsv() {
+    const button = $('#appointmentsExportButton');
+    button.disabled = true;
+    button.textContent = 'Preparing…';
+    let exportRows = [];
+    try {
+      // Every appointment matching the filters, whatever the calendar month on screen.
+      const params = appointmentExportParams();
+      params.set('pageSize', '100');
+      let total = 0;
+      for (let page = 1; page <= 50; page += 1) {
+        params.set('page', String(page));
+        const result = await apiRequest('/api/appointments?' + params);
+        const rows = result.appointments || [];
+        exportRows.push(...rows);
+        total = Number(result.pagination?.total ?? exportRows.length);
+        if (!rows.length || exportRows.length >= total) break;
+      }
+    } catch (error) {
+      setWorkspaceRecovery(error.message, exportAppointmentsCsv);
+      return;
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Export \u25BE';
+    }
+    if (!exportRows.length) {
       setMessage('#workspaceMessage', 'There are no appointments to export.');
       return;
     }
@@ -10428,7 +10455,7 @@ ${bodyHtml}
     ];
     const rows = [
       columns.map(([label]) => csvEscape(label)).join(','),
-      ...lastLoadedAppointments.map((a) => columns.map(([, get]) => csvEscape(get(a))).join(',')),
+      ...exportRows.map((a) => columns.map(([, get]) => csvEscape(get(a))).join(',')),
     ];
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     rdDownloadBlob(blob, `appointments-${new Date().toISOString().slice(0, 10)}.csv`);
