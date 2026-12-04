@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 368,
+    "title": "Installation-only discount: one simple switch (Whole note / Each line) for the dashboard, the job, Billing and Compare, on the portal's own tiers",
+    "area": "Invoices & billing",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Management was confused by three places deciding the same thing (the \"Advanced rule\" fold, \"Older rows: Current rates\" and the Pricing Masters), and invoice 16101592 showed 1,895.00, 1,857.80 and 2,081.00 depending on the screen. The Service Head wants the sales team to get the portal's discount, not the workbook's…",
+    "changes": [
+      "One switch on Rate card > Portal overrides, iPhone style: Whole note (tier read on the note's total installation units) or Each line (tier read on each line's own quantity). The amount of every installation-only line under each choice is…",
+      "Both choices use the portal's own tiers (Pricing Masters > Installation Only), including the rows below 41 units. The job engine already read them; the dashboard now does too (installTiers), so editing any discount row in the master moves…",
+      "Each line on the dashboard re-prices installation-only lines on their own quantity from the master (it used to keep the workbook's figure). Earlier months can therefore differ from the workbook; a yellow notice at the top of the Revenue…",
+      "Retired and moved to Admin > Archive (inactive): the \"Advanced rule\" fold and \"Older rows: Current rates\". Older rows always show as booked; the stored reprice_older value is no longer read.",
+      "Compare with Excel, the worked examples and the Excel export wording follow the switch."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 367,
     "title": "Service Revenue Dashboard: the portal's 51+ unit tiers are added above the workbook's last row, whatever maximum that row holds",
     "area": "Revenue",

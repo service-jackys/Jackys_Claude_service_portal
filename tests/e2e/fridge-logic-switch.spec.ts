@@ -213,7 +213,7 @@ test('Logic applied notes read every rate from the Rate card', async ({ page }) 
   await expect(page.getByRole('cell', { name: '120.00' }).first()).toBeVisible();
 });
 
-test('Rate card saves the installation-only tier basis and keeps the fridge settings', async ({
+test('Rate card saves the installation-only discount switch and keeps the fridge settings', async ({
   page,
 }) => {
   const saves: Record<string, unknown>[] = [];
@@ -276,38 +276,37 @@ test('Rate card saves the installation-only tier basis and keeps the fridge sett
   await page.evaluate(() => document.getElementById('revenueDashNav')?.click());
   await page.locator('.rd-subtab-btn', { hasText: 'Rate card' }).click();
   await page.getByRole('tab', { name: /Portal overrides/ }).click();
-  await page.getByText('Advanced rule (admin only)').click();
-  await expect(page.getByText('Installation-only (CSIII) discount tiers')).toBeVisible();
-  await expect(page.getByLabel(/Whole invoice \(portal rule\)/)).toBeChecked();
-  await expect(page.getByText('8,060.75')).toBeVisible();
-  await page.getByLabel(/Each line on its own/).check();
-  await page.getByRole('button', { name: 'Update tier basis' }).click();
-  await expect(page.getByText(/Installation-only tier basis saved \(each line\)/)).toBeVisible();
+  // One simple switch (modification #368): Whole note / Each line, with the amount under each choice.
+  await expect(page.getByText('Advanced rule (admin only)')).toHaveCount(0);
+  await expect(page.getByText('Older rows (booked at older rates)')).toHaveCount(0);
+  const box = page.locator('[data-tb-box]');
+  await expect(box.getByText('Installation-only discount')).toBeVisible();
+  await expect(box.getByText('8,060.75')).toBeVisible();
+  await expect(box.getByText('8,561.75')).toBeVisible();
+  await expect(box.locator('[data-tb-switch]')).not.toBeChecked();
+  await expect(box.getByText(/Whole note\. The tier is read on the note/)).toBeVisible();
+  await box.locator('.tb-sw').click();
+  await expect(box.locator('[data-tb-switch]')).toBeChecked();
+  await expect(box.getByText(/Each line on its own\./)).toBeVisible();
+  await box.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText(/Installation-only discount saved \(each line\)/)).toBeVisible();
   expect(saves[0]).toMatchObject({
     installTierBasis: 'line',
+    repriceOlder: false,
     smallBase: 30,
     plugAmount: 15,
     enabled: true,
   });
-  // Modification #327: the re-price switch lists the older rows and saves the choice.
+  // Modification #335: the lines the new fridge rule changes are listed on the same tab.
   await page.getByRole('tab', { name: /Portal overrides/ }).click();
-  await expect(page.getByText('Older rows (booked at older rates)')).toBeVisible();
-  await expect(page.getByLabel(/As booked \(workbook\)/)).toBeChecked();
-  await expect(page.locator('[data-rp-box]').getByText('983.00').first()).toBeVisible();
-  await expect(page.locator('[data-rp-box]').getByText('Every line that changes')).toBeVisible();
-  // Modification #335: the lines the new fridge rule changes are listed beside the older rows.
   await expect(page.locator('[data-fridge-box]').getByText('New fridge rule')).toBeVisible();
   await expect(page.locator('[data-fridge-box]').getByText('16101900')).toBeHidden();
   await page.locator('[data-fridge-box] summary').click();
   await expect(page.locator('[data-fridge-box]').getByText('16101900')).toBeVisible();
-  await page.getByLabel(/Current rates/).check();
-  await page.locator('[data-rp-save]').click();
-  await expect(page.getByText(/Older rows are now re-priced at current rates/)).toBeVisible();
-  expect(saves[1]).toMatchObject({ repriceOlder: true, smallBase: 30 });
   // Simplified layout: three tabs, and the Rates tab points at the active override.
   await expect(page.getByRole('tab', { name: 'Discount tiers' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Rates', exact: true }).click();
-  await expect(page.getByText('Override active')).toBeVisible();
+  await expect(page.getByText('Override active')).toHaveCount(0);
 });
 
 test('Logic applied shows the portal figure, capacity and the workbook figure beside each line', async ({

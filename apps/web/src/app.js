@@ -17216,10 +17216,20 @@ ${bodyHtml}
       replacedBy: 'AMC Admin Rates (New)',
       note: 'The rates the original calculator reads. Saving here only affects the original calculator.',
     },
+    {
+      title: 'Advanced rule: installation-only discount basis',
+      replacedBy: 'The one switch on the Rate card (Portal overrides)',
+      note: 'The old Whole invoice / Each line settings, with the workbook figures. Retired and inactive: the Rate card switch now sets the rule for the dashboard, the job, Billing and Compare.',
+    },
+    {
+      title: 'Older rows: Current rates',
+      replacedBy: 'Older rows stay as booked',
+      note: 'The setting that re-priced older locked rows at the rates of today. Retired and inactive: no figure uses it, and older rows always show as booked.',
+    },
   ];
   function renderArchivePage(root) {
     root.innerHTML =
-      '<p class="form-note">These pages were replaced and are no longer in the menu. Nothing was deleted: their rates, saved quotes and printouts are still here.</p>' +
+      '<p class="form-note">These pages and settings were replaced and are no longer in use. Nothing was deleted: the pages keep their rates, saved quotes and printouts.</p>' +
       '<div class="table-wrap"><table><thead><tr><th>Archived page</th><th>Replaced by</th><th>What is kept</th><th></th></tr></thead><tbody>' +
       ARCHIVE_ITEMS.map(
         (item) =>
@@ -17229,9 +17239,13 @@ ${bodyHtml}
           escapeHtml(item.replacedBy) +
           '</td><td>' +
           escapeHtml(item.note) +
-          '</td><td class="num"><button type="button" class="button button-outline" data-archive-open="' +
-          item.mode +
-          '">Open</button></td></tr>',
+          '</td><td class="num">' +
+          (item.mode
+            ? '<button type="button" class="button button-outline" data-archive-open="' +
+              item.mode +
+              '">Open</button>'
+            : '<small class="form-note">Inactive</small>') +
+          '</td></tr>',
       ).join('') +
       '</tbody></table></div>';
     root
@@ -31573,6 +31587,37 @@ ${bodyHtml}
     }
     rdTransportInfo = data;
     if (!data.batch) return;
+    // The installation-only discount notice (modification #368): says which rule is in use and why figures can differ
+    // from the workbook, for management reading the dashboard.
+    if (data.installTier) {
+      const t = data.installTier;
+      const when = t.savedAt ? new Date(t.savedAt).toLocaleDateString('en-GB') : '';
+      const box = document.createElement('div');
+      box.className = 'rd-tier-note';
+      box.setAttribute('role', 'note');
+      box.style.cssText =
+        'background:#fff4dc;border:1px solid #e5c766;border-radius:12px;padding:12px 16px;margin:0 0 12px;color:#5b4300;font-size:0.9rem;line-height:1.5';
+      box.innerHTML =
+        '<b>Installation-only discount: ' +
+        (t.basis === 'line' ? 'each line on its own' : 'portal tiers apply') +
+        '.</b> Installation-only lines are priced with the portal\u2019s own discount tiers (Pricing Masters), ' +
+        (t.basis === 'line'
+          ? 'each line on its own quantity'
+          : 'read on the note\u2019s total installation units') +
+        '. ' +
+        (t.differs
+          ? 'The workbook\u2019s own table tops out at ' +
+            t.workbookTop +
+            '%; the portal gives up to ' +
+            t.portalTop +
+            '%, which is extra leverage for the sales team. '
+          : '') +
+        'Revenue, earlier months included, is recalculated on this basis and can differ from the workbook. ' +
+        'Set on the Rate card' +
+        (when ? ' (last saved ' + escapeHtml(when) + ')' : '') +
+        '; switch between Whole note and Each line there.';
+      host.appendChild(box);
+    }
     const attention =
       data.preset !== 'new_master' ||
       !data.matchesWorkbook ||
@@ -32552,184 +32597,52 @@ ${bodyHtml}
           (diff > 0 ? '+' : diff < 0 ? '\u2212' : '') +
           rdMoney2(Math.abs(diff)) +
           '</b></div></div></div></div>';
-        // Installation-only discount tiers (modification #314): invoice total (portal) or each line (workbook).
+        // Installation-only discount tiers: ONE switch (modification #368). Off = whole note, on = each line on its
+        // own quantity. Both read the portal's own tiers (Pricing Masters > Installation Only).
         const te = data.tierEffect;
-        const tierOpt = (val, title, text) =>
-          '<label class="fl-opt tb-opt' +
-          (fl.installTierBasis === val ? ' tb-on' : '') +
-          '" style="display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px"><input type="radio" name="tierBasis" data-tb value="' +
-          val +
-          '"' +
-          (fl.installTierBasis === val ? ' checked' : '') +
-          (canEdit ? '' : ' disabled') +
-          ' /><span><b>' +
-          title +
-          '</b><br><small>' +
-          text +
-          '</small></span></label>';
+        const eachLineOn = fl.installTierBasis === 'line';
         html += '<!--SEC:tiers-->';
         html +=
-          '<div class="rc-box" data-tb-box><div class="rc-box-head"><b>Installation-only (CSIII) discount tiers' +
+          '<div class="rc-box" data-tb-box><div class="rc-box-head"><b>Installation-only discount' +
           tip(
-            'The volume discount depends on how many units are counted together. Whole invoice = every installation unit on the invoice (the portal rule, same as delivery + installation). Each line = the older workbook way.',
+            'Decides how the volume-discount tier is picked for installation-only (CSIII) work. It applies to the Revenue Dashboard, the Delivery + Installation job, Billing and Compare with Excel. Both choices use the portal’s own tiers (Pricing Masters > Installation Only); every line keeps the AED 35 minimum rate and its own discount. Fridges follow the fridge rule and have no tier.',
           ) +
-          '</b><span>how many units set the volume-discount tier</span></div>' +
-          '<div class="fl-body" style="display:grid;gap:10px">' +
-          tierOpt(
-            'invoice',
-            'Whole invoice (portal rule)',
-            'Every line gets the tier for the invoice\u2019s total installation units, as delivery + installation and the billing engine do.',
-          ) +
-          tierOpt(
-            'line',
-            'Each line on its own (workbook)',
-            'The tier is read on each line\u2019s own quantity, as the master workbook does.',
-          ) +
-          (te
-            ? '<div class="fl-figs"><div class="fl-fig"><small>Workbook (' +
-              te.lines +
-              ' installation-only lines)</small><b>' +
-              rdMoney2(te.workbook) +
-              '</b></div><div class="fl-fig"><small>Whole invoice</small><b>' +
-              rdMoney2(te.invoice) +
-              '</b></div><div class="fl-fig"><small>Each line</small><b>' +
-              rdMoney2(te.line) +
-              '</b></div><div class="fl-fig fl-diff"><small>Lines that differ</small><b>' +
-              te.differing +
-              '</b></div></div>'
-            : '') +
-          (canEdit
-            ? '<div><button type="button" class="button" data-tb-save>Update tier basis</button> <small>Re-prices the dashboard and writes an audit entry.</small></div>'
-            : '<small>Admins change this.</small>') +
-          '</div></div>';
-        // Re-price older rows at current rates (modification #327): portal only, the master workbook is untouched.
-        const re = data.repriceEffect;
-        const rpOpt = (val, title, text) =>
-          '<label class="fl-opt tb-opt' +
-          ((fl.repriceOlder ? 'current' : 'booked') === val ? ' tb-on' : '') +
-          '" style="display:flex;gap:10px;align-items:flex-start;text-align:left;padding:10px 12px"><input type="radio" name="repriceOlder" data-rp value="' +
-          val +
-          '"' +
-          ((fl.repriceOlder ? 'current' : 'booked') === val ? ' checked' : '') +
+          '</b><span>one setting for the dashboard, the job, Billing and Compare</span></div>' +
+          '<div class="fl-body" style="display:grid;gap:12px">' +
+          '<div class="tb-switch" data-tb-wrap>' +
+          '<div class="tb-side' +
+          (eachLineOn ? '' : ' tb-act') +
+          '" data-tb-left><b>Whole note</b><span>' +
+          (te ? rdMoney2(te.invoice) : '') +
+          '</span></div>' +
+          '<label class="tb-sw"><input type="checkbox" data-tb-switch' +
+          (eachLineOn ? ' checked' : '') +
           (canEdit ? '' : ' disabled') +
-          ' /><span><b>' +
-          title +
-          '</b><br><small>' +
-          text +
-          '</small></span></label>';
-        const rpMonth = (m) =>
-          ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
-            (m % 100) - 1
-          ] +
-          ' ' +
-          Math.floor(m / 100);
-        html += '<!--SEC:older-->';
-        html +=
-          '<div class="rc-box" data-rp-box><div class="rc-box-head"><b>Older rows (booked at older rates)' +
-          tip(
-            'Some older invoices (July to mid October) were booked in the master workbook at old rates, for example cookers at AED 80 batch or 120 market. As booked shows them that way; Current rates re-calculates the same invoices, quantities and transport at the Rate card as it stands today. Only the portal changes; the Excel workbook is never touched.',
-          ) +
-          '</b><span>portal only: the master workbook and its locked rows are not changed</span></div>' +
-          '<div class="fl-body" style="display:grid;gap:10px">' +
-          '<div class="rc-expl"><b>What is the difference?</b>As booked = the figures in your master Excel. Current rates = the same invoices, same quantities and same transport, with the labour re-calculated at the rates in this Rate card today. You can switch back at any time.</div>' +
-          rpOpt(
-            'booked',
-            'As booked (workbook)',
-            'Older locked rows keep the labour they were booked with, for example cookers at AED 80.',
-          ) +
-          rpOpt(
-            'current',
-            'Current rates',
-            'The labour of those rows is rebuilt with the rates above. Transport, quantities and rows fed live from the ERP stay as they are. Later rate changes re-price them too.',
-          ) +
+          ' aria-label="Each line on its own" /><i></i></label>' +
+          '<div class="tb-side' +
+          (eachLineOn ? ' tb-act' : '') +
+          '" data-tb-right><b>Each line</b><span>' +
+          (te ? rdMoney2(te.line) : '') +
+          '</span></div></div>' +
+          (te
+            ? '<small class="tb-cap">Installation-only revenue in this workbook (' +
+              te.lines +
+              ' lines) under each choice. Workbook figure ' +
+              rdMoney2(te.workbook) +
+              ' · ' +
+              te.differing +
+              ' lines differ between the two choices.</small>'
+            : '') +
+          '<div class="rc-expl" data-tb-info>' +
+          (eachLineOn
+            ? '<b>Each line on its own.</b> Each line’s tier follows its own quantity. The dashboard re-prices installation-only lines from the Pricing Masters, so earlier months can differ from the workbook.'
+            : '<b>Whole note.</b> The tier is read on the note’s total installation units, with the portal’s own tiers (Pricing Masters). Switch on to read each line on its own quantity instead.') +
+          '</div>' +
           (canEdit
-            ? '<div class="rc-actions"><button type="button" class="rc-primary" data-rp-save>Save re-price &amp; recalculate</button><span>Applies the choice above to every tab and export and writes an audit entry. You can go back to "As booked" at any time.</span></div>'
+            ? '<div><button type="button" class="button" data-tb-save>Save</button> <small>Saving re-prices the dashboard, jobs, Billing and Compare, and writes an audit entry.</small></div>'
             : '<small>Admins change this.</small>') +
-          (re && re.rows.length
-            ? '<div class="rc-sum"><div class="rc-kpi"><small>Lines changed</small><b>' +
-              re.lines +
-              '</b></div><div class="rc-kpi"><small>Units</small><b>' +
-              re.units +
-              '</b></div><div class="rc-kpi"><small>Change in revenue</small><b class="' +
-              (re.change < 0 ? 'neg' : re.change > 0 ? 'pos' : '') +
-              '">' +
-              (re.change > 0 ? '+' : re.change < 0 ? '\u2212' : '') +
-              rdMoney2(Math.abs(re.change)) +
-              '</b></div></div><b>By month and category</b><div class="rc-scroll"><table class="rc-table"><thead><tr><th>Month</th><th>Category</th><th class="rc-num">Lines</th><th class="rc-num">Units</th><th class="rc-num">As booked</th><th class="rc-num">Current rates</th><th class="rc-num rc-chg">Change</th></tr></thead><tbody>' +
-              re.rows
-                .map(
-                  (x) =>
-                    '<tr><td>' +
-                    rpMonth(x.month) +
-                    '</td><td>' +
-                    escapeHtml(String(x.category).replace('Freestanding ', '')) +
-                    '</td><td class="rc-num">' +
-                    x.lines +
-                    '</td><td class="rc-num">' +
-                    x.units +
-                    '</td><td class="rc-num">' +
-                    rdMoney2(x.asBooked) +
-                    '</td><td class="rc-num">' +
-                    rdMoney2(x.current) +
-                    '</td><td class="rc-num rc-chg ' +
-                    (x.change < 0 ? 'neg' : x.change > 0 ? 'pos' : '') +
-                    '">' +
-                    (x.change > 0 ? '+' : x.change < 0 ? '\u2212' : '') +
-                    rdMoney2(Math.abs(x.change)) +
-                    '</td></tr>',
-                )
-                .join('') +
-              '<tr><td colspan="2"><b>Total</b></td><td class="rc-num"><b>' +
-              re.lines +
-              '</b></td><td class="rc-num"><b>' +
-              re.units +
-              '</b></td><td></td><td></td><td class="rc-num rc-chg ' +
-              (re.change < 0 ? 'neg' : re.change > 0 ? 'pos' : '') +
-              '"><b>' +
-              (re.change > 0 ? '+' : re.change < 0 ? '\u2212' : '') +
-              rdMoney2(Math.abs(re.change)) +
-              '</b></td></tr></tbody></table></div>' +
-              '<details class="rc-lines"><summary>Every line that changes (' +
-              re.lines +
-              ')' +
-              tip(
-                'One row per invoice line that moves, with what it was booked at and what it becomes. The Export report shows the same lines in its Delivery & Install sheet (Revenue vs Workbook revenue).',
-              ) +
-              '</summary><div class="rc-scroll"><table class="rc-table"><thead><tr><th>Date</th><th>Invoice</th><th>Customer</th><th>Type</th><th>Category</th><th class="rc-num">Qty</th><th class="rc-num">As booked</th><th class="rc-num">Current</th><th class="rc-num rc-chg">Change</th><th>Why</th></tr></thead><tbody>' +
-              (re.detail || [])
-                .map(
-                  (x) =>
-                    '<tr><td>' +
-                    e(x.date || '') +
-                    '</td><td>' +
-                    e(x.invoice || '') +
-                    '</td><td>' +
-                    e(x.customer || '') +
-                    '</td><td>' +
-                    e(x.jobType) +
-                    '</td><td>' +
-                    e(String(x.category).replace('Freestanding ', '')) +
-                    '</td><td class="rc-num">' +
-                    x.qty +
-                    '</td><td class="rc-num">' +
-                    rdMoney2(x.asBooked) +
-                    '</td><td class="rc-num">' +
-                    rdMoney2(x.current) +
-                    '</td><td class="rc-num rc-chg ' +
-                    (x.change < 0 ? 'neg' : x.change > 0 ? 'pos' : '') +
-                    '">' +
-                    (x.change > 0 ? '+' : x.change < 0 ? '\u2212' : '') +
-                    rdMoney2(Math.abs(x.change)) +
-                    '</td><td class="rc-why-cell">' +
-                    e(x.why) +
-                    '</td></tr>',
-                )
-                .join('') +
-              '</tbody></table></div>' +
-              (re.detailTruncated ? '<small>Showing the first 1,000 lines.</small>' : '') +
-              '</details>'
-            : '<small>No older row differs from the current rates, so nothing would change.</small>') +
           '</div></div>';
+        html += '<!--SEC:older-->';
         // New fridge rule (modification #335): the lines it changes, next to the older-row re-price above.
         const fe = data.fridgeEffect;
         if (fe) {
@@ -32791,19 +32704,6 @@ ${bodyHtml}
         }
       }
       html += '<!--SEC:rates-->';
-      if (data.repriceEffect && data.fridgeLogic && data.fridgeLogic.repriceOlder && !editing) {
-        const ro = data.repriceEffect;
-        if (ro.lines)
-          html +=
-            '<div class="rc-ovr"><span><i>Override active</i> Older locked rows are re-priced at current rates: <b class="' +
-            (ro.change < 0 ? 'neg' : ro.change > 0 ? 'pos' : '') +
-            '">' +
-            (ro.change > 0 ? '+' : ro.change < 0 ? '\u2212' : '') +
-            rdMoney2(Math.abs(ro.change)) +
-            '</b> on ' +
-            ro.lines +
-            ' lines.</span><a href="#" data-rc-goto="older">See the lines &rarr;</a></div>';
-      }
       if (data.active && !editing && !data.mastersDiffer)
         html += '<p class="rc-msg ok">Pricing Masters already hold these rates.</p>';
       if (data.active && !editing)
@@ -32981,13 +32881,9 @@ ${bodyHtml}
       const bits = html.split(/<!--SEC:(\w+)-->/);
       const sections = { top: bits[0] };
       for (let i = 1; i < bits.length; i += 2) sections[bits[i]] = bits[i + 1];
-      // The installation-only discount basis is an admin rule set once: it lives in a fold under Portal overrides.
+      // The installation-only discount switch sits at the top of Portal overrides.
       if (sections.tiers) {
-        sections.older =
-          (sections.older || '') +
-          '<details class="rc-adv"><summary>Advanced rule (admin only): installation-only discount basis</summary>' +
-          sections.tiers +
-          '</details>';
+        sections.older = sections.tiers + (sections.older || '');
         delete sections.tiers;
       }
       if (editing || !sections[tab]) tab = 'rates';
@@ -32997,13 +32893,8 @@ ${bodyHtml}
         [
           'older',
           'Portal overrides',
-          (data.repriceEffect ? data.repriceEffect.lines || 0 : 0) +
-            (data.fridgeEffect ? data.fridgeEffect.lines || 0 : 0) >
-          0
-            ? '<i>' +
-              ((data.repriceEffect ? data.repriceEffect.lines || 0 : 0) +
-                (data.fridgeEffect ? data.fridgeEffect.lines || 0 : 0)) +
-              ' lines</i>'
+          (data.fridgeEffect ? data.fridgeEffect.lines || 0 : 0) > 0
+            ? '<i>' + (data.fridgeEffect ? data.fridgeEffect.lines || 0 : 0) + ' lines</i>'
             : '',
         ],
         ['impact', 'Impact', ''],
@@ -33031,21 +32922,20 @@ ${bodyHtml}
           'Portal figure',
           rdMoney2(fg.portal),
           '',
-          'Total revenue after the portal rules: the Rate card, fridge pricing, installation-only tiers and the older-rows choice. Every tab and export uses this figure.',
+          'Total revenue after the portal rules: the Rate card, fridge pricing, installation-only discount switch. Every tab and export uses this figure.',
         ) +
         kpi(
           'Difference',
           (fdiff > 0 ? '+' : fdiff < 0 ? '\u2212' : '') + rdMoney2(Math.abs(fdiff)),
           fdiff < 0 ? 'neg' : fdiff > 0 ? 'pos' : '',
-          'Portal figure minus workbook figure. The Impact and Older rows tabs show where it comes from.',
+          'Portal figure minus workbook figure. The Impact and Portal overrides tabs show where it comes from.',
         ) +
         (data.fridgeLogic
           ? kpi('Fridge pricing', data.fridgeLogic.enabled ? 'New logic' : 'Old logic') +
             kpi(
               'Install tiers',
-              data.fridgeLogic.installTierBasis === 'line' ? 'Each line' : 'Whole invoice',
-            ) +
-            kpi('Older rows', data.fridgeLogic.repriceOlder ? 'Current rates' : 'As booked')
+              data.fridgeLogic.installTierBasis === 'line' ? 'Each line' : 'Whole note',
+            )
           : '') +
         '</div>';
       host.innerHTML =
@@ -33110,7 +33000,7 @@ ${bodyHtml}
             optionB: true,
             enabled: true,
             installTierBasis: (data.fridgeLogic && data.fridgeLogic.installTierBasis) || 'invoice',
-            repriceOlder: !!(data.fridgeLogic && data.fridgeLogic.repriceOlder),
+            repriceOlder: false,
           };
           host.querySelectorAll('[data-fl]').forEach((el) => {
             const k = el.getAttribute('data-fl');
@@ -33129,36 +33019,20 @@ ${bodyHtml}
           draw();
         }),
       );
-      host.querySelector('[data-rp-save]')?.addEventListener('click', () =>
-        run(async () => {
-          const f = data.fridgeLogic;
-          const on = host.querySelector('[data-rp]:checked')?.value === 'current';
-          data = await apiRequest('/api/revenue-dashboard/fridge-logic', {
-            method: 'PUT',
-            body: JSON.stringify({
-              enabled: f.enabled,
-              smallBase: f.smallBase,
-              smallOver10: f.smallOver10,
-              smallMinimum: f.smallMinimum,
-              optionB: f.optionB,
-              plugAmount: f.plugAmount,
-              installTierBasis: f.installTierBasis,
-              repriceOlder: on,
-            }),
-          });
-          message.text =
-            'Older rows are now ' +
-            (on ? 're-priced at current rates' : 'shown as booked') +
-            '. Every figure was recalculated.';
-          message.ok = true;
-          draw();
-        }),
-      );
+      host.querySelector('[data-tb-switch]')?.addEventListener('change', (ev) => {
+        const on = ev.target.checked;
+        host.querySelector('[data-tb-left]')?.classList.toggle('tb-act', !on);
+        host.querySelector('[data-tb-right]')?.classList.toggle('tb-act', on);
+        const info = host.querySelector('[data-tb-info]');
+        if (info)
+          info.innerHTML = on
+            ? '<b>Each line on its own.</b> Each line\u2019s tier follows its own quantity. The dashboard re-prices installation-only lines from the Pricing Masters, so earlier months can differ from the workbook. Press Save to apply.'
+            : '<b>Whole note.</b> The tier is read on the note\u2019s total installation units, with the portal\u2019s own tiers (Pricing Masters). Press Save to apply.';
+      });
       host.querySelector('[data-tb-save]')?.addEventListener('click', () =>
         run(async () => {
           const f = data.fridgeLogic;
-          const basis =
-            host.querySelector('[data-tb]:checked')?.value === 'line' ? 'line' : 'invoice';
+          const basis = host.querySelector('[data-tb-switch]')?.checked ? 'line' : 'invoice';
           data = await apiRequest('/api/revenue-dashboard/fridge-logic', {
             method: 'PUT',
             body: JSON.stringify({
@@ -33169,12 +33043,12 @@ ${bodyHtml}
               optionB: f.optionB,
               plugAmount: f.plugAmount,
               installTierBasis: basis,
-              repriceOlder: !!f.repriceOlder,
+              repriceOlder: false,
             }),
           });
           message.text =
-            'Installation-only tier basis saved (' +
-            (basis === 'invoice' ? 'whole invoice' : 'each line') +
+            'Installation-only discount saved (' +
+            (basis === 'invoice' ? 'whole note' : 'each line') +
             '). Every figure was recalculated.';
           message.ok = true;
           draw();

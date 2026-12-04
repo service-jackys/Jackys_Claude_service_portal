@@ -48,7 +48,6 @@ import {
   salesmanNameLookup,
 } from '../../../../packages/db/src/salesman-aliases.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
-import { getFridgeLogic } from '../../../../packages/db/src/revenue-rate-overrides.js';
 import { getTransportRules } from '../../../../packages/db/src/revenue-transport-rules.js';
 import { listSheetRows } from '../../../../packages/db/src/workbook-sheets.js';
 import { computeTransport } from '../revenue-dashboard/transport-rules.js';
@@ -899,7 +898,6 @@ export function createDiJobService(pool: Pool) {
    */
   async function differenceCauses(client: PoolClient, batchId: string, month: string) {
     const lines = await workbookDandiCauseLines(client, batchId, month);
-    const tierBasis = (await getFridgeLogic(client)).installTierBasis;
     const isFridge = (category: string | null) =>
       /FRIDGE|REFRIGERATOR|FREEZER/i.test(category ?? '');
     type Acc = { dash: number; fridge: number; tier: number };
@@ -911,7 +909,7 @@ export function createDiJobService(pool: Pool) {
       const delta = l.portal - l.workbook;
       acc.dash += l.portal;
       if (isFridge(l.category)) acc.fridge += delta;
-      else if (l.jobType === 'CSIII' && tierBasis === 'invoice') acc.tier += delta;
+      else if (l.jobType === 'CSIII') acc.tier += delta;
       byInvoice.set(key, acc);
     }
     const sheet = await listSheetRows(client, batchId, 'CSIDI');
@@ -930,7 +928,7 @@ export function createDiJobService(pool: Pool) {
       const capAmount = cap > 0 && jobGap > 0 ? Math.min(cap, jobGap) : 0;
       return [
         { label: 'New fridge rule', amount: acc.fridge },
-        { label: 'Installation-only invoice tier', amount: acc.tier },
+        { label: 'Installation-only discount tier (portal tiers)', amount: acc.tier },
         { label: 'Other portal rules (for example older rows re-priced)', amount: other },
         {
           label: 'Daily trip cap (the workbook leaves the trip uncharged, the job charges it)',

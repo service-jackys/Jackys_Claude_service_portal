@@ -5205,6 +5205,27 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #368 — Installation-only discount: one simple switch (Whole note / Each line) for the dashboard, the job, Billing and Compare, on the portal's own tiers
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and **restart the API** (calculation). No migration. Hard-refresh the browser. The dashboard recalculates itself when opened.
+- **Scope:** Service Revenue Dashboard, Delivery + Installation job and Billing, Compare with Excel, exports, Archive page. Master workbook untouched.
+
+**Why.** Management was confused by three places deciding the same thing (the "Advanced rule" fold, "Older rows: Current rates" and the Pricing Masters), and invoice 16101592 showed 1,895.00, 1,857.80 and 2,081.00 depending on the screen. The Service Head wants the sales team to get the portal's discount, not the workbook's (the workbook stops at 25%, the portal goes to 35%), with one switch anyone can understand.
+
+**What changed.**
+1. **One switch** on Rate card > Portal overrides, iPhone style: **Whole note** (tier read on the note's total installation units) or **Each line** (tier read on each line's own quantity). The amount of every installation-only line under each choice is shown beside the switch, with a tooltip and a short explanation. Saved with the same fridge-logic settings row (`install_tier_basis`, 'invoice' = Whole note, 'line' = Each line).
+2. **Both choices use the portal's own tiers** (Pricing Masters > Installation Only), including the rows below 41 units. The job engine already read them; the dashboard now does too (`installTiers`), so editing any discount row in the master moves the job at once and the dashboard when it is opened. Fridges keep the fridge rule; every line keeps the AED 35 minimum rate and its own discount.
+3. **Each line on the dashboard** re-prices installation-only lines on their own quantity from the master (it used to keep the workbook's figure). Earlier months can therefore differ from the workbook; a yellow notice at the top of the Revenue Dashboard says so, and Compare with Excel names the cause ("Installation-only discount tier (portal tiers)").
+4. **Retired and moved to Admin > Archive (inactive):** the "Advanced rule" fold and "Older rows: Current rates". Older rows always show as booked; the stored `reprice_older` value is no longer read.
+5. Compare with Excel, the worked examples and the Excel export wording follow the switch.
+
+**Expected for 16101592** (cooker 20, fridge 20, washer 11): Whole note 876.00 + 500.00 + 481.80 = **1,857.80**; Each line 1,020.00 + 500.00 + 561.00 = **2,081.00**. With the 51-60 row at 25%, Whole note gives 1,895.00; at 20%, 1,988.00.
+
+**Not changed.** The D+I Quote Calculator (quotations) still reads the tier on the quote's total units, whatever the switch says. Category rates (batch, standard, minimum) still come from the workbook and Rate card for the dashboard.
+
+**Tests.** tests/unit/install-tier-switch.test.ts (job and dashboard on both choices, master edits, minimum rate), tests/e2e/fridge-logic-switch.spec.ts (the switch, Save, no Advanced rule or Older rows).
+
 ## Modification #367 — Service Revenue Dashboard: the portal's 51+ unit tiers are added above the workbook's last row, whatever maximum that row holds
 
 - **Date:** 2026-12-04
