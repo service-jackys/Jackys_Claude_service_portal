@@ -3684,6 +3684,54 @@
       .rc-v2 .tb-opt small {
         font-weight: 400;
       }
+      .rd-tier-chip-row {
+        margin: 0 0 10px;
+      }
+      .rd-tier-chip {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: #f2eefc;
+        border: 1px solid #d4c8f5;
+        color: #4a3a9a;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: help;
+      }
+      .rd-tier-chip i {
+        display: inline-flex;
+        width: 18px;
+        height: 18px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 50%;
+        background: #1b62a3;
+        color: #fff;
+        font: italic 700 12px Georgia, serif;
+      }
+      .rd-tier-pop {
+        display: none;
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        z-index: 30;
+        width: min(560px, 90vw);
+        padding: 12px 14px;
+        border-radius: 12px;
+        background: #12233a;
+        color: #fff;
+        font-size: 0.82rem;
+        font-weight: 400;
+        line-height: 1.5;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      }
+      .rd-tier-chip:hover .rd-tier-pop,
+      .rd-tier-chip:focus .rd-tier-pop {
+        display: block;
+      }
       .rc-v2 .tb-switch {
         display: flex;
         align-items: center;

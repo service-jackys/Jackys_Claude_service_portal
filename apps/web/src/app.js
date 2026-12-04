@@ -31570,7 +31570,7 @@ ${bodyHtml}
 
   // One-line notice above the tabs (#251), shown only when the transport rules need attention:
   // not the new master logic, figures differ from the workbook, or not applied to the upload.
-  async function rdTransportStrip(host, F, onOpen) {
+  async function rdTransportStrip(host, F, onOpen, tabKey) {
     const month = F.year && F.month ? Number(F.year) * 100 + Number(F.month) : '';
     let data;
     try {
@@ -31589,15 +31589,19 @@ ${bodyHtml}
     if (!data.batch) return;
     // The installation-only discount notice (modification #368): says which rule is in use and why figures can differ
     // from the workbook, for management reading the dashboard.
-    if (data.installTier) {
+    // Shown only where it is needed: the full note on Overview, a one-line chip with a tooltip on Explorer and
+    // Reports, nothing on the other tabs (the Rate card has its own switch box).
+    if (data.installTier && (tabKey === 'overview' || tabKey === 'explorer' || tabKey === 'reports')) {
       const t = data.installTier;
       const when = t.savedAt ? new Date(t.savedAt).toLocaleDateString('en-GB') : '';
+      const full = tabKey === 'overview';
       const box = document.createElement('div');
-      box.className = 'rd-tier-note';
+      box.className = full ? 'rd-tier-note' : 'rd-tier-chip-row';
       box.setAttribute('role', 'note');
-      box.style.cssText =
-        'background:#fff4dc;border:1px solid #e5c766;border-radius:12px;padding:12px 16px;margin:0 0 12px;color:#5b4300;font-size:0.9rem;line-height:1.5';
-      box.innerHTML =
+      if (full)
+        box.style.cssText =
+          'background:#fff4dc;border:1px solid #e5c766;border-radius:12px;padding:12px 16px;margin:0 0 12px;color:#5b4300;font-size:0.9rem;line-height:1.5';
+      const text =
         '<b>Installation-only discount: ' +
         (t.basis === 'line' ? 'each line on its own' : 'portal tiers apply') +
         '.</b> Installation-only lines are priced with the portal\u2019s own discount tiers (Pricing Masters), ' +
@@ -31616,6 +31620,14 @@ ${bodyHtml}
         'Set on the Rate card' +
         (when ? ' (last saved ' + escapeHtml(when) + ')' : '') +
         '; switch between Whole note and Each line there.';
+      if (full) box.innerHTML = text;
+      else
+        box.innerHTML =
+          '<span class="rd-tier-chip" tabindex="0">Installation-only: ' +
+          (t.basis === 'line' ? 'portal tiers, each line on its own' : 'portal tiers, whole note') +
+          ' <i>i</i><span class="rd-tier-pop">' +
+          text +
+          '</span></span>';
       host.appendChild(box);
     }
     const attention =
@@ -38123,10 +38135,15 @@ ${bodyHtml}
         }
         if (tab !== 'transport') {
           try {
-            await rdTransportStrip(top, F, () => {
-              tab = 'transport';
-              draw();
-            });
+            await rdTransportStrip(
+              top,
+              F,
+              () => {
+                tab = 'transport';
+                draw();
+              },
+              tab,
+            );
           } catch {
             rdTransportInfo = null; // the transport rules notice must never stop the dashboard
           }

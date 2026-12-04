@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #369 — Revenue Dashboard: the installation-only discount note shows only where it is needed
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only, no restart, no migration.
+- **Scope:** Service Revenue Dashboard notice from #368.
+
+**Why.** The yellow note about the installation-only discount sat above the tabs, so it showed on every dashboard tab, including the Rate card (which already has its own switch box) and Transport rules.
+
+**What changed.** The full note shows on **Overview** only. **Explorer** and **Reports** show a one-line chip ("Installation-only: portal tiers, each line on its own (i)") with the full text as a tooltip on hover or focus. Logic applied, Rate card, Scenario test and Transport rules show nothing. It still appears only while the portal's rule differs from the workbook.
+
+**Tests.** tests/e2e/install-tier-notice.spec.ts (full note on Overview, chip and tooltip on Reports, nothing on Logic applied).
+
 ## Modification #368 — Installation-only discount: one simple switch (Whole note / Each line) for the dashboard, the job, Billing and Compare, on the portal's own tiers
 
 - **Date:** 2026-12-04
