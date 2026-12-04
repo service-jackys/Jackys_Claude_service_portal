@@ -25923,6 +25923,30 @@ ${bodyHtml}
             '<option' + (r === f.region ? ' selected' : '') + '>' + escapeHtml(r) + '</option>',
         )
         .join('');
+      // Technicians come from the Technicians master. A name already on a saved job that is no longer in the
+      // master (typed before this list existed) stays selectable so it is not lost.
+      const techList = state.options.technicians || [];
+      const technicianOptions =
+        '<option value="">Select a technician</option>' +
+        techList
+          .map(
+            (name) =>
+              '<option value="' +
+              escapeHtml(name) +
+              '"' +
+              (name === f.technician ? ' selected' : '') +
+              '>' +
+              escapeHtml(name) +
+              '</option>',
+          )
+          .join('') +
+        (f.technician && !techList.includes(f.technician)
+          ? '<option selected value="' +
+            escapeHtml(f.technician) +
+            '">' +
+            escapeHtml(f.technician) +
+            '</option>'
+          : '');
       const salesmanOptions =
         '<option value="">Select a salesman</option>' +
         state.options.salesmen
@@ -26056,11 +26080,11 @@ ${bodyHtml}
         '<div class="field" data-di-solo><label>Sales channel</label><div class="di-readonly" data-di-channel></div></div>' +
         '<div class="field"><label for="diTechnician">Technician ' +
         tipHtml('Who did the delivery or installation. Printed on the unit sticker.') +
-        '</label><input id="diTechnician" maxlength="200" value="' +
-        escapeHtml(f.technician) +
-        '"' +
+        '</label><select id="diTechnician"' +
         dis +
-        ' /></div>' +
+        '>' +
+        technicianOptions +
+        '</select></div>' +
         '</div></section>' +
         '<section class="detail-action-card" data-di-club-groups hidden><h4>Salesman groups ' +
         tipHtml(

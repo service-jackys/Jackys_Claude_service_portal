@@ -198,9 +198,13 @@ export function createDiJobService(pool: Pool) {
       const salesmen = await client.query<{ name: string; salesChannel: string | null }>(
         `SELECT name, sales_channel AS "salesChannel" FROM salesmen WHERE active ORDER BY name`,
       );
+      const technicians = await client.query<{ name: string }>(
+        `SELECT name FROM technicians WHERE active ORDER BY name`,
+      );
       return {
         regions: engineMasterFromDandi(dandi).transport.map((row) => row.region),
         salesmen: salesmen.rows,
+        technicians: technicians.rows.map((row) => row.name),
         erpInvMandatory: await erpInvMandatory(client),
       };
     } finally {

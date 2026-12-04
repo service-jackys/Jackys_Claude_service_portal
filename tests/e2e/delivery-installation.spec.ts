@@ -110,6 +110,7 @@ test.describe('delivery and installation', () => {
             { name: 'Raneesh Jose', salesChannel: 'JDI' },
             { name: 'No Channel Sam', salesChannel: null },
           ],
+          technicians: ['Tech One', 'Tech Two'],
           erpInvMandatory: false,
         };
       }
@@ -204,6 +205,15 @@ test.describe('delivery and installation', () => {
     await page.locator('[data-di-qty="1"]').fill('2');
     await expect(page.locator('[data-di-price]')).toContainText('174.00');
 
+    // The technician is chosen from the Technicians master, not typed.
+    await expect(page.locator('#diTechnician')).toHaveJSProperty('tagName', 'SELECT');
+    await expect(page.locator('#diTechnician option')).toHaveText([
+      'Select a technician',
+      'Tech One',
+      'Tech Two',
+    ]);
+    await page.locator('#diTechnician').selectOption('Tech Two');
+
     // Completing without the delivery note is stopped on screen.
     await page.locator('[data-di-complete]').click();
     await expect(page.locator('[data-error-for="diDeliveryNote"]')).toHaveText(
@@ -221,6 +231,7 @@ test.describe('delivery and installation', () => {
       salesman: 'Raneesh Jose',
       region: 'Dubai',
       deliveryNoteRef: 'DN-1',
+      technicianName: 'Tech Two',
     });
     expect(calls).toContain('POST /api/di-jobs/5/complete');
     await expect(page.locator('[data-di-complete]')).toHaveCount(0);

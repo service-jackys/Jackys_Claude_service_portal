@@ -77,6 +77,14 @@ test(
       assert.ok(options.regions.includes('Dubai'));
       assert.ok(options.salesmen.some((s) => s.name === salesmanOk && s.salesChannel === 'JDI'));
       assert.equal(options.erpInvMandatory, false);
+      // Technicians come from the master: active ones only.
+      await pool.query(`INSERT INTO technicians (name, active) VALUES ($1, true), ($2, false)`, [
+        `DI Tech On ${tag}`,
+        `DI Tech Off ${tag}`,
+      ]);
+      const withTechs = await service.options();
+      assert.ok(withTechs.technicians.includes(`DI Tech On ${tag}`));
+      assert.ok(!withTechs.technicians.includes(`DI Tech Off ${tag}`));
       assert.equal(
         (await service.customers(`Test Branch ${tag}`)).customers[0]?.custCode,
         custCode,
@@ -251,6 +259,7 @@ test(
       if (ruleId) await pool.query(`DELETE FROM billing_rules WHERE id = $1`, [ruleId]);
       await pool.query(`DELETE FROM di_jobs WHERE customer_name = $1`, [`Test Branch ${tag}`]);
       await pool.query(`DELETE FROM b2b_branches WHERE cust_code = $1`, [custCode]);
+      await pool.query(`DELETE FROM technicians WHERE name LIKE $1`, [`DI Tech % ${tag}`]);
       await pool.query(`DELETE FROM salesmen WHERE name IN ($1, $2)`, [
         salesmanOk,
         salesmanNoChannel,

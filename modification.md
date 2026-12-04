@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #362 — Delivery & Installation: technician chosen from the Technicians master
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull, **restart the API** (the job options now carry the technician list), hard-refresh. No migration.
+- **Scope:** Delivery & Installation > New job and open job (Technician field).
+
+**Why.** The Technician field was free text, so names were typed differently each time (and printed that way on the unit sticker).
+
+**What changed.**
+
+- Technician is now a drop-down of the active technicians in the Technicians master (Select a technician at the top).
+- A job saved earlier with a typed name that is not in the master still shows that name, so it is not lost.
+- Still optional, still saved as the technician's name, still printed on the sticker. Nothing else changes. Applies to jobs created from Compare with Excel too.
+- Tests: options include only active technicians (integration); the field is a drop-down and the chosen name is saved (end-to-end).
+
 ## Modification #361 — Compare with Excel: columns fit without scrolling, customer shortened
 
 - **Date:** 2026-12-04
