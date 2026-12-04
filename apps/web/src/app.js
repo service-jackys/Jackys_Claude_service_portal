@@ -291,6 +291,8 @@
   let workspaceMode = 'complaints';
   let availabilityRequestSequence = 0;
   let calendarView = 'month';
+  // A dashboard tile (for example Scheduled 16) counts every date, so the list it opens must not be cut to the calendar month.
+  let appointmentAllDates = false;
   let calendarCursor = new Date();
   let calendarAppointments = [];
   let calendarRequestSequence = 0;
@@ -974,6 +976,7 @@
       );
   }
   function setWorkspaceMode(mode) {
+    if (mode !== 'appointments') appointmentAllDates = false;
     const from = workspaceMode;
     const drillIn =
       lastClick.content && Date.now() - lastClick.at < 10000 && from && from !== 'none';
@@ -1292,6 +1295,7 @@
     const from = $('#appointmentFrom').value;
     const to = $('#appointmentTo').value;
     if (from || to) return { from, to, source: 'filter' };
+    if (appointmentAllDates) return { from: '', to: '', source: 'all' };
     if (calendarView === 'week') {
       const start = shiftDate(calendarCursor, -calendarCursor.getDay());
       return {
@@ -1306,6 +1310,7 @@
   }
 
   function appointmentListRangeLabel(range) {
+    if (range.source === 'all') return 'all dates';
     const fmt = (value) => localDate(value).toLocaleDateString('en-GB', { dateStyle: 'medium' });
     if (range.source === 'calendar' && calendarView === 'month') {
       return calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
@@ -1319,6 +1324,7 @@
 
   // Calendar navigation chooses a new period, so it replaces any date filter.
   function navigateCalendar() {
+    appointmentAllDates = false;
     $('#appointmentFrom').value = '';
     $('#appointmentTo').value = '';
     loadAppointments();
@@ -8532,6 +8538,7 @@ ${bodyHtml}
   }
 
   function goToAppointmentsFiltered(status) {
+    appointmentAllDates = true;
     setWorkspaceMode('appointments');
     $('#appointmentStatusFilter').value = status || '';
     $('#appointmentFrom').value = '';

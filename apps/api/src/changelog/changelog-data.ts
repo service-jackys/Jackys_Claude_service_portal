@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 350,
+    "title": "Dashboard appointment tiles show every date on the Schedules list",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The dashboard showed 16 Scheduled appointments, but clicking the tile opened a list of 5. The dashboard counts every date. The list only showed the calendar month (December), so Scheduled appointments in other months were hidden. Multi-unit visits were not the cause: each unit is its own appointment row (tagged Visit…",
+    "changes": [
+      "Clicking a dashboard appointment tile now lists that status across all dates, and the range label reads \"all dates\".",
+      "Moving the calendar (Previous, Next, Today) or leaving the page returns the list to the calendar period.",
+      "The calendar itself still shows the current month."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 349,
     "title": "Service job cards: Export menu with CSV and Excel (.xlsx)",
     "area": "Job cards",
