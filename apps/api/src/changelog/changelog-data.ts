@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 367,
+    "title": "Service Revenue Dashboard: the portal's 51+ unit tiers are added above the workbook's last row, whatever maximum that row holds",
+    "area": "Revenue",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Invoice 16101592 still read 25% for 51 installation units. Read from the live database: the workbook's last installation-only row is \"41+ units\" with a maximum of 100, while the portal's Installation Only table has 41-50 at 25%, 51-60 at 27%, up to 91-100 at 35%. #365 and #366 decided whether the workbook's last row…",
+    "changes": [
+      "What changed: The workbook's last row is now treated as a floor, not a ceiling: every portal tier that starts above that row's minimum (41) is added, whatever number that row holds as its maximum. The workbook's own rows are never…",
+      "Expected for 16101592: (Whole invoice, Older rows \"As booked\"): cooker 20 x 43.80 = 876.00, fridge 500.00, washer 11 x 43.80 = 481.80, total 1,857.80, as on the job.",
+      "Tests: The workbook's open row holding 999999, 9999, 1000, 100 or nothing all give 27% for 51 units and 25% for 45."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 366,
     "title": "Service Revenue Dashboard: the workbook's open \"41+\" row is recognised whatever its maximum holds",
     "area": "Revenue",

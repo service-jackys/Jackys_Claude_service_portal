@@ -93,7 +93,7 @@ test('without portal tiers nothing is added; a workbook row open-ended at 41+ st
 });
 
 test('an open workbook row is recognised whatever number (or none) its maximum holds', () => {
-  for (const max of [999999, 9999, 1000, 0]) {
+  for (const max of [999999, 9999, 1000, 100, 0]) {
     const rules = {
       ...workbook,
       install: {
