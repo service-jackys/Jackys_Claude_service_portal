@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #351 — Schedules: a dashboard tile always shows its own status
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Dashboard appointment tiles, Schedules > All appointments list.
+
+**Why.** After #350, clicking the Scheduled tile showed the Scheduled filter but listed every appointment. Opening Schedules also starts an unfiltered load; with all dates it is slow, finished last and replaced the filtered list.
+
+**What changed.** Only the newest appointment load now draws the list, so an older slow load can no longer overwrite it. The tile also sets its filters after the page switch. Test added: a slow unfiltered load cannot replace the Scheduled list.
+
 ## Modification #350 — Dashboard appointment tiles show every date on the Schedules list
 
 - **Date:** 2026-12-04
@@ -5218,7 +5228,6 @@ Display only; no pricing formulas, API or database changes.
 - Clicking a dashboard appointment tile now lists that status across all dates, and the range label reads "all dates".
 - Moving the calendar (Previous, Next, Today) or leaving the page returns the list to the calendar period.
 - The calendar itself still shows the current month.
-- Fixed a race: opening Schedules from the dashboard also starts an unfiltered load, which could finish last and replace the Scheduled list with everything. Only the newest load now draws the list.
 
 ## Modification #349 — Service job cards: Export menu with CSV and Excel (.xlsx)
 
