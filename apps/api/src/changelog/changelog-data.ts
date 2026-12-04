@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 366,
+    "title": "Service Revenue Dashboard: the workbook's open \"41+\" row is recognised whatever its maximum holds",
+    "area": "Revenue",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "After #365 the dashboard still read 25% for 51 installation units (invoice 16101592 stayed at 1,895.00 with \"Whole invoice\" on). #365 recognised the workbook's open last row only when its maximum was exactly 999999. An uploaded workbook can hold another large number, or nothing (read as 0), so the portal's tiers…",
+    "changes": [
+      "What changed: The last workbook row counts as open when its maximum is 1,000 or more, or lower than its own minimum. The portal's 51-60 (27%) and higher tiers are then added above it, as in #365. Nothing else changes.",
+      "Tests: An open row with a maximum of 999999, 9999, 1000 or 0 all give 27% for 51 units and 25% for 45."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 365,
     "title": "Service Revenue Dashboard: installation-only invoices follow the portal's discount tiers (51 units and above)",
     "area": "Revenue",

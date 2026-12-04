@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #366 — Service Revenue Dashboard: the workbook's open "41+" row is recognised whatever its maximum holds
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and **restart the API** (revenue calculation). No migration.
+- **Scope:** Service Revenue Dashboard (installation-only and delivery + installation tiers). Master workbook untouched.
+
+**Why.** After #365 the dashboard still read 25% for 51 installation units (invoice 16101592 stayed at 1,895.00 with "Whole invoice" on). #365 recognised the workbook's open last row only when its maximum was exactly 999999. An uploaded workbook can hold another large number, or nothing (read as 0), so the portal's tiers above 41 were still not added.
+
+**What changed.** The last workbook row counts as open when its maximum is 1,000 or more, or lower than its own minimum. The portal's 51-60 (27%) and higher tiers are then added above it, as in #365. Nothing else changes.
+
+**Tests.** An open row with a maximum of 999999, 9999, 1000 or 0 all give 27% for 51 units and 25% for 45.
+
 ## Modification #365 — Service Revenue Dashboard: installation-only invoices follow the portal's discount tiers (51 units and above)
 
 - **Date:** 2026-12-04
