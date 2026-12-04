@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #350 — Dashboard appointment tiles show every date on the Schedules list
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull and hard-refresh. Front end only. No restart, no migration.
+- **Scope:** Dashboard appointment tiles, Schedules > All appointments list.
+
+**Why.** The dashboard showed 16 Scheduled appointments, but clicking the tile opened a list of 5. The dashboard counts every date. The list only showed the calendar month (December), so Scheduled appointments in other months were hidden. Multi-unit visits were not the cause: each unit is its own appointment row (tagged Visit X of N) and is counted separately in both places.
+
+**What changed.**
+
+- Clicking a dashboard appointment tile now lists that status across all dates, and the range label reads "all dates".
+- Moving the calendar (Previous, Next, Today) or leaving the page returns the list to the calendar period.
+- The calendar itself still shows the current month.
+
 ## Modification #348 — Service job cards: TAT column, filter and CSV
 
 - **Date:** 2026-12-04

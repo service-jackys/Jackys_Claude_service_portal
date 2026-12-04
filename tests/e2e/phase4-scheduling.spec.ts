@@ -349,6 +349,39 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     await expect.poll(() => last().get('from')).not.toBe('2026-03-05');
   });
 
+  test('a dashboard appointment tile lists every date, not just the calendar month', async ({
+    page,
+  }) => {
+    const api = await installStaffApi(page);
+    await signInAndOpenAppointments(page);
+    const listCalls = () =>
+      api.listUrls
+        .map((url) => new URL(url))
+        .filter((url) => url.searchParams.get('pageSize') === '100');
+    // Click a Scheduled tile the way the dashboard does (delegated on its container).
+    await page.evaluate(() => {
+      const container = document.getElementById('dashAppointmentTiles')!;
+      const tile = document.createElement('div');
+      tile.dataset.tileKey = 'Scheduled';
+      container.appendChild(tile);
+      tile.click();
+    });
+    await expect(page.locator('#appointmentStatusFilter')).toHaveValue('Scheduled');
+    await expect(page.locator('#appointmentListRange')).toContainText('all dates');
+    await expect
+      .poll(() => {
+        // The calendar makes its own month-windowed call; the list call has no dates.
+        return listCalls().some((url) => {
+          const q = url.searchParams;
+          return q.get('status') === 'Scheduled' && !q.get('from') && !q.get('to');
+        });
+      })
+      .toBe(true);
+    // Moving the calendar goes back to that period.
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.locator('#appointmentListRange')).not.toContainText('all dates');
+  });
+
   test('Schedules is one sidebar page with Appointments, New request and Daily schedule tabs', async ({
     page,
   }) => {
