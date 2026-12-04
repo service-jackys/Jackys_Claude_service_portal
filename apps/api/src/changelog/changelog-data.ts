@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 351,
+    "title": "Schedules: a dashboard tile always shows its own status",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "After #350, clicking the Scheduled tile showed the Scheduled filter but listed every appointment. Opening Schedules also starts an unfiltered load; with all dates it is slow, finished last and replaced the filtered list.",
+    "changes": [
+      "What changed: Only the newest appointment load now draws the list, so an older slow load can no longer overwrite it. The tile also sets its filters after the page switch. Test added: a slow unfiltered load cannot replace the Scheduled list."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 350,
     "title": "Dashboard appointment tiles show every date on the Schedules list",
     "area": "Scheduler",

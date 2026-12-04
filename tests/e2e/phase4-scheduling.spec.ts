@@ -382,6 +382,45 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     await expect(page.locator('#appointmentListRange')).not.toContainText('all dates');
   });
 
+  test('a slow unfiltered load cannot overwrite the list a dashboard tile asked for', async ({
+    page,
+  }) => {
+    await installStaffApi(page);
+    await signInAndOpenAppointments(page);
+    // Registered after the shared mock, so it answers first: the unfiltered load is slow.
+    await page.route('**/api/appointments?*', async (route) => {
+      const q = new URL(route.request().url()).searchParams;
+      const filtered = q.get('status') === 'Scheduled';
+      if (!filtered) await new Promise((resolve) => setTimeout(resolve, 1200));
+      await route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          appointments: [
+            {
+              ...appointment,
+              appointmentReference: filtered ? 'APT-FRESH-1' : 'APT-STALE-1',
+              status: filtered ? 'Scheduled' : 'Completed',
+            },
+          ],
+          pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1 },
+        }),
+      });
+    });
+    await page.evaluate(() => {
+      // An unfiltered load starts (as when the page opens), then the tile is clicked.
+      (document.getElementById('appointmentStatusFilter') as HTMLSelectElement).value = '';
+      document.getElementById('appointmentStatusFilter')!.dispatchEvent(new Event('change'));
+      const container = document.getElementById('dashAppointmentTiles')!;
+      const tile = document.createElement('div');
+      tile.dataset.tileKey = 'Scheduled';
+      container.appendChild(tile);
+      tile.click();
+    });
+    await page.waitForTimeout(2000);
+    await expect(page.locator('#appointmentsBody')).toContainText('APT-FRESH-1');
+    await expect(page.locator('#appointmentsBody')).not.toContainText('APT-STALE-1');
+  });
+
   test('Schedules is one sidebar page with Appointments, New request and Daily schedule tabs', async ({
     page,
   }) => {
