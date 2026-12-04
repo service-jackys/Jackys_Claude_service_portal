@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dandiPricingDefault } from '../../packages/db/src/pricing-config-defaults.js';
-import { DEFAULT_PRICING_RULES } from '../../apps/api/src/revenue-dashboard/pricing-logic.js';
+import {
+  applyPortalTiers,
+  DEFAULT_PRICING_RULES,
+  priceInstallLine,
+} from '../../apps/api/src/revenue-dashboard/pricing-logic.js';
 import { rulesOfBatch } from '../../apps/api/src/revenue-dashboard/logic-summary.js';
 import {
   computeRevenue,
@@ -222,4 +226,57 @@ test('an upload made before Dishwasher existed still shows the Dishwasher row in
   // A workbook that already has the row is left alone.
   const again = rulesOfBatch({ summary: { pricingRules: rules } } as never);
   assert.equal(again.deliveryInstall.categories.length, rules.deliveryInstall.categories.length);
+});
+
+// The workbook can already read an invoice on its total (51 units, "41+" at 25%): the whole-invoice setting then
+// moves the line from that tier to the portal's tier (27%), never subtracting the 25% twice.
+test('installation-only tiers: the baseline is the tier the workbook applied, so 25% is not taken twice', () => {
+  const wbRules = {
+    ...base,
+    logicVersion: 3 as const,
+    install: {
+      ...base.install,
+      discounts: [
+        { minimum: 1, maximum: 1, tier: '1 unit', discount: 0 },
+        { minimum: 11, maximum: 20, tier: '11-20 units', discount: 0.15 },
+        { minimum: 41, maximum: 999999, tier: '41+ units', discount: 0.25 },
+      ],
+    },
+  };
+  const portal = applyPortalTiers(wbRules, {
+    dandi: { discounts: [] },
+    install: { discounts: [{ min: 51, max: 60, label: '51-60 units', rate: 0.27 }] },
+  });
+  const cat = 'Freestanding Cooker';
+  const wbLabour = (qty: number) =>
+    priceInstallLine(wbRules, 'CSIII', { qty, category: cat, trips: 1, crewSize: 2, tierQty: 51 })
+      .labour;
+  const wbPriced = (id: string, qty: number) => {
+    const l = installLine(id, '16101592', qty, wbLabour(qty), cat);
+    (l.pricing as Record<string, unknown>).discountRate = 0.25;
+    return l;
+  };
+  const lines = [wbPriced('a', 20), wbPriced('b', 31)];
+  const out = computeRevenue(
+    {
+      lines,
+      transportLines: [],
+      sheetRows: [],
+      transportRules: noTransport,
+      installTierBasis: 'invoice',
+    },
+    portal,
+    portal,
+  ).revenue;
+  for (const l of lines) {
+    const expected = priceInstallLine(portal, 'CSIII', {
+      qty: l.qty,
+      category: cat,
+      trips: 1,
+      crewSize: 2,
+      tierQty: 51,
+    });
+    assert.equal(expected.discountRate, 0.27);
+    assert.equal(out.get(l.id), Math.round(expected.labour * 100) / 100);
+  }
 });

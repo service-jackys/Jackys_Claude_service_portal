@@ -98,12 +98,20 @@ export function applyPortalTiers(
     mode: PortalTierModes['dandi'] | undefined,
   ): PricingMaster => {
     if (!mode || !master.discounts.length) return master;
-    const last = Math.max(...master.discounts.map((d) => d.maximum));
+    // The workbook's last row may be open-ended ("41+ units", maximum 999999): the portal's finer tiers above that
+    // row's minimum still apply (for example 51-60 units at 27%); the open row is then closed below the first one.
+    const top = master.discounts.reduce((a, d) => (d.minimum > a.minimum ? d : a));
+    const open = top.maximum >= 999999;
+    const last = open ? top.minimum : Math.max(...master.discounts.map((d) => d.maximum));
     const extra = mode.discounts
       .filter((t) => t.min > last)
       .sort((a, b) => a.min - b.min)
       .map((t) => ({ minimum: t.min, maximum: t.max, tier: t.label, discount: t.rate }));
-    return extra.length ? { ...master, discounts: [...master.discounts, ...extra] } : master;
+    if (!extra.length) return master;
+    const kept = open
+      ? master.discounts.map((d) => (d === top ? { ...d, maximum: extra[0]!.minimum - 1 } : d))
+      : master.discounts;
+    return { ...master, discounts: [...kept, ...extra] };
   };
   return {
     ...rules,

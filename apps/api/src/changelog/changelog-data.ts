@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 365,
+    "title": "Service Revenue Dashboard: installation-only invoices follow the portal's discount tiers (51 units and above)",
+    "area": "Revenue",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The portal's pricing master gives 27% for 51 to 60 units (and more above). The job already used it, but the dashboard never did, for two reasons.",
+    "changes": [
+      "The portal's tiers above the start of the workbook's open row (51 to 60, 61 to 70 ... up to 35%) are now added. The workbook's own rows (up to 41+ at 25%) are never overwritten, and the open row is closed below the first portal tier.",
+      "The whole-invoice step now starts from the tier the workbook actually applied to the row (its own discount rate), so it changes 25% to 27% once, not twice.",
+      "Unchanged and already in place: the AED 35 minimum rate (per unit, after the discount) and the discount taken on each line (units x net rate), never on the invoice total."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 364,
     "title": "Delivery & Installation job price: #363 withdrawn, installation-only tier is read on the whole note again",
     "area": "General",
