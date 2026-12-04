@@ -288,6 +288,7 @@
   let currentJobCardId = null;
   let currentJobCard = null;
   let lastLoadedJobCards = [];
+  let lastLoadedAppointments = [];
   let workspaceMode = 'complaints';
   let availabilityRequestSequence = 0;
   let calendarView = 'month';
@@ -8542,6 +8543,7 @@ ${bodyHtml}
     setWorkspaceMode('appointments');
     appointmentAllDates = true;
     $('#appointmentStatusFilter').value = status || '';
+    $('#appointmentTatFilter').value = '';
     $('#appointmentFrom').value = '';
     $('#appointmentTo').value = '';
     loadAppointments();
@@ -10006,6 +10008,41 @@ ${bodyHtml}
       `${label}: ${count} appointment${count === 1 ? '' : 's'}`;
   }
 
+  // TAT column: days and hours since the appointment was booked; stops when it is Completed
+  // or Cancelled (closed time, else last update). Same bands as the Service job cards list.
+  function appointmentTatInput(appointment) {
+    return { ...appointment, finalizedAt: appointment.closedAt };
+  }
+  function appointmentTatPill(appointment) {
+    const tat = window.JdTat && window.JdTat.compute(appointmentTatInput(appointment), Date.now());
+    if (!tat) return '';
+    const stamp = (iso) =>
+      new Date(iso).toLocaleString('en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    const title =
+      `${appointment.appointmentReference}: booked ${stamp(tat.startedAt)}. ` +
+      (tat.finished
+        ? `${appointment.status} ${stamp(tat.endedAt)}, final TAT ${tat.text} (${tat.wholeHours} hours).`
+        : `Open ${tat.text} (${tat.wholeHours} hours).`) +
+      ` Band: ${tat.band.label} (${tat.band.text}).`;
+    return `<span class="tat-pill ${tat.finished ? 'tat-done' : 'tat-' + tat.band.cls}" data-ap-tat-id="${escapeHtml(appointment.id)}" title="${escapeHtml(title)}">${escapeHtml(tat.text)}</span>`;
+  }
+  // Open appointments' TATs move on their own while the list is open (once a minute).
+  setInterval(() => {
+    if (!lastLoadedAppointments.length || document.hidden) return;
+    const body = $('#appointmentsBody');
+    if (!body) return;
+    lastLoadedAppointments.forEach((appointment) => {
+      const cell = body.querySelector(`[data-ap-tat-id="${CSS.escape(String(appointment.id))}"]`);
+      if (cell && !cell.classList.contains('tat-done')) cell.outerHTML = appointmentTatPill(appointment);
+    });
+  }, 60000);
+
   function renderAppointments(appointments, total = appointments.length, rangeLabel = '') {
     const body = $('#appointmentsBody');
     const canMessage = hasPermission('appointments.write');
@@ -10025,7 +10062,7 @@ ${bodyHtml}
         const tech = appointment.technicianName
           ? `<span class="ap-tech"><b aria-hidden="true">${escapeHtml(initials(appointment.technicianName))}</b>${escapeHtml(appointment.technicianName)}</span>`
           : '<span class="ap-none">Unassigned</span>';
-        return `<tr class="row-${key}"><td><button class="table-link" type="button" data-appointment-id="${escapeHtml(appointment.id)}">${escapeHtml(appointment.appointmentReference)}</button>${appointment.visitGroupId ? `<span class="visit-tag" title="Booked together with the other items of this visit">Visit ${escapeHtml(appointment.visitItemNo)} of ${escapeHtml(appointment.visitItemCount)}</span>` : ''}</td><td><span class="ap-name">${escapeHtml(appointment.customerName)}</span>${appointment.contactNumber ? `<span class="ap-sub">${escapeHtml(appointment.contactNumber)}</span>` : ''}</td><td class="ap-date">${escapeHtml(appointmentDateTime(appointment))}</td><td>${tech}</td><td><span class="ap-pill st-${key}">${escapeHtml(appointment.status)}</span></td><td>${escapeHtml(appointment.region || '—')}</td><td class="ap-actions">${messageable ? `<button class="button button-outline ap-msg-btn" type="button" data-appointment-message="${escapeHtml(appointment.id)}" title="Send the customer a WhatsApp or email about this appointment" aria-label="Send WhatsApp or email to ${escapeHtml(appointment.customerName)}">Message</button>` : ''}${canMessage ? `<button class="button button-outline ap-msg-btn ap-dup-btn" type="button" data-appointment-duplicate="${escapeHtml(appointment.id)}" title="Duplicate as new request" aria-label="Duplicate as new request for ${escapeHtml(appointment.customerName)}">Duplicate</button>` : ''}</td></tr>`;
+        return `<tr class="row-${key}"><td><button class="table-link" type="button" data-appointment-id="${escapeHtml(appointment.id)}">${escapeHtml(appointment.appointmentReference)}</button>${appointment.visitGroupId ? `<span class="visit-tag" title="Booked together with the other items of this visit">Visit ${escapeHtml(appointment.visitItemNo)} of ${escapeHtml(appointment.visitItemCount)}</span>` : ''}</td><td><span class="ap-name">${escapeHtml(appointment.customerName)}</span>${appointment.contactNumber ? `<span class="ap-sub">${escapeHtml(appointment.contactNumber)}</span>` : ''}</td><td class="ap-date">${escapeHtml(appointmentDateTime(appointment))}</td><td>${tech}</td><td><span class="ap-pill st-${key}">${escapeHtml(appointment.status)}</span></td><td>${escapeHtml(appointment.region || '—')}</td><td>${appointmentTatPill(appointment)}</td><td class="ap-actions">${messageable ? `<button class="button button-outline ap-msg-btn" type="button" data-appointment-message="${escapeHtml(appointment.id)}" title="Send the customer a WhatsApp or email about this appointment" aria-label="Send WhatsApp or email to ${escapeHtml(appointment.customerName)}">Message</button>` : ''}${canMessage ? `<button class="button button-outline ap-msg-btn ap-dup-btn" type="button" data-appointment-duplicate="${escapeHtml(appointment.id)}" title="Duplicate as new request" aria-label="Duplicate as new request for ${escapeHtml(appointment.customerName)}">Duplicate</button>` : ''}</td></tr>`;
       })
       .join('');
     $('#appointmentListCount').textContent = total ? String(total) : '';
@@ -10297,6 +10334,89 @@ ${bodyHtml}
     }
   }
 
+  // Export menu on Schedules: CSV (what is on screen) or Excel (every appointment matching the
+  // filters, in the portal's look).
+  function appointmentExportParams() {
+    const params = new URLSearchParams();
+    const search = $('#appointmentSearch').value.trim();
+    const status = $('#appointmentStatusFilter').value;
+    const listRange = appointmentListRange();
+    const technicianId = $('#appointmentTechnicianFilter').value;
+    const tatFilter = $('#appointmentTatFilter').value;
+    if (technicianId) params.set('technicianId', technicianId);
+    if (search) params.set('search', search);
+    if (status) params.set('status', status);
+    if (tatFilter) params.set('tat', tatFilter);
+    if (listRange.from) params.set('from', listRange.from);
+    if (listRange.to) params.set('to', listRange.to);
+    return params;
+  }
+
+  async function exportAppointmentsXlsx() {
+    const button = $('#appointmentsExportButton');
+    button.disabled = true;
+    button.textContent = 'Preparing…';
+    try {
+      const blob = await apiBlobRequest('/api/appointments/export?' + appointmentExportParams());
+      rdDownloadBlob(blob, `appointments-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (error) {
+      setWorkspaceRecovery(error.message, exportAppointmentsXlsx);
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Export \u25BE';
+    }
+  }
+
+  function exportAppointmentsCsv() {
+    if (!lastLoadedAppointments.length) {
+      setMessage('#workspaceMessage', 'There are no appointments to export.');
+      return;
+    }
+    const tatOf = (appointment) => window.JdTat.compute(appointmentTatInput(appointment), Date.now());
+    const columns = [
+      ['Appointment', (a) => a.appointmentReference],
+      ['Customer', (a) => a.customerName],
+      ['Contact', (a) => a.contactNumber || ''],
+      ['Customer type', (a) => a.customerType],
+      ['Date', (a) => a.appointmentDate],
+      ['Technician', (a) => a.technicianName || 'Unassigned'],
+      ['Status', (a) => a.status],
+      ['Region', (a) => a.region || ''],
+      ['Branch / school', (a) => a.b2bBranchSchool || ''],
+      ['Item', (a) => [a.brand, a.model].filter(Boolean).join(' ')],
+      ['Fault', (a) => a.faultDescription || ''],
+      ['Warranty', (a) => a.jobWarranty || ''],
+      ['Created', (a) => a.createdAt],
+      [
+        'TAT (days + hours)',
+        (a) => {
+          const tat = tatOf(a);
+          return tat ? tat.text + (tat.finished ? ' (final)' : '') : '';
+        },
+      ],
+      [
+        'TAT (hours)',
+        (a) => {
+          const tat = tatOf(a);
+          return tat ? tat.wholeHours : '';
+        },
+      ],
+      [
+        'TAT band',
+        (a) => {
+          const tat = tatOf(a);
+          return tat ? tat.band.label + (tat.finished ? ' (finished)' : '') : '';
+        },
+      ],
+    ];
+    const rows = [
+      columns.map(([label]) => csvEscape(label)).join(','),
+      ...lastLoadedAppointments.map((a) => columns.map(([, get]) => csvEscape(get(a))).join(',')),
+    ];
+    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    rdDownloadBlob(blob, `appointments-${new Date().toISOString().slice(0, 10)}.csv`);
+  }
+
   let appointmentLoadSeq = 0;
   async function loadAppointments() {
     if (!hasPermission('appointments.read')) return;
@@ -10310,14 +10430,16 @@ ${bodyHtml}
     const from = listRange.from;
     const to = listRange.to;
     const technicianId = $('#appointmentTechnicianFilter').value;
+    const tatFilter = $('#appointmentTatFilter').value;
     if (technicianId) params.set('technicianId', technicianId);
     if (search) params.set('search', search);
     if (status) params.set('status', status);
+    if (tatFilter) params.set('tat', tatFilter);
     if (from) params.set('from', from);
     if (to) params.set('to', to);
     setMessage('#workspaceMessage', '', false);
     $('#appointmentsBody').innerHTML =
-      '<tr><td colspan="7" class="empty-state">Loading appointments…</td></tr>';
+      '<tr><td colspan="8" class="empty-state">Loading appointments…</td></tr>';
     try {
       const appointments = [];
       let total = 0;
@@ -10333,6 +10455,7 @@ ${bodyHtml}
         page += 1;
         if (!rows.length) break;
       } while (appointments.length < total && page <= 50);
+      lastLoadedAppointments = appointments;
       renderAppointments(appointments, total, appointmentListRangeLabel(listRange));
       await loadCalendar();
     } catch (error) {
@@ -11984,7 +12107,34 @@ ${bodyHtml}
     '#appointmentFrom',
     '#appointmentTo',
     '#appointmentTechnicianFilter',
+    '#appointmentTatFilter',
   ]);
+  const appointmentsExportPop = $('#appointmentsExportPop');
+  const closeAppointmentsExportMenu = () => {
+    appointmentsExportPop.hidden = true;
+    $('#appointmentsExportButton').setAttribute('aria-expanded', 'false');
+  };
+  $('#appointmentsExportButton').addEventListener('click', (event) => {
+    event.stopPropagation();
+    const open = appointmentsExportPop.hidden;
+    appointmentsExportPop.hidden = !open;
+    $('#appointmentsExportButton').setAttribute('aria-expanded', String(open));
+  });
+  document.addEventListener('click', (event) => {
+    if (!appointmentsExportPop.hidden && !event.target.closest('#appointmentsExportMenu'))
+      closeAppointmentsExportMenu();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeAppointmentsExportMenu();
+  });
+  $('#exportAppointmentsCsvButton').addEventListener('click', () => {
+    closeAppointmentsExportMenu();
+    exportAppointmentsCsv();
+  });
+  $('#exportAppointmentsXlsxButton').addEventListener('click', () => {
+    closeAppointmentsExportMenu();
+    exportAppointmentsXlsx();
+  });
   $('#appointmentPrintListButton').addEventListener('click', () => printAppointmentRange('list'));
   $('#appointmentPrintPendingButton').addEventListener('click', () =>
     printAppointmentRange('pending'),

@@ -48,6 +48,22 @@ export function createAppointmentHandlers(
         }
       },
     ],
+    exportXlsx: [
+      requirePermission('appointments.read'),
+      async (request, response, next) => {
+        try {
+          const result = await service.exportXlsx(request.query);
+          response
+            .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .set('Content-Disposition', `attachment; filename="${result.fileName}"`)
+            .set('X-Report-Rows', String(result.rows))
+            .set('Access-Control-Expose-Headers', 'Content-Disposition, X-Report-Rows')
+            .send(result.buffer);
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
     create: [
       requirePermission('appointments.write'),
       async (request, response, next) => {

@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #353 — Schedules: TAT column, TAT filter and Export (CSV or Excel)
+
+- **Date:** 2026-12-04
+- **Status:** Code complete — pull, restart the API (new filter and export route), hard-refresh. No migration.
+- **Scope:** Schedules > Appointments list.
+
+**Why.** Same need as the Service job cards: see how long each appointment has been waiting, and export the list with the colours.
+
+**What changed.**
+
+- New TAT column at the end of the list: days and hours since the appointment was booked. Open appointments (Scheduled, In Progress) keep counting and refresh every minute. Completed and Cancelled stop at their closed time, shown grey.
+- Colours as on Service job cards: green up to 72 hours, yellow up to 5 days, amber up to 7 days, red above. Hover shows booked time, hours and band.
+- New TAT filter: open over 72 hours, 5 days or 7 days.
+- New Export menu: CSV (what is on screen) or Excel (.xlsx, every appointment matching the filters up to 5,000, in the portal's look with the TAT colours and a legend).
+- API: GET /api/appointments accepts tat; new GET /api/appointments/export.
+
 ## Modification #352 — Schedules: Print all pending
 
 - **Date:** 2026-12-04

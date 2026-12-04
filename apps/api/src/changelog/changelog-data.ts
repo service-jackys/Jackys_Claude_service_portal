@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 353,
+    "title": "Schedules: TAT column, TAT filter and Export (CSV or Excel)",
+    "area": "Scheduler",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Same need as the Service job cards: see how long each appointment has been waiting, and export the list with the colours.",
+    "changes": [
+      "New TAT column at the end of the list: days and hours since the appointment was booked. Open appointments (Scheduled, In Progress) keep counting and refresh every minute. Completed and Cancelled stop at their closed time, shown grey.",
+      "Colours as on Service job cards: green up to 72 hours, yellow up to 5 days, amber up to 7 days, red above. Hover shows booked time, hours and band.",
+      "New TAT filter: open over 72 hours, 5 days or 7 days.",
+      "New Export menu: CSV (what is on screen) or Excel (.xlsx, every appointment matching the filters up to 5,000, in the portal's look with the TAT colours and a legend).",
+      "API: GET /api/appointments accepts tat; new GET /api/appointments/export."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 352,
     "title": "Schedules: Print all pending",
     "area": "Invoices & billing",

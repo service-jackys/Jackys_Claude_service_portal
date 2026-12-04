@@ -1564,6 +1564,8 @@ export const appointmentListQuerySchema = z
     status: appointmentStatusSchema.optional(),
     region: z.string().trim().min(1).max(120).optional(),
     search: z.string().trim().min(1).max(200).optional(),
+    // Appointments still open (Scheduled or In Progress) booked more than this long ago.
+    tat: z.enum(['over72', 'over120', 'over168']).optional(),
     page: queryNumber(1, 1, 100000),
     pageSize: queryNumber(25, 1, 100),
   })
