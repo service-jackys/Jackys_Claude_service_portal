@@ -76,6 +76,13 @@ test(
             [2, 2],
           ],
         );
+        // Print all pending: no dates lists every Scheduled appointment.
+        const everything = await listDailyAppointments(daily, null, null);
+        assert.equal(
+          everything.rows.filter((row) => row.visitGroupId === visit.visitGroupId).length,
+          2,
+        );
+        assert.ok(everything.rows.every((row) => row.status === 'Scheduled'));
       } finally {
         daily.release();
       }

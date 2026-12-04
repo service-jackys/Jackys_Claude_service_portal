@@ -3564,6 +3564,7 @@
   table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
   th, td { border: 1px solid #ccc; padding: 4px 6px; font-size: 11px; text-align: left; }
   th { background: #f0f2f5; }
+  .overdue-tag { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #fde0e0; color: #9b1616; border: 1px solid #f3a9a9; margin-left: 6px; vertical-align: middle; }
   tr.visit-band td { background: #e9edf2; border: 1px solid #888; font-size: 11px; padding: 5px 6px; }
   td.num, th.num { text-align: right; }
   table.compact th, table.compact td { padding: 3px 5px; font-size: 10.5px; }
@@ -10248,28 +10249,46 @@ ${bodyHtml}
   // Print the scheduled visits in the chosen date range (and technician), the
   // same list and sheets as the Daily schedule page.
   async function printAppointmentRange(kind) {
+    const pending = kind === 'pending';
     const today = pgYmd(new Date());
-    const from = $('#appointmentFrom').value || $('#appointmentTo').value || today;
-    const to = $('#appointmentTo').value || from;
+    let from = $('#appointmentFrom').value || $('#appointmentTo').value || today;
+    let to = $('#appointmentTo').value || from;
     const technicianId = $('#appointmentTechnicianFilter').value;
     const button = $(
-      kind === 'list' ? '#appointmentPrintListButton' : '#appointmentPrintSheetsButton',
+      pending
+        ? '#appointmentPrintPendingButton'
+        : kind === 'list'
+          ? '#appointmentPrintListButton'
+          : '#appointmentPrintSheetsButton',
     );
     setBusy(button, true, 'Loading…');
     try {
+      // Print all pending ignores the dates: every Scheduled appointment, oldest first.
       const result = await apiRequest(
-        '/api/appointments/daily-list?' + new URLSearchParams({ from, to }),
+        '/api/appointments/daily-list?' +
+          new URLSearchParams(pending ? { pending: 'true' } : { from, to }),
       );
+      if (pending) {
+        from = result.from || today;
+        to = result.to || from;
+      }
       const rows = (result.rows || []).filter(
         (row) => !technicianId || row.technicianId === technicianId,
       );
       if (!rows.length) {
-        setMessage('#workspaceMessage', 'No scheduled appointments in that date range.', false);
+        setMessage(
+          '#workspaceMessage',
+          pending
+            ? 'No pending scheduled appointments.'
+            : 'No scheduled appointments in that date range.',
+          false,
+        );
         return;
       }
       setMessage('#workspaceMessage', '', false);
       if (!dlPrintAllowed(rows)) return;
       if (kind === 'list') dlPrintList(rows, 'technician', from, to);
+      else if (pending) dlPrintList(rows, 'technician', from, to, false, { pending: true, today });
       else dlPrintSheets(rows, 'technician');
     } catch (error) {
       setMessage('#workspaceMessage', error.message, false);
@@ -11967,6 +11986,9 @@ ${bodyHtml}
     '#appointmentTechnicianFilter',
   ]);
   $('#appointmentPrintListButton').addEventListener('click', () => printAppointmentRange('list'));
+  $('#appointmentPrintPendingButton').addEventListener('click', () =>
+    printAppointmentRange('pending'),
+  );
   $('#appointmentPrintSheetsButton').addEventListener('click', () =>
     printAppointmentRange('sheets'),
   );
@@ -24701,7 +24723,7 @@ ${bodyHtml}
     return from === to ? dlDayLabel(from) : dlDayLabel(from) + ' to ' + dlDayLabel(to);
   }
 
-  function dlPrintList(rows, by, from, to, grouped) {
+  function dlPrintList(rows, by, from, to, grouped, pendingMode) {
     const groups = dlGroups(rows, by);
     const body = groups
       .map((group, index) => {
@@ -24760,6 +24782,9 @@ ${bodyHtml}
           (index ? ' style="page-break-before:always"' : '') +
           '><h2>' +
           escapeHtml(dlDayLabel(group.date) + ' — ' + group.label) +
+          (pendingMode && group.date < pendingMode.today
+            ? ' <span class="overdue-tag">Overdue</span>'
+            : '') +
           ' (' +
           group.rows.length +
           (group.rows.length === 1 ? ' job' : ' jobs') +
@@ -24775,7 +24800,11 @@ ${bodyHtml}
       printDocumentShell(
         'Daily schedule',
         printDocHeadWithLogo(
-          (by === 'branch' ? 'Daily schedule by branch' : 'Technician daily list') +
+          (pendingMode
+            ? 'All pending scheduled'
+            : by === 'branch'
+              ? 'Daily schedule by branch'
+              : 'Technician daily list') +
             ' — ' +
             rows.length +
             ' appointments',

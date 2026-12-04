@@ -54,6 +54,8 @@ const jobCard = {
   invoiceNo: 'INV-999',
 };
 
+const dailyListQueries: string[] = [];
+
 async function signIn(page: Page, dailyRows: unknown[] = rows) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
@@ -64,8 +66,10 @@ async function signIn(page: Page, dailyRows: unknown[] = rows) {
       return json({
         user: { name: 'Tester', email: 't@jackys.com', role: 'admin', permissions: ['*'] },
       });
-    if (url.pathname === '/api/appointments/daily-list')
+    if (url.pathname === '/api/appointments/daily-list') {
+      dailyListQueries.push(url.search);
       return json({ rows: dailyRows, truncated: false, from: '2026-10-09', to: '2026-10-09' });
+    }
     if (url.pathname === '/api/job-cards' && route.request().method() === 'GET')
       return json({
         jobCards: [jobCard],
@@ -243,5 +247,28 @@ test.describe('printing', () => {
     expect(html).toContain('APT-2026-00004');
     expect(html).not.toContain('APT-2026-00001');
     expect(html).toContain('class="logo"');
+  });
+
+  test('Print all pending ignores the dates, prints every Scheduled appointment and marks overdue', async ({
+    page,
+  }) => {
+    await signIn(page);
+    await page.locator('#appointmentsNav').dispatchEvent('click');
+    await expect(page.locator('#appointmentPrintPendingButton')).toBeVisible();
+    // Dates typed in the filters do not limit it.
+    await page.locator('#appointmentFrom').fill('2026-12-01');
+    await page.locator('#appointmentTo').fill('2026-12-02');
+    dailyListQueries.length = 0;
+    const popupPromise = page.waitForEvent('popup');
+    await page.locator('#appointmentPrintPendingButton').click();
+    const popup = await popupPromise;
+    await popup.waitForLoadState('load').catch(() => {});
+    const html = await popup.content();
+    expect(dailyListQueries.at(-1)).toBe('?pending=true');
+    expect(html).toContain('All pending scheduled');
+    expect(html).toContain('4 appointments');
+    expect(html).toContain('APT-2026-00001');
+    // The sample rows are dated October 2026, before today: marked overdue.
+    expect(html).toContain('overdue-tag">Overdue');
   });
 });

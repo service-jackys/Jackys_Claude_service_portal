@@ -17,8 +17,28 @@ export const dailyListQuerySchema = z
     message: 'Choose a range of 31 days or less.',
   });
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 export function createDailyListService(pool: Pool) {
   async function list(query: unknown) {
+    // Print all pending: every Scheduled appointment, whatever its date.
+    if (isRecord(query) && query.pending === 'true') {
+      const client = await pool.connect();
+      try {
+        const result = await listDailyAppointments(client, null, null);
+        const dates = result.rows.map((row) => row.appointmentDate);
+        return {
+          from: dates[0] ?? null,
+          to: dates[dates.length - 1] ?? null,
+          pending: true,
+          ...result,
+        };
+      } finally {
+        client.release();
+      }
+    }
     const parsed = dailyListQuerySchema.parse(query);
     const client = await pool.connect();
     try {

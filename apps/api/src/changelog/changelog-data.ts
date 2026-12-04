@@ -15,6 +15,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 352,
+    "title": "Schedules: Print all pending",
+    "area": "Invoices & billing",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Print list and Print sheets only print the From / To dates (today when empty), so there was no way to print every pending Scheduled visit at once.",
+    "changes": [
+      "New button Print all pending beside Print sheets. It ignores the dates and the status filter and prints every Scheduled appointment, oldest date first, in the same technician daily list layout (one page per day and technician).",
+      "The title reads All pending scheduled with the appointment count and the first and last date.",
+      "Days before today are marked Overdue in the heading.",
+      "The technician dropdown still narrows it to one technician. If a visit has no technician, printing stops and lists it, as before.",
+      "Print list and Print sheets are unchanged.",
+      "API: GET /api/appointments/daily-list accepts pending=true (no dates needed)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 351,
     "title": "Schedules: a dashboard tile always shows its own status",
     "area": "Scheduler",

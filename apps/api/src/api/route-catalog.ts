@@ -2422,8 +2422,9 @@ export function createRouteCatalog(
         summary: 'Appointments for a day range with technician and branch, for the daily list',
         security: 'bearerAuth' as const,
         parameters: [
-          { name: 'from', in: 'query', required: true, schema: { type: 'string' } },
-          { name: 'to', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'from', in: 'query', required: false, schema: { type: 'string' } },
+          { name: 'to', in: 'query', required: false, schema: { type: 'string' } },
+          { name: 'pending', in: 'query', required: false, schema: { type: 'string' } },
         ],
         responses: [200, 400, 401, 403, 500],
         handlers: dailyListHandlers.list,
