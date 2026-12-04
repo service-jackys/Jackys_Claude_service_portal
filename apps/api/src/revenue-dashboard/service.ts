@@ -98,6 +98,7 @@ import {
   applyDandiMasters,
   applyFlatRates,
   applyPortalTiers,
+  portalInstallTiers,
   priceInstallLine,
   type PricingRules,
 } from './pricing-logic.js';
@@ -610,7 +611,7 @@ export function createRevenueDashboardService(pool: Pool) {
           summary.example = portalExample(
             buildWorkedExample(rules, summary.example.invoice, set),
             raw,
-            rules,
+            withInstallTiers(rules, dandi),
             (await getFridgeLogic(client)).installTierBasis,
             (await exportFridgeLogic(client, String(batchId)))?.byLine,
           );
@@ -897,7 +898,7 @@ export function createRevenueDashboardService(pool: Pool) {
           const ex = portalExample(
             buildWorkedExample(rules, x.number, set),
             x.lines,
-            rules,
+            withInstallTiers(rules, dandi),
             tierBasis,
             fridgeInfo,
           );
@@ -1121,6 +1122,12 @@ export function createRevenueDashboardService(pool: Pool) {
     return { ...ex, lines, notes };
   }
 
+  /** The rules with the portal's own Installation Only tiers (Pricing Masters) in place of the workbook's table. */
+  function withInstallTiers(rules: PricingRules, dandi: DandiPricingInput): PricingRules {
+    const tiers = portalInstallTiers(dandi.modes);
+    return tiers ? { ...rules, install: { ...rules.install, discounts: tiers } } : rules;
+  }
+
   // The invoice lookup shows the PORTAL figure of every line (modification #314): the stored revenue,
   // which follows the fridge logic, the installation-only tier basis, the rate card and the transport
   // rules. The master workbook's own figure and wording stay next to it for comparison.
@@ -1158,28 +1165,28 @@ export function createRevenueDashboardService(pool: Pool) {
         const unit = l.qty > 0 ? f.labour / l.qty : 0;
         how = `${l.qty} x ${money(unit)} \u2014 ${f.rule}`;
         capacity = `${Math.round(f.litres)} L (${f.large ? 'over 400 L' : '400 L and under'})`;
-      } else if (
-        l.jobType === 'CSIII' &&
-        tierBasis === 'invoice' &&
-        r.pricing &&
-        csiiiUnits !== Number(r.qty ?? 0)
-      ) {
+      } else if (l.jobType === 'CSIII' && r.pricing) {
+        const tierUnits = tierBasis === 'invoice' ? csiiiUnits : Number(r.qty ?? 0);
+        const where =
+          tierBasis === 'invoice'
+            ? `tier read on all ${csiiiUnits} installation units on the invoice`
+            : `tier read on this line's own ${tierUnits} unit${tierUnits === 1 ? '' : 's'}`;
         const p = priceInstallLine(rules, 'CSIII', {
           qty: Number(r.qty ?? 0),
           category: r.pricing.applianceCategory ?? null,
           trips: 1,
           crewSize: r.pricing.crewSize ?? 2,
-          tierQty: csiiiUnits,
+          tierQty: tierUnits,
         });
         const pct = Math.round(p.discountRate * 1000) / 10;
         how =
           Math.abs(p.labour - portal) < 0.01
-            ? `${l.qty} x ${money(p.net)} (${csiiiUnits > 1 ? 'batch' : 'standard'} rate ${money(p.base)}` +
+            ? `${l.qty} x ${money(p.net)} (${tierUnits > 1 ? 'batch' : 'standard'} rate ${money(p.base)}` +
               (pct ? ` less ${pct}% volume discount` : '') +
-              `, tier read on all ${csiiiUnits} installation units on the invoice)`
+              `, ${where})`
             : // A locked row kept at an older rate: only the tier moves, the rate stays as the workbook had it.
               `${l.qty} x ${money(l.qty > 0 ? portal / l.qty : 0)} (the row keeps the workbook's older rate; ` +
-              `the tier is read on all ${csiiiUnits} installation units on the invoice, ${pct ? pct + '% volume discount' : 'no volume discount'})`;
+              `${where}, ${pct ? pct + '% volume discount' : 'no volume discount'})`;
       }
       total += portal;
       workbookTotal += l.revenue;
@@ -1195,8 +1202,8 @@ export function createRevenueDashboardService(pool: Pool) {
     const notes = ex.notes.map((t) =>
       t.startsWith('Installation only:')
         ? tierBasis === 'invoice'
-          ? `Installation only: the invoice has ${csiiiUnits} installation unit${csiiiUnits === 1 ? '' : 's'} in total, so the volume-discount tier is read on ${csiiiUnits} for every non-fridge line (the portal rule). Fridges follow the fridge capacity rule and have no tier. No transport is added.`
-          : 'Installation only: each line is priced on its own quantity (the master workbook rule); no transport is added.'
+          ? `Installation only: the invoice has ${csiiiUnits} installation unit${csiiiUnits === 1 ? '' : 's'} in total, so the volume-discount tier is read on ${csiiiUnits} for every non-fridge line, with the portal's own tiers (Pricing Masters). Fridges follow the fridge capacity rule and have no tier. No transport is added.`
+          : "Installation only: each line's volume-discount tier is read on its own quantity, with the portal's own tiers (Pricing Masters). Fridges follow the fridge capacity rule and have no tier. No transport is added."
         : t,
     );
     return {
@@ -1301,7 +1308,9 @@ export function createRevenueDashboardService(pool: Pool) {
     return {
       inputs: {
         installTierBasis: tierBasis,
-        repriceOlder: (await getFridgeLogic(client)).repriceOlder,
+        installTiers: portalInstallTiers(dandi.modes),
+        // "Re-price older rows at current rates" is retired (Archive): older rows stay as booked.
+        repriceOlder: false,
         lines,
         transportLines,
         sheetRows,
@@ -1457,6 +1466,35 @@ export function createRevenueDashboardService(pool: Pool) {
     return { label, matchesWorkbook: matches };
   }
 
+  /**
+   * The notice management sees on the Revenue Dashboard: which installation-only discount rule is in use and, when the
+   * portal's tiers pay more discount than the workbook's own table, how far. Null when nothing differs.
+   */
+  async function installTierNotice(client: PoolClient, batchId: string) {
+    const settings = await getFridgeLogic(client);
+    const dandi = (await pricing.get('dandi_pricing')).payload as DandiPricingInput;
+    const master = portalInstallTiers(dandi.modes);
+    if (!master) return null;
+    const workbook = rulesOfBatch({ summary: await batchSummary(client, batchId) } as never).install
+      .discounts;
+    const rateAt = (tiers: { minimum: number; discount: number }[], qty: number) => {
+      let hit = tiers[0];
+      for (const t of tiers) if (qty >= t.minimum && (!hit || t.minimum >= hit.minimum)) hit = t;
+      return hit?.discount ?? 0;
+    };
+    const differs = master.some((t) => Math.abs(rateAt(workbook, t.minimum) - t.discount) > 1e-9);
+    if (!differs && settings.installTierBasis === 'invoice') return null;
+    const top = (tiers: { discount: number }[]) =>
+      Math.round(Math.max(0, ...tiers.map((t) => t.discount)) * 1000) / 10;
+    return {
+      basis: settings.installTierBasis,
+      differs,
+      workbookTop: top(workbook),
+      portalTop: top(master),
+      savedAt: settings.updatedAt,
+    };
+  }
+
   async function transportRules(query: Record<string, unknown>) {
     const month = Number(query.month) || null;
     const client = await pool.connect();
@@ -1540,6 +1578,7 @@ export function createRevenueDashboardService(pool: Pool) {
         workbookRule,
         ...bannerOf(preset, workbookRule),
         appliedToActive: stored.appliedBatchId === String(batch.id),
+        installTier: await installTierNotice(client, String(batch.id)),
         notRecalculated,
         period: month,
         totals: {
@@ -1920,7 +1959,7 @@ export function createRevenueDashboardService(pool: Pool) {
     if (!fridgeSettings.enabled) return null;
     const ctx = await fridgeContext(client, batchId, inputs);
     const rates = custom ?? ratesOf(base);
-    const inp = { ...inputs, repriceOlder: fridgeSettings.repriceOlder };
+    const inp = { ...inputs };
     const without = computeRevenue(inp, base, custom ? overlayRates(base, custom) : base).revenue;
     const withRule = fridgeRevenue(
       inp,
@@ -1992,7 +2031,8 @@ export function createRevenueDashboardService(pool: Pool) {
       const workbook = ratesOf(base);
       const dandi = (await pricing.get('dandi_pricing')).payload as DandiPricingInput;
       const masters = ratesFromMasters(dandi, base);
-      const fridgeLogic = await getFridgeLogic(client);
+      // "Older rows: Current rates" is retired (Archive): the Rate card always shows older rows as booked.
+      const fridgeLogic = { ...(await getFridgeLogic(client)), repriceOlder: false };
       const tot = await client.query<{ workbook: string; portal: string }>(
         `SELECT COALESCE(SUM(workbook_revenue), 0) AS workbook, COALESCE(SUM(revenue), 0) AS portal
            FROM revenue_lines WHERE batch_id = $1`,

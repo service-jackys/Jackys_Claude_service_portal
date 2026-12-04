@@ -60,7 +60,7 @@ export function createDandiPricingService(pool: Pool) {
     }
     const fridge = await pricing.fridgeLogic();
     const items = data.lines.map((line) => resolved.get(line.itemCode)!);
-    const result = priceDeliveryNote(engineMasterFromDandi(dandi, fridge), {
+    const result = priceDeliveryNote(engineMasterFromDandi(dandi, fridge, fridge.installTierBasis), {
       region: data.region,
       lines: data.lines.map((line, i) => ({
         qty: line.qty,

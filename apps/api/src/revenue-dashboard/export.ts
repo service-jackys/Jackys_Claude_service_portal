@@ -358,16 +358,16 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       (data.fridgeLogic.byLine.has(lid) || data.fridgeLogic.plugByLine.has(lid))
     )
       e.diffCause = data.fridgeLogic.byLine.has(lid) ? 'New fridge logic' : '13A/15A plug';
-    // Installation-only tiers read on the invoice total (modification #314): the rebuilt figure reads the
-    // line's own quantity, so the difference is the portal rule at work, not a pricing error.
+    // Installation-only tiers read the portal's way (modifications #314 and #368): the rebuilt figure reads the
+    // workbook's own tiers, so the difference is the portal rule at work, not a pricing error.
     else if (
-      data.installTierBasis === 'invoice' &&
+      data.installTierBasis &&
       line.jobType === 'CSIII' &&
       e.reconcileDiff !== null &&
       Math.abs(e.reconcileDiff) > 0.01 &&
       e.diffCause === 'Rate or quantity'
     )
-      e.diffCause = 'Installation-only invoice tier';
+      e.diffCause = 'Installation-only discount tier';
     return { line, pricing, e };
   });
 
@@ -414,8 +414,8 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     summary.addRow([
       'INSTALLATION-ONLY TIERS',
       data.installTierBasis === 'invoice'
-        ? 'Whole invoice (portal rule): every installation-only (CSIII) line gets the discount tier for the invoice\u2019s total installation units, the same as delivery + installation. Fridges follow the fridge logic and have no tier. The workbook reads each line on its own quantity; the difference is shown on the job sheets.'
-        : 'Each line on its own (master workbook rule): the discount tier is read on the line\u2019s own quantity.',
+        ? 'Whole note: every installation-only (CSIII) line gets the discount tier for the invoice\u2019s total installation units, read from the portal\u2019s own Installation Only tiers (Pricing Masters). Fridges follow the fridge logic and have no tier. The workbook\u2019s own table can stop lower; the difference is shown on the job sheets.'
+        : 'Each line on its own: the discount tier is read on the line\u2019s own quantity, from the portal\u2019s own Installation Only tiers (Pricing Masters). Fridges follow the fridge logic and have no tier. The difference from the workbook is shown on the job sheets.',
     ]);
     summary.getRow(first).getCell(2).alignment = { wrapText: true, vertical: 'top' };
   }

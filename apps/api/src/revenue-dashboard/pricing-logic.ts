@@ -120,6 +120,19 @@ export function applyPortalTiers(
   };
 }
 
+/**
+ * The portal's own Installation Only discount tiers (Pricing Masters), in the shape the pricing rules use. They
+ * decide installation-only discounts on both the job and the Revenue Dashboard (the one tier switch on the Rate
+ * card picks the quantity they are read on). Undefined when the master holds none.
+ */
+export function portalInstallTiers(modes: PortalTierModes | undefined): PricingMaster['discounts'] | undefined {
+  const tiers = modes?.install?.discounts;
+  if (!tiers?.length) return undefined;
+  return [...tiers]
+    .sort((a, b) => a.min - b.min)
+    .map((t) => ({ minimum: t.min, maximum: t.max, tier: t.label, discount: t.rate }));
+}
+
 /** The flat job rates and the tiers above the workbook's last row, both from the portal's D+I Admin Entry. */
 export function applyDandiMasters(
   rules: PricingRules,

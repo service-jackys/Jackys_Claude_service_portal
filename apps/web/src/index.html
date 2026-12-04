@@ -3684,6 +3684,88 @@
       .rc-v2 .tb-opt small {
         font-weight: 400;
       }
+      .rc-v2 .tb-switch {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .rc-v2 .tb-side {
+        flex: 1;
+        text-align: center;
+        padding: 10px 6px;
+        border-radius: 12px;
+      }
+      .rc-v2 .tb-side.tb-act {
+        background: var(--rc-tonal);
+      }
+      .rc-v2 .tb-side b {
+        display: block;
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      .rc-v2 .tb-side.tb-act b {
+        color: var(--rc-pri);
+      }
+      .rc-v2 .tb-side span {
+        display: block;
+        font-size: 1.35rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--muted);
+      }
+      .rc-v2 .tb-side.tb-act span {
+        color: var(--ink, #1d1b24);
+      }
+      .rc-v2 .tb-sw {
+        position: relative;
+        width: 68px;
+        height: 40px;
+        flex: none;
+        cursor: pointer;
+      }
+      .rc-v2 .tb-sw input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+        z-index: 1;
+      }
+      .rc-v2 .tb-sw i {
+        position: absolute;
+        inset: 0;
+        border-radius: 999px;
+        background: #d5dbe4;
+        transition: background 0.15s;
+      }
+      .rc-v2 .tb-sw i::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 2px 5px rgba(18, 35, 58, 0.28);
+        transition: left 0.15s;
+      }
+      .rc-v2 .tb-sw input:checked + i {
+        background: #34c759;
+      }
+      .rc-v2 .tb-sw input:checked + i::after {
+        left: 31px;
+      }
+      .rc-v2 .tb-sw input:focus-visible + i {
+        outline: 2px solid var(--rc-pri);
+        outline-offset: 2px;
+      }
+      .rc-v2 .tb-cap {
+        text-align: center;
+        color: var(--muted);
+      }
       .rc-v2 th.rc-chg {
         background: var(--rc-tonal);
         color: var(--rc-ontonal);

@@ -214,6 +214,12 @@ export interface RevenueInputs {
    */
   installTierBasis?: 'invoice' | 'line';
   /**
+   * The portal's own installation-only discount tiers (Pricing Masters > D+I Admin Entry, Installation Only).
+   * When given, every installation-only line is re-priced with these tiers: on the invoice's total installation
+   * units ('invoice') or on its own quantity ('line'). The workbook's figure is the starting point.
+   */
+  installTiers?: PricingRules['install']['discounts'];
+  /**
    * Modification #327: rebuild the labour of the older locked workbook rows (booked at older rates, for
    * example cookers at AED 80) with the current rates. Transport and quantities stay as they are.
    */
@@ -240,11 +246,21 @@ export function repriceAdjustments(lines: RateLine[], rules: PricingRules, skip?
 }
 
 /**
- * Per-line revenue difference when an installation-only line's discount tier is read on the invoice's
- * total installation units instead of its own quantity. Lines in `skip` (fridges priced by the fridge
- * logic, which has no tiers) are left alone.
+ * Per-line revenue difference when an installation-only line's discount tier is read the portal's way: on the
+ * invoice's total installation units ('invoice') or on the line's own quantity ('line'), with the portal's own
+ * tiers (`tiers`, the Installation Only pricing master) when given. The starting point is the tier the workbook
+ * itself applied. Lines in `skip` (fridges priced by the fridge logic, which has no tiers) are left alone.
  */
-export function installTierAdjustments(lines: RateLine[], rules: PricingRules, skip?: Set<string>) {
+export function installTierAdjustments(
+  lines: RateLine[],
+  rules: PricingRules,
+  skip?: Set<string>,
+  opts: { basis?: 'invoice' | 'line'; tiers?: PricingRules['install']['discounts'] } = {},
+) {
+  const basis = opts.basis ?? 'invoice';
+  const target: PricingRules = opts.tiers?.length
+    ? { ...rules, install: { ...rules.install, discounts: opts.tiers } }
+    : rules;
   const out = new Map<string, number>();
   const total = new Map<string, number>();
   for (const l of lines)
@@ -253,7 +269,9 @@ export function installTierAdjustments(lines: RateLine[], rules: PricingRules, s
   for (const l of lines) {
     if (l.jobType !== 'CSIII' || !l.pricing || !l.invDelNo || skip?.has(l.id)) continue;
     const invoiceQty = total.get(l.invDelNo) ?? l.qty;
-    if (invoiceQty === l.qty) continue;
+    const targetQty = basis === 'invoice' ? invoiceQty : l.qty;
+    // Nothing to move when the line is its own whole invoice and the tiers are the workbook's.
+    if (!opts.tiers?.length && targetQty === l.qty) continue;
     // The baseline is the tier the workbook itself applied to this row (its stated discount rate), which for an
     // invoice the workbook already read on its total is the total's tier, not the line's own quantity's.
     const wbRate = (l.pricing as { discountRate?: number | null }).discountRate;
@@ -265,9 +283,9 @@ export function installTierAdjustments(lines: RateLine[], rules: PricingRules, s
       ...toLike(l),
       ...(wbTier ? { tierQtyOverride: wbTier.minimum } : {}),
     }).labourAfterDiscount;
-    const whole = enrichLine(rules, {
+    const whole = enrichLine(target, {
       ...toLike(l),
-      tierQtyOverride: invoiceQty,
+      tierQtyOverride: targetQty,
     }).labourAfterDiscount;
     if (own !== null && whole !== null && Math.abs(whole - own) >= 0.005)
       out.set(l.id, money(whole - own));
@@ -305,8 +323,11 @@ export function computeRevenue(
   if (inputs.repriceOlder)
     for (const [id, delta] of repriceAdjustments(inputs.lines, base, opts.skipTier))
       out.set(id, money((out.get(id) ?? 0) + delta));
-  if (inputs.installTierBasis === 'invoice')
-    for (const [id, delta] of installTierAdjustments(inputs.lines, next, opts.skipTier))
+  if (inputs.installTierBasis)
+    for (const [id, delta] of installTierAdjustments(inputs.lines, next, opts.skipTier, {
+      basis: inputs.installTierBasis,
+      tiers: inputs.installTiers,
+    }))
       out.set(id, money((out.get(id) ?? 0) + delta));
   return { revenue: out, unmatched };
 }

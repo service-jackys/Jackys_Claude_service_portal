@@ -63,16 +63,23 @@ export type EngineMaster = {
   csidoFlat: number;
   /** The saved fridge and plug settings (Rate card / Pricing Masters). Absent or off = old logic. */
   fridge?: FridgeScenario & { enabled: boolean };
+  /**
+   * Installation-only discount tier basis (the one switch on the Rate card): 'invoice' reads the tier on the note's
+   * total installation units, 'line' on each line's own quantity. Both read the master's own tiers. Default 'invoice'.
+   */
+  installTierBasis?: 'invoice' | 'line';
 };
 
 /** The rate tables the engine needs, read from the D+I Admin Entry pricing master. */
 export function engineMasterFromDandi(
   dandi: DandiPricingInput,
   fridge?: FridgeScenario & { enabled: boolean },
+  installTierBasis?: 'invoice' | 'line',
 ): EngineMaster {
   const rates = masterRates(dandi, DEFAULT_PRICING_RULES);
   return {
     ...(fridge ? { fridge } : {}),
+    ...(installTierBasis ? { installTierBasis } : {}),
     deliveryInstall: rates.deliveryInstall,
     install: rates.install,
     transport: rates.transport,
@@ -342,7 +349,8 @@ export function priceDeliveryNote(
     }
 
     const side = line.type === 'CSIDI' ? master.deliveryInstall : master.install;
-    const tierQty = line.type === 'CSIDI' ? csidiQty : csiiiQty;
+    const eachLine = line.type === 'CSIII' && master.installTierBasis === 'line';
+    const tierQty = line.type === 'CSIDI' ? csidiQty : eachLine ? line.qty : csiiiQty;
     const cat = side.categories.find((c) => c.category === line.pricingCategory) as CategoryRate;
     const tier = discountFor(side.discounts, tierQty);
     const batch = tierQty > 1;
@@ -381,7 +389,7 @@ export function priceDeliveryNote(
       revenue: round2(labour + transport),
       note: fridge
         ? `${fridge.rule} (${fridge.litres} L). ${reason}`
-        : `${batch ? 'Batch' : 'Standard'} rate ${baseRate} (${tierQty} unit${tierQty === 1 ? '' : 's'} on the note), ${tier.discount * 100}% discount (${tier.tier}). ${reason}`,
+        : `${batch ? 'Batch' : 'Standard'} rate ${baseRate} (${tierQty} unit${tierQty === 1 ? '' : 's'} on ${eachLine ? 'this line' : 'the note'}), ${tier.discount * 100}% discount (${tier.tier}). ${reason}`,
       ...(fridge ? { litres: fridge.litres } : {}),
     };
   });
