@@ -227,8 +227,8 @@ test.describe('quotation units, charges and VAT', () => {
     await page.getByRole('button', { name: 'Paste or scan S/Ns' }).click();
     await page.locator('#qtcPastePanel textarea').fill('SN-1\nSN-2\nSN-3');
     await page.getByRole('button', { name: 'Fill the units' }).click();
-    await expect(page.locator('#qtcUnits .q-unit-row').nth(1)).toContainText('S/N SN-2');
-    await expect(page.locator('#qtcUnits .q-unit-row').nth(3)).toContainText('no S/N yet');
+    await expect(page.locator('#qtcUnits .q-unit-row').nth(1)).toContainText('SN-2');
+    await expect(page.locator('#qtcUnits .q-unit-row').nth(3)).toContainText('S/N missing');
     // Edit opens the full unit card with every field; Collapse closes it again.
     await page
       .locator('#qtcUnits .q-unit-row')
