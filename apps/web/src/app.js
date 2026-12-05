@@ -24408,6 +24408,9 @@ ${bodyHtml}
     } else if (type === 'job_card') {
       setWorkspaceMode('job-cards');
       loadJobCardDetail(id);
+    } else if (type === 'di_job') {
+      pendingDiJobId = String(id);
+      setWorkspaceMode('delivery-install');
     } else if (CALCULATOR_RECORDS[type]) {
       openCalculatorRecord(type, id);
     }

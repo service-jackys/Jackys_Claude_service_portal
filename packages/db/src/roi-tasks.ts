@@ -24,7 +24,14 @@ export type RoiTaskRecord = {
 };
 
 export type RoiTaskRecordLink = {
-  type: 'quotation' | 'inspection' | 'job_card' | 'amc_contract' | 'thomson_sale' | 'vas_sale';
+  type:
+    | 'quotation'
+    | 'inspection'
+    | 'job_card'
+    | 'amc_contract'
+    | 'thomson_sale'
+    | 'vas_sale'
+    | 'di_job';
   id: string;
 };
 
@@ -61,6 +68,10 @@ const recordSpecs = {
     sql: `SELECT vas_sale_reference AS reference, customer_name AS customer
             FROM vas_sales WHERE id = $1`,
     permission: 'vas_sale.read',
+  },
+  di_job: {
+    sql: `SELECT reference, customer_name AS customer FROM di_jobs WHERE id = $1`,
+    permission: 'di_jobs.read',
   },
 } as const;
 

@@ -2236,6 +2236,7 @@ export const roiTaskRecordTypes = [
   'amc_contract',
   'thomson_sale',
   'vas_sale',
+  'di_job',
 ] as const;
 export const roiTaskPriorities = ['low', 'medium', 'high', 'urgent'] as const;
 

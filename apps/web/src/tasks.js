@@ -255,6 +255,12 @@
         section: 'Quote calculators',
         permission: 'vas_sale.read',
       },
+      di_job: {
+        label: 'D+I job',
+        longLabel: 'Delivery & Installation',
+        section: 'Service desk',
+        permission: 'di_jobs.read',
+      },
     };
     const recordName = (type) => RECORD_META[type].longLabel || RECORD_META[type].label;
     function recordChip(t) {
@@ -1157,6 +1163,27 @@
         customer: (r) => r.customerName,
         note: (r) => r.vasProduct || '',
       },
+      // Delivery & Installation jobs (modification #370): follow up a D+I job. Cancelled jobs are not offered.
+      di_job: {
+        path: '/api/di-jobs',
+        key: 'jobs',
+        ref: 'reference',
+        customer: (r) =>
+          r.customerName ||
+          ((r.customers || []).length > 1
+            ? 'Clubbed: ' + r.customers.join(', ')
+            : (r.customers || [])[0]),
+        note: (r) =>
+          [
+            r.deliveryNoteRef ? 'DN ' + r.deliveryNoteRef : '',
+            r.status || '',
+            String(r.serviceDate || '').slice(0, 10),
+          ]
+            .filter(Boolean)
+            .join(' \u00B7 '),
+        keep: (r) => r.status !== 'Cancelled',
+        pageSize: 20,
+      },
     });
     function recordTypesAllowed() {
       return Object.keys(RECORD_META).filter(
@@ -1293,11 +1320,11 @@
       pk.error = '';
       drawPicker(true);
       try {
-        const params = new URLSearchParams({ page: '1', pageSize: '8' });
+        const params = new URLSearchParams({ page: '1', pageSize: String(source.pageSize || 8) });
         if (pk.q.trim()) params.set('search', pk.q.trim());
         const result = await deps.apiRequest(source.path + '?' + params);
         if (st.picker !== pk || seq !== pk.seq) return;
-        pk.rows = result[source.key] || [];
+        pk.rows = (result[source.key] || []).filter(source.keep || (() => true)).slice(0, 8);
       } catch (error) {
         if (st.picker !== pk || seq !== pk.seq) return;
         pk.rows = [];
