@@ -22,6 +22,9 @@ test('the installation-only discount note shows in full on Overview, as a chip o
             'revenue_dashboard.tab_explorer',
             'revenue_dashboard.tab_reports',
             'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
           ],
         },
       });
@@ -47,7 +50,14 @@ test('the installation-only discount note shows in full on Overview, as a chip o
         batch: { fileName: 'master.xlsm', uploadedAt: '2026-12-04T08:00:00Z' },
         summary: {
           totals: { jobs: 5, qty: 7, revenue: 4321, workbookRevenue: 4500 },
-          options: { years: [2026], months: [], weeks: [], jobTypes: [], channels: [], costStatuses: [] },
+          options: {
+            years: [2026],
+            months: [],
+            weeks: [],
+            jobTypes: [],
+            channels: [],
+            costStatuses: [],
+          },
           monthly: [],
           rates: [],
         },

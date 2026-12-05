@@ -841,6 +841,8 @@
     });
     if (canChat && window.JdChat) getChatUi().startBadge();
     else if (chatUi) chatUi.stopBadge();
+    document.body.classList.toggle('no-notes', !hasPermission('notes.read'));
+    stampNoteTips();
     $('#rateCardNav').hidden = !hasPermission('rate_card.view');
     $('#activityLogNav').hidden = !hasPermission('audit.read');
     $('#rolesNav').hidden = !hasPermission('admin.users');
@@ -26766,7 +26768,7 @@ ${bodyHtml}
         '</tr></thead><tbody>' +
         rows +
         '</tbody></table></div>' +
-        '<p class="form-note">Revenue = labour + transport. Labour = units \u00d7 net rate; for fridges the whole size group (400 L and under / over 400 L) is priced together: the market rate only when the fridge is the only unit on the note, otherwise 1 to 10 at the base rate, units above 10 at the second tier, and over 400 L at the special rate. A 13A/15A plug (REPAIR-MATERIAL) is the plug amount \u00d7 quantity. Rates come from Pricing Masters.</p></details>'
+        '<p class="form-note note-admin">Revenue = labour + transport. Labour = units \u00d7 net rate; for fridges the whole size group (400 L and under / over 400 L) is priced together: the market rate only when the fridge is the only unit on the note, otherwise 1 to 10 at the base rate, units above 10 at the second tier, and over 400 L at the special rate. A 13A/15A plug (REPAIR-MATERIAL) is the plug amount \u00d7 quantity. Rates come from Pricing Masters.</p></details>'
       );
     }
 
@@ -26950,8 +26952,8 @@ ${bodyHtml}
         if (!completed) html += tripNoteHtml(source.tripNote);
         if (!completed) html += breakdownHtml(source);
         html += completed
-          ? '<p class="form-note">These figures were frozen when the job was completed. Billing may charge less transport where the daily trip cap applies.</p>'
-          : '<p class="form-note">Recalculated on every change from the Delivery + Installation pricing master. Figures freeze when you complete the job.</p>';
+          ? '<p class="form-note note-admin">These figures were frozen when the job was completed. Billing may charge less transport where the daily trip cap applies.</p>'
+          : '<p class="form-note note-admin">Recalculated on every change from the Delivery + Installation pricing master. Figures freeze when you complete the job.</p>';
       }
       box.innerHTML = html;
     }
@@ -28075,7 +28077,7 @@ ${bodyHtml}
             cmp.notes.map((n) => '<li>' + escapeHtml(n) + '</li>').join('') +
             '</ul>'
           : '') +
-        '<p class="form-note">To check by hand: Net rate = the larger of the minimum rate and base rate × (1 − discount); Labour = net rate × quantity; Delivery + Installation revenue = labour + the transport charged once for the note; Delivery only = one charge for the note (flat, or regional transport when the note also has Delivery + Installation units).</p>'
+        '<p class="form-note note-admin">To check by hand: Net rate = the larger of the minimum rate and base rate × (1 − discount); Labour = net rate × quantity; Delivery + Installation revenue = labour + the transport charged once for the note; Delivery only = one charge for the note (flat, or regional transport when the note also has Delivery + Installation units).</p>'
       );
     }
 
@@ -31563,7 +31565,7 @@ ${bodyHtml}
     if (!info?.summary || !Array.isArray(info.summary.byJobType)) return '';
     const t = info.summary.byJobType.find((x) => x.key === 'TRANSPORT');
     return (
-      '<p class="form-note rd-pad">Includes transport (trip charges) of \u20C3 ' +
+      '<p class="form-note rd-pad note-admin">Includes transport (trip charges) of \u20C3 ' +
       rdMoney(t?.current || 0) +
       ' for the whole upload under the active transport rules (' +
       escapeHtml(info.label) +
@@ -31594,7 +31596,7 @@ ${bodyHtml}
     // from the workbook, for management reading the dashboard.
     // Shown only where it is needed: the full note on Overview, a one-line chip with a tooltip on Explorer and
     // Reports, nothing on the other tabs (the Rate card has its own switch box).
-    if (data.installTier && (tabKey === 'overview' || tabKey === 'explorer' || tabKey === 'reports')) {
+    if (data.installTier && hasPermission('notes.read') && (tabKey === 'overview' || tabKey === 'explorer' || tabKey === 'reports')) {
       const t = data.installTier;
       const when = t.savedAt ? new Date(t.savedAt).toLocaleDateString('en-GB') : '';
       const full = tabKey === 'overview';
@@ -31735,7 +31737,7 @@ ${bodyHtml}
         '</td><td class="num">' +
         (sum.change ? money(sum.change) : '&ndash;') +
         '</td></tr></tbody></table></div>' +
-        '<p class="form-note">Transport is shown on its own line (taken out of the CSIDI and CSIDO lines). ' +
+        '<p class="form-note note-admin">Transport is shown on its own line (taken out of the CSIDI and CSIDO lines). ' +
         sum.tripsNotCharged +
         ' installation trip(s) not charged on ' +
         sum.daysOverCap +
@@ -32076,7 +32078,7 @@ ${bodyHtml}
         .join('') +
       '</tbody></table></div>';
     host.innerHTML =
-      '<div class="rc-bar" style="background:#FFF6DC;border-color:#E5C766"><div class="rc-bar-main"><b>Scenario test: nothing here changes your dashboard.</b><span class="rc-sub">It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
+      '<div class="rc-bar note-admin" style="background:#FFF6DC;border-color:#E5C766"><div class="rc-bar-main"><b>Scenario test: nothing here changes your dashboard.</b><span class="rc-sub">It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
       '<div class="sc-top"><div class="rc-box">' +
       '<div class="rc-box-head"><b>Fridge 400 L and under</b><span>both CSIDI and CSIII</span></div><table class="rc-t"><thead><tr><th>Rule</th><th class="rc-num">AED per unit</th></tr></thead><tbody>' +
       '<tr><td>1 unit</td><td class="rc-num">market rate (from the tables below)</td></tr>' +
@@ -32101,7 +32103,7 @@ ${bodyHtml}
       '<div class="rc-stack">' +
       MODES.map(rateTable).join('') +
       '</div></div>' +
-      '<p class="form-note">Volume discount tiers, job-type rates and transport stay as in the live logic. Washing machines, cookers and every other category keep today&rsquo;s logic with these rates.</p>' +
+      '<p class="form-note note-admin">Volume discount tiers, job-type rates and transport stay as in the live logic. Washing machines, cookers and every other category keep today&rsquo;s logic with these rates.</p>' +
       '<div class="rc-bar-btns"><button type="button" class="button" data-sc-run>Run scenario</button> <button type="button" class="button button-outline" data-sc-reset>Reset to live rates</button> <button type="button" class="button button-outline" data-sc-export disabled>Export comparison (.xlsx)</button> <span class="form-note" data-sc-msg></span></div>' +
       '<div data-sc-results></div>';
     const msg = host.querySelector('[data-sc-msg]');
@@ -32640,7 +32642,7 @@ ${bodyHtml}
           (te ? rdMoney2(te.line) : '') +
           '</span></div></div>' +
           (te
-            ? '<small class="tb-cap">Installation-only revenue in this workbook (' +
+            ? '<small class="tb-cap note-admin">Installation-only revenue in this workbook (' +
               te.lines +
               ' lines) under each choice. Workbook figure ' +
               rdMoney2(te.workbook) +
@@ -32648,7 +32650,7 @@ ${bodyHtml}
               te.differing +
               ' lines differ between the two choices.</small>'
             : '') +
-          '<div class="rc-expl" data-tb-info>' +
+          '<div class="rc-expl note-admin" data-tb-info>' +
           (eachLineOn
             ? '<b>Each line on its own.</b> Each line’s tier follows its own quantity. The dashboard re-prices installation-only lines from the Pricing Masters, so earlier months can differ from the workbook.'
             : '<b>Whole note.</b> The tier is read on the note’s total installation units, with the portal’s own tiers (Pricing Masters). Switch on to read each line on its own quantity instead.') +
@@ -32772,7 +32774,7 @@ ${bodyHtml}
         '</div>';
       if (editing)
         html +=
-          '<p class="form-note">Changed cells are highlighted with the workbook value struck through. Only rates change: every revenue rule (discount tiers, transport trips and cap, once-per-invoice charges, which lines count) stays exactly as it is.</p>';
+          '<p class="form-note note-admin">Changed cells are highlighted with the workbook value struck through. Only rates change: every revenue rule (discount tiers, transport trips and cap, once-per-invoice charges, which lines count) stays exactly as it is.</p>';
       if (imp && data.active && !editing) html += '<!--SEC:impact-->';
       if (imp && data.active && !editing) {
         const diffCell = (v) =>
@@ -32842,7 +32844,7 @@ ${bodyHtml}
                   '</tr>',
               )
               .join('') +
-            '</tbody></table><p class="form-note">When several rates change together the total can differ slightly from the sum of these rows, because they overlap on the same jobs.</p></div>';
+            '</tbody></table><p class="form-note note-admin">When several rates change together the total can differ slightly from the sum of these rows, because they overlap on the same jobs.</p></div>';
         if (Array.isArray(imp.byPerson) && imp.byPerson.length)
           html +=
             '<div class="rc-box"><div class="rc-box-head"><b>Effect by salesperson</b><span>' +
@@ -34535,7 +34537,8 @@ ${bodyHtml}
     const shownTabs = allowedTabs.length
       ? [
           ...allowedTabs,
-          ...(allowedTabs.includes('logic') ? ['rates', 'scenario'] : []),
+          ...(hasPermission('revenue_dashboard.tab_rate_card') ? ['rates'] : []),
+          ...(hasPermission('revenue_dashboard.tab_scenario') ? ['scenario'] : []),
           'transport',
         ]
       : [];
@@ -35831,7 +35834,7 @@ ${bodyHtml}
       reportBody.innerHTML = m.rows.length
         ? rdSection(
             'CSIJO split &mdash; original invoice vs channel-billed, by month',
-            '<p class="form-note rd-pad">Both are CSIJO (Non-Warranty Repairs). The split is a label: it does not change any revenue figure.</p>' +
+            '<p class="form-note rd-pad note-admin">Both are CSIJO (Non-Warranty Repairs). The split is a label: it does not change any revenue figure.</p>' +
               table(m, 'Month'),
             'Non-Warranty Repairs',
           ) + rdSection('CSIJO by sales channel', table(ch, 'Sales channel'))
@@ -37387,7 +37390,7 @@ ${bodyHtml}
         : '';
 
       const footNote =
-        '<p class="form-note rl-foot">Revenue everywhere in the portal is the workbook figure, not an ERP posting. Rates, tiers and charges on this page are read from the workbook’s pricing sheets, so they change when a new workbook is uploaded.</p>';
+        '<p class="form-note rl-foot note-admin">Revenue everywhere in the portal is the workbook figure, not an ERP posting. Rates, tiers and charges on this page are read from the workbook’s pricing sheets, so they change when a new workbook is uploaded.</p>';
       if (ratesOnly) {
         body.innerHTML =
           '<div class="rl-hero rl-hero-slim"><div><h2>Rate card</h2><p>The rates, volume discounts and once-per-invoice charges read from the uploaded master workbook, and how the workbook compares with these rules.</p></div><div class="rl-hero-meta"><span class="rl-chip muted">' +
@@ -37590,10 +37593,10 @@ ${bodyHtml}
               )
               .join('') +
             '</div>'
-          : '<p class="form-note">This workbook uses the earlier per-line rules. The rates below are read from it; the Revenue Logic sheet of the Excel export lists the detail.</p>') +
+          : '<p class="form-note note-admin">This workbook uses the earlier per-line rules. The rates below are read from it; the Revenue Logic sheet of the Excel export lists the detail.</p>') +
         rdSection(zeroTitle, zeroHtml) +
         exampleHtml +
-        '<p class="form-note rl-foot">The rate card (job-type rates, volume discounts, delivery + installation and installation-only rates, once-per-invoice charges) and the workbook check are on the Rate card tab.</p>';
+        '<p class="form-note rl-foot note-admin">The rate card (job-type rates, volume discounts, delivery + installation and installation-only rates, once-per-invoice charges) and the workbook check are on the Rate card tab.</p>';
 
       // ---- Worked example: filters -> invoice picker -> calculation; or paste.
       const liveRoot = body.querySelector('[data-rl-out]');
@@ -37627,7 +37630,7 @@ ${bodyHtml}
           csijoPanel.innerHTML = cs.jobs
             ? '<div class="rl-csijo-head"><span>CSIJO &mdash; Non-Warranty Repairs: two ways a job is valued</span></div>' +
               rdCsijoCards(cs) +
-              '<p class="form-note rl-csijo-note"><strong>Original invoice:</strong> the ERP carries an actual job value above 0, so revenue is that value (sales channel 3PTY for GEMS, Westminster and Winchester customers; otherwise the remarks decide). <strong>Channel-billed:</strong> the ERP value is 0, so revenue is the rate-card rate &times; quantity, or the flat BER / RWR charge, billed to HAA or INS. Both are the same job type. The split is a label only: it does not change any revenue figure, so totals still match the workbook.</p>'
+              '<p class="form-note rl-csijo-note note-admin"><strong>Original invoice:</strong> the ERP carries an actual job value above 0, so revenue is that value (sales channel 3PTY for GEMS, Westminster and Winchester customers; otherwise the remarks decide). <strong>Channel-billed:</strong> the ERP value is 0, so revenue is the rate-card rate &times; quantity, or the flat BER / RWR charge, billed to HAA or INS. Both are the same job type. The split is a label only: it does not change any revenue figure, so totals still match the workbook.</p>'
             : '<p class="form-note rd-pad">No CSIJO jobs for the period chosen above.</p>';
           csijoPanel.hidden = false;
         } catch {
@@ -39164,6 +39167,29 @@ ${bodyHtml}
       return null;
     return { body, head, rows };
   }
+  // Explanatory notes are for Admin and roles with notes.read (modification #372). Everyone else gets a small (i)
+  // where the note was, whose tooltip is the note's first sentence only.
+  let noteTipTimer = null;
+  function stampNoteTips() {
+    if (!document.body.classList.contains('no-notes')) return;
+    document.querySelectorAll('.note-admin:not([data-ni])').forEach((el) => {
+      el.dataset.ni = '1';
+      if (!el.parentNode) return;
+      const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const first = (text.split(/(?<=[.!?])\s/)[0] || '').slice(0, 160);
+      const icon = document.createElement('span');
+      icon.className = 'note-i';
+      icon.tabIndex = 0;
+      icon.title = first + ' Ask an administrator for the full explanation.';
+      icon.textContent = 'i';
+      el.parentNode.insertBefore(icon, el);
+    });
+  }
+  new MutationObserver(() => {
+    clearTimeout(noteTipTimer);
+    noteTipTimer = setTimeout(stampNoteTips, 120);
+  }).observe(document.body, { childList: true, subtree: true });
+
   function markSortableTables() {
     document.querySelectorAll('table').forEach((table) => {
       const info = sortableRows(table);

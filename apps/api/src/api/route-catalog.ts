@@ -898,7 +898,11 @@ export function createRouteCatalog(
         'importTasks',
       ]);
   const revenueDashboardHandlers = pool
-    ? createRevenueDashboardHandlers(createRevenueDashboardService(pool), requirePermission)
+    ? createRevenueDashboardHandlers(
+        createRevenueDashboardService(pool),
+        requirePermission,
+        requireAnyPermission,
+      )
     : {
         importWorkbook: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>

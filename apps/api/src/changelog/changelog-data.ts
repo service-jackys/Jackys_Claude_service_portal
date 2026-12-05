@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 372,
+    "title": "Notes for Admin only; Rate card and Scenario test get their own permissions",
+    "area": "Permissions",
+    "date": "2026-12-05",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Users should see a clean portal. The long explanatory notes are for Admin and for roles Admin chooses; tooltips stay for day-to-day work.",
+    "changes": [
+      "New permission notes.read (\"See the explanatory notes and banners\"). Admin has it; no other role until you tick it. Without it the long notes are hidden and a small (i) takes their place, whose tooltip is the note's first sentence plus…",
+      "Notes covered: the installation-only discount note and chip (Overview, Explorer, Reports), the Rate card switch caption and explanation, the Rate card changed-cells notes, the Scenario test notes, the Logic applied footnotes and CSIJO…",
+      "New tab permissions revenue_dashboard.tab_rate_card and revenue_dashboard.tab_scenario. Both are Admin only from day one; roles that could open Logic applied no longer see Rate card or Scenario test until you tick them. The Rate card tab…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 371,
     "title": "Rate card: the installation-only switch box matches the approved mockup",
     "area": "Pricing & rates",

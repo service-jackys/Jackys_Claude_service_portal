@@ -17,7 +17,12 @@ const upload = multer({
 export function createRevenueDashboardHandlers(
   service: RevenueDashboardService,
   requirePermission: (permission: string) => RequestHandler,
+  requireAnyPermission?: (permissions: string[]) => RequestHandler,
 ): Record<string, RequestHandler[]> {
+  // The Rate card tab (its own permission) reads the same rules as Logic applied (modification #372).
+  const logicOrRateCard = requireAnyPermission
+    ? requireAnyPermission(['revenue_dashboard.tab_logic', 'revenue_dashboard.tab_rate_card'])
+    : requirePermission('revenue_dashboard.tab_logic');
   return {
     importWorkbook: [
       requirePermission('revenue_dashboard.write'),
@@ -183,7 +188,7 @@ export function createRevenueDashboardHandlers(
       },
     ],
     logic: [
-      requirePermission('revenue_dashboard.tab_logic'),
+      logicOrRateCard,
       async (_request, response, next) => {
         try {
           response.json(await service.logic());
@@ -225,7 +230,7 @@ export function createRevenueDashboardHandlers(
       },
     ],
     logicInvoices: [
-      requirePermission('revenue_dashboard.tab_logic'),
+      logicOrRateCard,
       async (request, response, next) => {
         try {
           response.json(await service.logicInvoices(request.query));
@@ -381,7 +386,7 @@ export function createRevenueDashboardHandlers(
       },
     ],
     scenarioDefaults: [
-      requirePermission('revenue_dashboard.read'),
+      requirePermission('revenue_dashboard.tab_scenario'),
       async (_request, response, next) => {
         try {
           response.json(await service.scenarioDefaults());
@@ -395,7 +400,7 @@ export function createRevenueDashboardHandlers(
       },
     ],
     scenarioRun: [
-      requirePermission('revenue_dashboard.read'),
+      requirePermission('revenue_dashboard.tab_scenario'),
       async (request, response, next) => {
         try {
           response.json(await service.scenarioRun(request.body));
@@ -410,6 +415,7 @@ export function createRevenueDashboardHandlers(
     ],
     scenarioExport: [
       requirePermission('revenue_dashboard.export'),
+      requirePermission('revenue_dashboard.tab_scenario'),
       async (request, response, next) => {
         try {
           const auth = response.locals.auth as ApplicationAuth;
@@ -432,7 +438,7 @@ export function createRevenueDashboardHandlers(
       },
     ],
     logicExample: [
-      requirePermission('revenue_dashboard.tab_logic'),
+      logicOrRateCard,
       async (request, response, next) => {
         try {
           response.json(await service.logicExample(request.query));
