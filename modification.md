@@ -5205,6 +5205,30 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #371 — Rate card: the installation-only switch box matches the approved mockup
+
+- **Date:** 2026-12-05
+- **Status:** Code complete — pull and hard-refresh. Front end only.
+- **Scope:** Revenue Dashboard > Rate card > Portal overrides, the Installation-only discount box from #368.
+
+**Why.** The box built in #368 did not look like the mockup you approved: the highlighted side touched the edge of the card, the explanation sat in a grey block and Save was a plain grey button.
+
+**What changed.** Purple outline on the box, padding around the Whole note / switch / Each line row, the explanation in a light bordered card, and Save as the purple primary button, as in the approved board. No figures or behaviour changed.
+
+## Modification #370 — Tasks: follow up a Delivery & Installation job
+
+- **Date:** 2026-12-05
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API, hard-refresh.
+- **Scope:** Tasks > "Add a task from a record".
+
+**Why.** Service desk only offered Job card, so a Delivery & Installation job could not be followed up from Tasks.
+
+**What changed.** Service desk now has two record types: Job card and **Delivery & Installation**. Search finds D+I jobs by job number, delivery note, invoice, CSOSC, customer or salesman; each result shows the delivery note, status and service date, and cancelled jobs are not offered. The task keeps an indigo **D+I job** chip with the job number and customer; clicking it opens the job on the Delivery & Installation page. Only users with `di_jobs.read` see the new record type. Existing tasks are unchanged.
+
+**Behind the scenes.** Migration 117 widens `roi_tasks_record_type_check` to include `di_job`; the record type list in the contracts, the record lookup in `packages/db/src/roi-tasks.ts`, `apps/web/src/tasks.js` and the open-record link in `apps/web/src/app.js`.
+
+**Tests.** tests/integration/roi-task-di-job.test.ts (link, label, list by record, permission, unknown job); tests/e2e/task-record-link.spec.ts (new case for the picker, cancelled hidden, row text, task title).
+
 ## Modification #369 — Revenue Dashboard: the installation-only discount note shows only where it is needed
 
 - **Date:** 2026-12-04

@@ -15,6 +15,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 371,
+    "title": "Rate card: the installation-only switch box matches the approved mockup",
+    "area": "Pricing & rates",
+    "date": "2026-12-05",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The box built in #368 did not look like the mockup you approved: the highlighted side touched the edge of the card, the explanation sat in a grey block and Save was a plain grey button.",
+    "changes": [
+      "What changed: Purple outline on the box, padding around the Whole note / switch / Each line row, the explanation in a light bordered card, and Save as the purple primary button, as in the approved board. No figures or behaviour changed."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
+    "id": 370,
+    "title": "Tasks: follow up a Delivery & Installation job",
+    "area": "Tasks",
+    "date": "2026-12-05",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service desk only offered Job card, so a Delivery & Installation job could not be followed up from Tasks.",
+    "changes": [
+      "What changed: Service desk now has two record types: Job card and Delivery & Installation. Search finds D+I jobs by job number, delivery note, invoice, CSOSC, customer or salesman; each result shows the delivery note, status and service…",
+      "Behind the scenes: Migration 117 widens roi_tasks_record_type_check to include di_job; the record type list in the contracts, the record lookup in packages/db/src/roi-tasks.ts, apps/web/src/tasks.js and the open-record link in…",
+      "Tests: tests/integration/roi-task-di-job.test.ts (link, label, list by record, permission, unknown job); tests/e2e/task-record-link.spec.ts (new case for the picker, cancelled hidden, row text, task title)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 369,
     "title": "Revenue Dashboard: the installation-only discount note shows only where it is needed",
     "area": "Revenue",

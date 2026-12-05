@@ -204,3 +204,66 @@ test('Quote calculators section follows up an issued Thomson quote', async ({ pa
   await chip.click();
   await expect.poll(() => requested.includes('/api/thomson-sales/9')).toBe(true);
 });
+
+test('Service desk offers Delivery & Installation jobs, hides cancelled ones, and needs di_jobs.read', async ({
+  page,
+}) => {
+  let permissions = ['tasks.use', 'service_job_card.read', 'di_jobs.read'];
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const json = (body: unknown) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname === '/api/auth/login') return json({ token: 'test-token' });
+    if (url.pathname === '/api/auth/me') {
+      return json({
+        user: {
+          name: 'Vysakh Raju',
+          email: 'finance@jackys.com',
+          role: 'staff',
+          permissions,
+        },
+      });
+    }
+    if (url.pathname === '/api/roi/tasks') return json({ tasks: [], owners: [] });
+    if (url.pathname === '/api/di-jobs') {
+      return json({
+        total: 2,
+        jobs: [
+          {
+            id: '41',
+            reference: 'DIJ-2026-00412',
+            customerName: 'GEMS Founders School',
+            deliveryNoteRef: '16101592',
+            status: 'Cancelled',
+            serviceDate: '2026-12-03',
+          },
+          {
+            id: '42',
+            reference: 'DIJ-2026-00415',
+            customerName: 'Al Futtaim Residences',
+            deliveryNoteRef: '16101601',
+            status: 'Completed',
+            serviceDate: '2026-12-04',
+          },
+        ],
+      });
+    }
+    return json({});
+  });
+  await page.goto('/portal/');
+  await page.locator('#loginEmail').fill('finance@jackys.com');
+  await page.locator('#loginPassword').fill('a-long-test-password');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.locator('#tasksNav').dispatchEvent('click');
+  await page.locator('[data-tk-from-record]').click();
+  await page.locator('[data-pk-section="Service desk"]').click();
+  await expect(page.locator('[data-pk-type]')).toHaveText(['Job card', 'Delivery & Installation']);
+  await page.locator('[data-pk-type="di_job"]').click();
+  // The cancelled job is not offered; the completed one shows its delivery note, status and date.
+  await expect(page.locator('.tk-pk-row')).toHaveCount(1);
+  await expect(page.locator('.tk-pk-row')).toContainText('DN 16101601 · Completed · 2026-12-04');
+  await page.locator('.tk-pk-row').first().click();
+  await expect(page.locator('#tkTitle')).toHaveValue(
+    'Follow up: DIJ-2026-00415 · Al Futtaim Residences',
+  );
+});
