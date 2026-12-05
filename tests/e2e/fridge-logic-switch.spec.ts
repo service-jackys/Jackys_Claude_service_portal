@@ -295,11 +295,9 @@ test('Rate card saves the installation-only discount switch and keeps the fridge
   await expect(box.getByText('Installation-only discount')).toBeVisible();
   await expect(box.getByText('8,060.75')).toBeVisible();
   await expect(box.getByText('8,561.75')).toBeVisible();
-  await expect(box.locator('[data-tb-switch]')).not.toBeChecked();
-  await expect(box.getByText(/Whole note\. The tier is read on the note/)).toBeVisible();
-  await box.locator('.tb-sw').click();
-  await expect(box.locator('[data-tb-switch]')).toBeChecked();
-  await expect(box.getByText(/Each line on its own\./)).toBeVisible();
+  await expect(box.locator('[data-tb-radio][value="invoice"]')).toBeChecked();
+  await box.locator('[data-tb-radio][value="line"]').check();
+  await expect(box.locator('.tb-row.tb-act')).toContainText('Each line on its own');
   await box.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText(/Installation-only discount saved \(each line\)/)).toBeVisible();
   expect(saves[0]).toMatchObject({

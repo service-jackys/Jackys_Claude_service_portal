@@ -5205,6 +5205,27 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #373 — Compact, professional Revenue Dashboard (Rate card, Scenario test, Transport rules)
+
+- **Date:** 2026-12-05
+- **Status:** Code complete — pull, hard-refresh. No migration, no API restart (front end only).
+- **Scope:** Service Revenue Dashboard: Rate card (header, Portal overrides, Fridge pricing), Scenario test, Transport rules.
+
+**Why.** The Portal overrides box and the Rate card header were tall and bulky. These are the options you approved on the mockup board.
+
+**What changed.**
+- **Installation-only discount** is now a small finance table (Option C): two radio rows, Whole note and Each line on its own, with revenue and the difference against the workbook, and one Save button. The iPhone switch is gone; the saved setting and every figure are the same.
+- **Rate card header** (Option B): slim lock bar, five small figure tiles, and the three sub-tabs as one small switcher. The button is now "Apply" with a tooltip: it applies the rates to Pricing Masters once you confirm.
+- **Fridge pricing:** Workbook, Portal and Difference sit in one row under the rule table.
+- **Scenario test:** one slim banner line "Test only: nothing here changes your dashboard" with an (i) tooltip; smaller buttons, Run scenario in purple.
+- **Transport rules:** three switch rows with the help in an (i) tooltip (Admin and notes.read also see a one-line summary).
+
+**Not changed.** The six shared style changes on the other tabs wait for your decision. Figures, rules and permissions are untouched.
+
+**Behind the scenes.** Front end only (app.js, index.html). The e2e test for the discount now uses the radio rows.
+
+---
+
 ## Modification #372 — Notes for Admin only; Rate card and Scenario test get their own permissions
 
 - **Date:** 2026-12-05

@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 373,
+    "title": "Compact, professional Revenue Dashboard (Rate card, Scenario test, Transport rules)",
+    "area": "Revenue",
+    "date": "2026-12-05",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The Portal overrides box and the Rate card header were tall and bulky. These are the options you approved on the mockup board.",
+    "changes": [
+      "Installation-only discount is now a small finance table (Option C): two radio rows, Whole note and Each line on its own, with revenue and the difference against the workbook, and one Save button. The iPhone switch is gone; the saved…",
+      "Rate card header (Option B): slim lock bar, five small figure tiles, and the three sub-tabs as one small switcher. The button is now \"Apply\" with a tooltip: it applies the rates to Pricing Masters once you confirm.",
+      "Fridge pricing: Workbook, Portal and Difference sit in one row under the rule table.",
+      "Scenario test: one slim banner line \"Test only: nothing here changes your dashboard\" with an (i) tooltip; smaller buttons, Run scenario in purple.",
+      "Transport rules: three switch rows with the help in an (i) tooltip (Admin and notes.read also see a one-line summary)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 372,
     "title": "Notes for Admin only; Rate card and Scenario test get their own permissions",
     "area": "Permissions",
