@@ -3732,10 +3732,36 @@
       .rd-tier-chip:focus .rd-tier-pop {
         display: block;
       }
+      .rc-v2 [data-tb-box] {
+        border: 2px solid var(--rc-pri);
+      }
       .rc-v2 .tb-switch {
         display: flex;
         align-items: center;
         gap: 10px;
+        padding: 14px 20px 0;
+      }
+      .rc-v2 [data-tb-box] .rc-expl {
+        background: #f9fbfe;
+        border: 1px solid #d9e3ee;
+        padding: 12px 14px;
+      }
+      .rc-v2 [data-tb-box] .tb-cap,
+      .rc-v2 [data-tb-box] .rc-expl,
+      .rc-v2 [data-tb-box] [data-tb-save] {
+        margin-left: 20px;
+        margin-right: 20px;
+      }
+      .rc-v2 [data-tb-box] [data-tb-save] {
+        margin-left: 0;
+        margin-right: 12px;
+      }
+      .rc-v2 [data-tb-box] .tb-foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        padding: 0 20px 16px;
       }
       .rc-v2 .tb-side {
         flex: 1;

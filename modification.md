@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #371 — Rate card: the installation-only switch box matches the approved mockup
+
+- **Date:** 2026-12-05
+- **Status:** Code complete — pull and hard-refresh. Front end only.
+- **Scope:** Revenue Dashboard > Rate card > Portal overrides, the Installation-only discount box from #368.
+
+**Why.** The box built in #368 did not look like the mockup you approved: the highlighted side touched the edge of the card, the explanation sat in a grey block and Save was a plain grey button.
+
+**What changed.** Purple outline on the box, padding around the Whole note / switch / Each line row, the explanation in a light bordered card, and Save as the purple primary button, as in the approved board. No figures or behaviour changed.
+
 ## Modification #370 — Tasks: follow up a Delivery & Installation job
 
 - **Date:** 2026-12-05

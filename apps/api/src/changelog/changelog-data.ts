@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 371,
+    "title": "Rate card: the installation-only switch box matches the approved mockup",
+    "area": "Pricing & rates",
+    "date": "2026-12-05",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The box built in #368 did not look like the mockup you approved: the highlighted side touched the edge of the card, the explanation sat in a grey block and Save was a plain grey button.",
+    "changes": [
+      "What changed: Purple outline on the box, padding around the Whole note / switch / Each line row, the explanation in a light bordered card, and Save as the purple primary button, as in the approved board. No figures or behaviour changed."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 370,
     "title": "Tasks: follow up a Delivery & Installation job",
     "area": "Tasks",

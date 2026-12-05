@@ -32654,8 +32654,8 @@ ${bodyHtml}
             : '<b>Whole note.</b> The tier is read on the note’s total installation units, with the portal’s own tiers (Pricing Masters). Switch on to read each line on its own quantity instead.') +
           '</div>' +
           (canEdit
-            ? '<div><button type="button" class="button" data-tb-save>Save</button> <small>Saving re-prices the dashboard, jobs, Billing and Compare, and writes an audit entry.</small></div>'
-            : '<small>Admins change this.</small>') +
+            ? '<div class="tb-foot"><button type="button" class="rc-primary" data-tb-save>Save</button> <small>Saving re-prices the dashboard, jobs, Billing and Compare, and writes an audit entry.</small></div>'
+            : '<div class="tb-foot"><small>Admins change this.</small></div>') +
           '</div></div>';
         html += '<!--SEC:older-->';
         // New fridge rule (modification #335): the lines it changes, next to the older-row re-price above.
