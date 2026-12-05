@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 369,
+    "title": "Revenue Dashboard: the installation-only discount note shows only where it is needed",
+    "area": "Revenue",
+    "date": "2026-12-04",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The yellow note about the installation-only discount sat above the tabs, so it showed on every dashboard tab, including the Rate card (which already has its own switch box) and Transport rules.",
+    "changes": [
+      "What changed: The full note shows on Overview only. Explorer and Reports show a one-line chip (\"Installation-only: portal tiers, each line on its own (i)\") with the full text as a tooltip on hover or focus. Logic applied, Rate card…",
+      "Tests: tests/e2e/install-tier-notice.spec.ts (full note on Overview, chip and tooltip on Reports, nothing on Logic applied)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 368,
     "title": "Installation-only discount: one simple switch (Whole note / Each line) for the dashboard, the job, Billing and Compare, on the portal's own tiers",
     "area": "Invoices & billing",
