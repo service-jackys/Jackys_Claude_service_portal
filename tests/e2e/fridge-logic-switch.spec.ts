@@ -111,6 +111,9 @@ test('Rate card shows the fridge pricing card and saves the switch', async ({ pa
           permissions: [
             'revenue_dashboard.read',
             'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
             'revenue_dashboard.rate_card_edit',
           ],
         },
@@ -174,7 +177,13 @@ test('Logic applied notes read every rate from the Rate card', async ({ page }) 
           name: 'U',
           email: 'u@jackys.com',
           role: 'admin',
-          permissions: ['revenue_dashboard.read', 'revenue_dashboard.tab_logic'],
+          permissions: [
+            'revenue_dashboard.read',
+            'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
+          ],
         },
       });
     if (url.pathname === '/api/revenue-dashboard/logic') return json(logicFixture);
@@ -231,6 +240,9 @@ test('Rate card saves the installation-only discount switch and keeps the fridge
           permissions: [
             'revenue_dashboard.read',
             'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
             'revenue_dashboard.rate_card_edit',
           ],
         },
@@ -346,7 +358,13 @@ test('Logic applied shows the portal figure, capacity and the workbook figure be
           name: 'U',
           email: 'u@jackys.com',
           role: 'admin',
-          permissions: ['revenue_dashboard.read', 'revenue_dashboard.tab_logic'],
+          permissions: [
+            'revenue_dashboard.read',
+            'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
+          ],
         },
       });
     if (url.pathname === '/api/revenue-dashboard/logic') return json(fixture);

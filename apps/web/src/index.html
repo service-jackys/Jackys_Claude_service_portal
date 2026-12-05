@@ -3735,6 +3735,26 @@
       .rc-v2 [data-tb-box] {
         border: 2px solid var(--rc-pri);
       }
+      /* Explanatory notes are for Admin and roles with notes.read; everyone else sees a small (i) with a short tooltip. */
+      body.no-notes .note-admin {
+        display: none !important;
+      }
+      .note-i {
+        display: none;
+      }
+      body.no-notes .note-i {
+        display: inline-flex;
+        width: 18px;
+        height: 18px;
+        margin: 2px 6px;
+        border-radius: 50%;
+        background: #1b62a3;
+        color: #fff;
+        font: italic 700 12px Georgia, serif;
+        align-items: center;
+        justify-content: center;
+        cursor: help;
+      }
       .rc-v2 .tb-switch {
         display: flex;
         align-items: center;

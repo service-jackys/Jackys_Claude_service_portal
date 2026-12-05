@@ -102,6 +102,9 @@ test('Scenario test tab runs the scenario with edited rates and shows the compar
           permissions: [
             'revenue_dashboard.read',
             'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
             'revenue_dashboard.export',
           ],
         },

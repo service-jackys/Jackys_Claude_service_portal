@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #372 — Notes for Admin only; Rate card and Scenario test get their own permissions
+
+- **Date:** 2026-12-05
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API, hard-refresh.
+- **Scope:** Roles & Permissions, Service Revenue Dashboard, Delivery + Installation job screen, Billing/Compare notes.
+
+**Why.** Users should see a clean portal. The long explanatory notes are for Admin and for roles Admin chooses; tooltips stay for day-to-day work.
+
+**What changed.**
+- New permission **notes.read** ("See the explanatory notes and banners"). Admin has it; no other role until you tick it. Without it the long notes are hidden and a small (i) takes their place, whose tooltip is the note's first sentence plus "Ask an administrator for the full explanation." Existing (i) tooltips on headings are unchanged.
+- Notes covered: the installation-only discount note and chip (Overview, Explorer, Reports), the Rate card switch caption and explanation, the Rate card changed-cells notes, the Scenario test notes, the Logic applied footnotes and CSIJO note, the Reports notes (transport, CSIJO split), and on the D+I job and Compare screens the price and worked-example notes.
+- New tab permissions **revenue_dashboard.tab_rate_card** and **revenue_dashboard.tab_scenario**. Both are Admin only from day one; roles that could open Logic applied no longer see Rate card or Scenario test until you tick them. The Rate card tab reads the same rules as Logic applied, so the server accepts either permission for those reads. The Scenario test routes need tab_scenario (and its Excel export needs export as well).
+
+**Behind the scenes.** Migration 118 adds the three permission rows (no role is given them). Front end: class `note-admin` on each covered note, `no-notes` on the page when notes.read is missing.
+
+**Tests.** tests/e2e/notes-admin-only.spec.ts (without notes.read: no note, no chip, no Rate card or Scenario test tab; with the permissions all show); tests/integration/notes-permissions.test.ts; existing Rate card, Scenario and notice specs now carry the new permissions.
+
 ## Modification #371 — Rate card: the installation-only switch box matches the approved mockup
 
 - **Date:** 2026-12-05
