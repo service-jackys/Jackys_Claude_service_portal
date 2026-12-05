@@ -31802,7 +31802,7 @@ ${bodyHtml}
         escapeHtml(t.label) +
         '</span><b class="rd-rule-state">' +
         (value ? 'ON' : 'OFF') +
-        '</b></label><p class="rd-rule-help">' +
+        '</b></label><p class="rd-rule-help note-admin">' +
         escapeHtml(value ? t.on : t.off) +
         (t.note ? ' <em>' + escapeHtml(t.note) + '</em>' : '') +
         '</p></div>'
@@ -32078,7 +32078,7 @@ ${bodyHtml}
         .join('') +
       '</tbody></table></div>';
     host.innerHTML =
-      '<div class="rc-bar note-admin" style="background:#FFF6DC;border-color:#E5C766"><div class="rc-bar-main"><b>Scenario test: nothing here changes your dashboard.</b><span class="rc-sub">It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
+      '<div class="rc-bar sc-slim" style="background:#FFF6DC;border-color:#E5C766" title="It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card."><div class="rc-bar-main"><b>Test only: nothing here changes your dashboard</b> <span class="sc-i">i</span><span class="rc-sub note-admin">It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
       '<div class="sc-top"><div class="rc-box">' +
       '<div class="rc-box-head"><b>Fridge 400 L and under</b><span>both CSIDI and CSIII</span></div><table class="rc-t"><thead><tr><th>Rule</th><th class="rc-num">AED per unit</th></tr></thead><tbody>' +
       '<tr><td>1 unit</td><td class="rc-num">market rate (from the tables below)</td></tr>' +
@@ -32531,15 +32531,16 @@ ${bodyHtml}
         html +=
           '<button type="button" class="rc-apply-pill" data-rc-apply ' +
           (data.active && data.mastersDiffer ? '' : 'disabled') +
-          ' title="' +
+          ' aria-label="Apply to Pricing Masters" title="' +
           e(
-            data.active
-              ? data.mastersDiffer
-                ? 'Copy these rates into Pricing Masters. Asks for confirmation twice.'
-                : 'Pricing Masters already hold these rates.'
-              : 'Lock custom rates first.',
+            'Applies these rates to Pricing Masters once you confirm. ' +
+              (data.active
+                ? data.mastersDiffer
+                  ? 'It asks for confirmation twice.'
+                  : 'Pricing Masters already hold these rates.'
+                : 'Lock custom rates first.'),
           ) +
-          '">&#8679; Apply to Pricing Masters</button>';
+          '">Apply</button>';
       }
       html += '</div></div>';
       // Fridge pricing (modification #306): the new logic switch, its rates and the workbook figure.
@@ -32624,39 +32625,51 @@ ${bodyHtml}
           tip(
             'Decides how the volume-discount tier is picked for installation-only (CSIII) work. It applies to the Revenue Dashboard, the Delivery + Installation job, Billing and Compare with Excel. Both choices use the portal’s own tiers (Pricing Masters > Installation Only); every line keeps the AED 35 minimum rate and its own discount. Fridges follow the fridge rule and have no tier.',
           ) +
-          '</b><span>one setting for the dashboard, the job, Billing and Compare</span></div>' +
-          '<div class="fl-body" style="display:grid;gap:12px">' +
-          '<div class="tb-switch" data-tb-wrap>' +
-          '<div class="tb-side' +
-          (eachLineOn ? '' : ' tb-act') +
-          '" data-tb-left><b>Whole note</b><span>' +
-          (te ? rdMoney2(te.invoice) : '') +
-          '</span></div>' +
-          '<label class="tb-sw"><input type="checkbox" data-tb-switch' +
-          (eachLineOn ? ' checked' : '') +
-          (canEdit ? '' : ' disabled') +
-          ' aria-label="Each line on its own" /><i></i></label>' +
-          '<div class="tb-side' +
-          (eachLineOn ? ' tb-act' : '') +
-          '" data-tb-right><b>Each line</b><span>' +
-          (te ? rdMoney2(te.line) : '') +
-          '</span></div></div>' +
-          (te
-            ? '<small class="tb-cap note-admin">Installation-only revenue in this workbook (' +
-              te.lines +
-              ' lines) under each choice. Workbook figure ' +
-              rdMoney2(te.workbook) +
-              ' · ' +
-              te.differing +
-              ' lines differ between the two choices.</small>'
-            : '') +
-          '<div class="rc-expl note-admin" data-tb-info>' +
-          (eachLineOn
-            ? '<b>Each line on its own.</b> Each line’s tier follows its own quantity. The dashboard re-prices installation-only lines from the Pricing Masters, so earlier months can differ from the workbook.'
-            : '<b>Whole note.</b> The tier is read on the note’s total installation units, with the portal’s own tiers (Pricing Masters). Switch on to read each line on its own quantity instead.') +
-          '</div>' +
+          '</b><span>one setting for all screens</span></div>' +
+          '<div class="fl-body" style="display:grid;gap:0">' +
+          '<table class="rc-t tb-table"><thead><tr><th></th><th>Choice</th><th class="rc-num">Revenue</th><th class="rc-num">vs workbook</th></tr></thead><tbody>' +
+          [
+            ['invoice', 'Whole note', te ? te.invoice : null],
+            ['line', 'Each line on its own', te ? te.line : null],
+          ]
+            .map((r) => {
+              const on = (r[0] === 'line') === eachLineOn;
+              const d = te && r[2] !== null ? r[2] - te.workbook : null;
+              return (
+                '<tr class="tb-row' +
+                (on ? ' tb-act' : '') +
+                '"><td><input type="radio" name="tbBasis" value="' +
+                r[0] +
+                '" data-tb-radio' +
+                (on ? ' checked' : '') +
+                (canEdit ? '' : ' disabled') +
+                ' aria-label="' +
+                r[1] +
+                '" /></td><td>' +
+                (on ? '<b>' + r[1] + '</b> <small>in use</small>' : r[1]) +
+                '</td><td class="rc-num">' +
+                (r[2] !== null ? rdMoney2(r[2]) : '') +
+                '</td><td class="rc-num' +
+                (d !== null && d < 0 ? ' neg' : '') +
+                '">' +
+                (d === null ? '' : (d > 0 ? '+' : d < 0 ? '\u2212' : '') + rdMoney2(Math.abs(d))) +
+                '</td></tr>'
+              );
+            })
+            .join('') +
+          '</tbody></table>' +
           (canEdit
-            ? '<div class="tb-foot"><button type="button" class="rc-primary" data-tb-save>Save</button> <small>Saving re-prices the dashboard, jobs, Billing and Compare, and writes an audit entry.</small></div>'
+            ? '<div class="tb-foot"><button type="button" class="rc-primary" data-tb-save>Save</button> ' +
+              (te
+                ? '<small class="note-admin">Workbook ' +
+                  rdMoney2(te.workbook) +
+                  ' · ' +
+                  te.differing +
+                  ' of ' +
+                  te.lines +
+                  ' lines differ between the two choices. Saving re-prices the dashboard, jobs, Billing and Compare, and writes an audit entry.</small>'
+                : '') +
+              '</div>'
             : '<div class="tb-foot"><small>Admins change this.</small></div>') +
           '</div></div>';
         html += '<!--SEC:older-->';
@@ -33036,20 +33049,18 @@ ${bodyHtml}
           draw();
         }),
       );
-      host.querySelector('[data-tb-switch]')?.addEventListener('change', (ev) => {
-        const on = ev.target.checked;
-        host.querySelector('[data-tb-left]')?.classList.toggle('tb-act', !on);
-        host.querySelector('[data-tb-right]')?.classList.toggle('tb-act', on);
-        const info = host.querySelector('[data-tb-info]');
-        if (info)
-          info.innerHTML = on
-            ? '<b>Each line on its own.</b> Each line\u2019s tier follows its own quantity. The dashboard re-prices installation-only lines from the Pricing Masters, so earlier months can differ from the workbook. Press Save to apply.'
-            : '<b>Whole note.</b> The tier is read on the note\u2019s total installation units, with the portal\u2019s own tiers (Pricing Masters). Press Save to apply.';
-      });
+      host.querySelectorAll('[data-tb-radio]').forEach((r) =>
+        r.addEventListener('change', () => {
+          host
+            .querySelectorAll('.tb-row')
+            .forEach((row) => row.classList.toggle('tb-act', !!row.querySelector('input:checked')));
+        }),
+      );
       host.querySelector('[data-tb-save]')?.addEventListener('click', () =>
         run(async () => {
           const f = data.fridgeLogic;
-          const basis = host.querySelector('[data-tb-switch]')?.checked ? 'line' : 'invoice';
+          const basis =
+            host.querySelector('[data-tb-radio]:checked')?.value === 'line' ? 'line' : 'invoice';
           data = await apiRequest('/api/revenue-dashboard/fridge-logic', {
             method: 'PUT',
             body: JSON.stringify({
