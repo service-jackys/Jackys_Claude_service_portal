@@ -424,12 +424,16 @@ test.describe('Thomson Quote Calculator', () => {
       });
     });
     await page.getByRole('tab', { name: 'Issued quotes' }).click();
+    // Portal users see how many site visits the quote includes; it is never printed.
+    await expect(page.locator('.ac-visits').first()).toHaveText('2 site visits');
     await page.locator('[data-tcc-reprint]').first().click();
     await expect
       .poll(() => page.evaluate(() => (window as any).__printed.length))
       .toBeGreaterThan(100);
     const html = await page.evaluate(() => (window as any).__printed as string);
     expect(html).not.toMatch(/Transport charged|Customer transport share|Add-on revenue/);
+    expect(html).not.toMatch(/\b2 visits\b|site visits<\/small>/);
+    expect(html).toMatch(/Site Survey<\/strong><\/td><td><strong>Included<\/strong><\/td>/);
     expect(html).toContain('<th class="num">Services</th>');
     expect(html).toContain('Total project price, excluding VAT');
     expect(html).toContain('3,180.35');

@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 374,
+    "title": "Thomson quotation: number of site visits not printed",
+    "area": "Pricing & rates",
+    "date": "2026-12-09",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The client should not see how many site visits are included, only that the Site Survey is Included. Portal users still need the number.",
+    "changes": [
+      "Printed quotation, \"Services in this quotation\": the Site Survey status shows only Included (no \"6 visits\"). The charge column (AED 150.00 per site visit), prices, totals, schedule and terms are unchanged. Old issued quotes print the new…",
+      "Issued quotes (Option B on the mockup): the Type column shows \"N site visits\" in bold under the working days, for portal users only. It is never printed."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 373,
     "title": "Compact, professional Revenue Dashboard (Rate card, Scenario test, Transport rules)",
     "area": "Revenue",

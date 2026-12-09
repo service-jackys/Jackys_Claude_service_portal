@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #374 — Thomson quotation: number of site visits not printed
+
+- **Date:** 2026-12-09
+- **Status:** Code complete — pull and hard-refresh. No migration, no API restart (front end only).
+- **Scope:** Thomson Quote Calculator: printed quotation and Issued quotes.
+
+**Why.** The client should not see how many site visits are included, only that the Site Survey is Included. Portal users still need the number.
+
+**What changed.**
+- Printed quotation, "Services in this quotation": the Site Survey status shows only **Included** (no "6 visits"). The charge column (AED 150.00 per site visit), prices, totals, schedule and terms are unchanged. Old issued quotes print the new way too.
+- Issued quotes (Option B on the mockup): the Type column shows "N site visits" in bold under the working days, for portal users only. It is never printed.
+
+**Behind the scenes.** thomson-terms-core.js (print table no longer writes the count), app.js (Issued quotes line). Unit and e2e tests updated.
+
+---
+
 ## Modification #373 — Compact, professional Revenue Dashboard (Rate card, Scenario test, Transport rules)
 
 - **Date:** 2026-12-05
