@@ -74,6 +74,18 @@ test(
         [batchId],
       );
       assert.deepEqual(last.rows[0].metadata.changed, ['fridge']);
+
+      // The large fridge cut-off is part of the same settings: changing it recalculates once too (#376).
+      const cutBefore = (await getFridgeLogic(client)).largeLitres;
+      assert.equal(cutBefore, 500, 'the saved cut-off is 500 L');
+      await saveFridgeLogic(
+        client as never,
+        { ...(await getFridgeLogic(client)), largeLitres: 200 },
+        profileId,
+      );
+      assert.equal((await getFridgeLogic(client)).largeLitres, 200);
+      await service.summary({});
+      assert.equal(await autoRuns(), 3, 'a changed cut-off recalculates once');
     } finally {
       await saveFridgeLogic(client as never, fridgeBefore, profileId ?? '').catch(() => undefined);
       if (batchId) {

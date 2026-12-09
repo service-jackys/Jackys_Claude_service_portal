@@ -6,8 +6,8 @@
  * D+I fridge pricing (400 L and under / over 400 L) reads the stored value.
  */
 
-/** A fridge over this many litres is priced as "over 400 L". */
-export const FRIDGE_LARGE_THRESHOLD_LITRES = 400;
+/** A fridge over this many litres is "large". The live value is the admin setting; this is its default (modification #376). */
+export const FRIDGE_LARGE_THRESHOLD_LITRES = 500;
 /** Used when an item description carries no litres. */
 export const DEFAULT_CAPACITY_LITRES = 400;
 const LITRES_PER_CUBIC_FOOT = 28.3168;
@@ -122,8 +122,11 @@ export function deriveCapacity(input: {
   return { litres: DEFAULT_CAPACITY_LITRES, source: 'default' };
 }
 
-/** True when the fridge is priced as "over 400 L". */
-export function isLargeFridge(litres: number | null | undefined): boolean {
+/** True when the fridge is large: above the cut-off (the admin setting; the default when none is given). */
+export function isLargeFridge(
+  litres: number | null | undefined,
+  cutoff: number = FRIDGE_LARGE_THRESHOLD_LITRES,
+): boolean {
   const value = Number(litres);
-  return Number.isFinite(value) && value > FRIDGE_LARGE_THRESHOLD_LITRES;
+  return Number.isFinite(value) && value > cutoff;
 }

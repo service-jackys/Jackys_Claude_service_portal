@@ -455,6 +455,16 @@ export async function listCapacityItems(
   return { rows: rows.rows, total: Number(total.rows[0]?.total ?? 0) };
 }
 
+/** Every fridge and freezer item matching the filter and search (no paging), for the capacity download. */
+export async function allCapacityItems(
+  db: Queryable,
+  options: { filter: CapacityFilter; q: string },
+): Promise<CapacityRow[]> {
+  const first = await listCapacityItems(db, { ...options, limit: 1, offset: 0 });
+  if (first.total === 0) return [];
+  return (await listCapacityItems(db, { ...options, limit: first.total, offset: 0 })).rows;
+}
+
 export async function capacityCounts(db: Queryable): Promise<Record<string, number>> {
   const result = await db.query<{ source: string; count: number }>(
     `SELECT capacity_source AS source, count(*)::int AS count FROM stock_master

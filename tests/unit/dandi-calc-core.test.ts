@@ -354,6 +354,7 @@ const fl = {
   smallMinimum: 20,
   optionB: true,
   plugAmount: 15,
+  largeLitres: 400,
 };
 const nbase = {
   mode: 'dandi',
@@ -477,4 +478,21 @@ test('dishwasher is a fourth appliance: 4 dishwashers delivered and installed, D
   assert.equal(r.total, 4);
   close(r.lines.find((l: { key: string }) => l.key === 'dishwasher').unit, 57);
   close(r.totalCharge, 4 * 57 + 60);
+});
+
+test('calculator and dashboard rule agree at other cut-offs, and the text follows the cut-off', () => {
+  for (const largeLitres of [200, 400, 500, 800]) {
+    const rates = { market: 100, special: 60, minimum: 35 };
+    const s = { ...fl, largeLitres };
+    for (const large of [false, true]) {
+      for (let n = 1; n <= 12; n++) {
+        const a = core.fridgeGroupLabour(n, large, rates, s, n + 2);
+        const b = groupLabour(n, large, rates, s, n + 2);
+        close(a.total, b.total);
+        // the calculator says "a note", the dashboard "an invoice"; the rest of the text is the same
+        assert.equal(a.rule.replace('a note of', 'an invoice of'), b.rule);
+        assert.ok(a.rule.includes(String(largeLitres) + ' L'));
+      }
+    }
+  }
 });

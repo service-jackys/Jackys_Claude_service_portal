@@ -3576,6 +3576,18 @@ export function createRouteCatalog(
         handlers: stockMasterHandlers.capacityList,
       },
       {
+        method: 'get' as const,
+        path: '/api/stock/capacity/download',
+        operationId: 'downloadStockCapacity',
+        tags: ['Stock Master'],
+        summary:
+          'Download the fridge and freezer capacity list as Excel (the filter and search of the screen apply), with the size group',
+        security: 'bearerAuth' as const,
+        responseContentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: stockMasterHandlers.capacityDownload,
+      },
+      {
         method: 'post' as const,
         path: '/api/stock/capacity/recalculate',
         operationId: 'recalculateStockCapacity',

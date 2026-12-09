@@ -153,6 +153,34 @@ export function createStockMasterHandlers(
         }
       },
     ],
+    capacityDownload: [
+      requirePermission('stock.write'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          const file = await service.capacityDownload(
+            request.query,
+            auth.profileId,
+            request.header('x-request-id') ?? undefined,
+          );
+          response
+            .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .set('Content-Disposition', `attachment; filename="${file.fileName.replace(/"/g, '')}"`)
+            .set('Cache-Control', 'no-store')
+            .send(file.buffer);
+        } catch (error) {
+          if (error instanceof ZodError) {
+            problem(response, 400, 'invalid-query', 'Bad Request', 'Invalid query.');
+            return;
+          }
+          if (error instanceof StockMasterServiceError) {
+            problem(response, 404, error.code, 'Not Found', error.message);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
     capacitySet: [
       requirePermission('stock.write'),
       async (request, response, next) => {

@@ -5,6 +5,7 @@ test('Stock master shows fridge capacity: review default 400, type litres, work 
 }) => {
   const puts: unknown[] = [];
   let recalcs = 0;
+  const downloads: string[] = [];
   let rows = [
     {
       itemCode: 'LGF1',
@@ -58,6 +59,17 @@ test('Stock master shows fridge capacity: review default 400, type litres, work 
       ];
       return json({ item: rows[0] });
     }
+    if (url.pathname === '/api/stock/capacity/download') {
+      downloads.push(url.search);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers: {
+          'content-disposition': 'attachment; filename="Fridge_capacity_2026-12-09.xlsx"',
+        },
+        body: 'xlsx',
+      });
+    }
     if (url.pathname === '/api/stock/capacity') {
       const filter = url.searchParams.get('filter');
       const shown = rows.filter((r) =>
@@ -103,4 +115,18 @@ test('Stock master shows fridge capacity: review default 400, type litres, work 
   await card.locator('[data-smc-recalc]').click();
   await expect(card.locator('[data-smc-msg]')).toContainText('2,185 items checked, 3 updated.');
   expect(recalcs).toBe(1);
+
+  // Download list: the file is what the screen shows (filter and search), with the size group (#376).
+  await card.locator('[data-smc-filter]').selectOption('manual');
+  await card.locator('[data-smc-q]').fill('LGF');
+  await page.waitForTimeout(600); // the search waits 300 ms after typing
+  const download = page.waitForEvent('download');
+  await card.locator('[data-smc-dl]').click();
+  expect((await download).suggestedFilename()).toBe('Fridge_capacity_2026-12-09.xlsx');
+  expect(downloads.length).toBe(1);
+  expect(downloads[0]).toContain('filter=manual');
+  expect(downloads[0]).toContain('q=LGF');
+  await expect(card.locator('[data-smc-msg]')).toContainText(
+    'Downloaded Fridge_capacity_2026-12-09.xlsx',
+  );
 });
