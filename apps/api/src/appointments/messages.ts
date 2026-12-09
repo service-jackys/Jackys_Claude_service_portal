@@ -22,13 +22,19 @@ export type MessageDraft = {
   whatsappNumber: string | null;
   email: string | null;
   subject: string;
+  /** WhatsApp wording (and the technician message). */
   body: string;
+  /** Email wording: contact details instead of "reply to this message". */
+  emailBody: string;
   // Why a channel cannot be used, so the screen can say it instead of just greying out.
   whatsappUnavailableReason: string | null;
   emailUnavailableReason: string | null;
 };
 
 const COMPANY = "Jacky's Distribution Service Centre";
+// Where a customer reaches us to change a date (printed in the email wording).
+const SERVICE_PHONE = '+971 4 336 1695';
+const SERVICE_EMAIL = 'service@jackys.com';
 
 // UAE numbers as typed in the portal ("0501234567", "050 123 4567", "+971 50 ...",
 // or two numbers joined with " / ") -> digits with country code for wa.me.
@@ -64,29 +70,55 @@ export function formatMessageDate(date: string): string {
 }
 
 function productLine(a: AppointmentRecord): string {
-  return [a.brand, a.model].filter(Boolean).join(' ') || 'your product';
+  const brand = (a.brand ?? '').trim();
+  // Models often start with the brand already ("VENUS WASHING MACHINE"): do not repeat it.
+  const model = (a.model ?? '').trim().replace(/,(?=\S)/g, ', ');
+  const both =
+    brand && model && !model.toUpperCase().startsWith(brand.toUpperCase())
+      ? `${brand} ${model}`
+      : model || brand;
+  return both || 'your product';
 }
 
 function customerBody(
   a: AppointmentRecord,
   kind: 'booked' | 'rescheduled',
-  tech: MessageTechnician,
+  channel: MessageChannel,
 ) {
-  const when = formatMessageDate(a.appointmentDate);
+  const email = channel === 'email';
   const lines = [
-    `Hello ${a.customerName},`,
+    `Dear ${a.customerName},`,
+    '',
+    email ? `Thank you for contacting ${COMPANY}.` : `Thank you for choosing ${COMPANY}.`,
     '',
     kind === 'booked'
-      ? `This is ${COMPANY}. Your service appointment ${a.appointmentReference} for ${productLine(a)} is booked for ${when}.`
-      : `This is ${COMPANY}. Your service appointment ${a.appointmentReference} for ${productLine(a)} has been rescheduled to ${when}.`,
-  ];
-  if (tech) lines.push(`Our technician ${tech.name} will visit you.`);
-  lines.push(
-    'Please keep your phone reachable on that day. Reply to this message if you need to change the date.',
+      ? email
+        ? 'We are pleased to confirm your service appointment with the following details:'
+        : 'We are pleased to confirm your service appointment:'
+      : email
+        ? 'Your service appointment has been rescheduled. The new details are:'
+        : 'Your service appointment has been rescheduled:',
     '',
-    'Thank you.',
-    COMPANY,
-  );
+    `${email ? 'Appointment reference' : 'Reference'}: ${a.appointmentReference}`,
+    `Product: ${productLine(a)}`,
+    `${kind === 'booked' ? (email ? 'Appointment date' : 'Date') : email ? 'New appointment date' : 'New date'}: ${formatMessageDate(a.appointmentDate)}`,
+    '',
+    'Our technician will contact you soon to confirm the visit. Please keep your phone reachable on that day.',
+  ];
+  if (email) {
+    lines.push(
+      '',
+      `Should you need to change the ${kind === 'booked' ? 'appointment date' : 'date again'}, please call our Service Centre on ${SERVICE_PHONE} or email us at ${SERVICE_EMAIL}, quoting the reference above.`,
+      '',
+      'Kind regards,',
+      COMPANY,
+      `Tel: ${SERVICE_PHONE} | Email: ${SERVICE_EMAIL}`,
+    );
+  } else {
+    // The sentence continues the paragraph above, as in the approved wording.
+    lines[lines.length - 1] += ' If you need to change the date, simply reply to this message.';
+    lines.push('', 'Kind regards,', COMPANY);
+  }
   return lines.join('\n');
 }
 
@@ -126,7 +158,8 @@ export function buildMessageDrafts(
     whatsappNumber: customerWa,
     email: customerEmail,
     subject: `Service appointment ${appointment.appointmentReference} ${kind === 'booked' ? 'confirmed' : 'rescheduled'}`,
-    body: customerBody(appointment, kind, technician),
+    body: customerBody(appointment, kind, 'whatsapp'),
+    emailBody: customerBody(appointment, kind, 'email'),
     whatsappUnavailableReason: customerWa
       ? null
       : appointment.contactNumber
@@ -151,6 +184,7 @@ export function buildMessageDrafts(
     email: technician?.email || null,
     subject: `New service job ${appointment.appointmentReference} on ${appointment.appointmentDate}`,
     body: technician ? technicianBody(appointment, technician) : '',
+    emailBody: technician ? technicianBody(appointment, technician) : '',
     whatsappUnavailableReason: !technician
       ? 'Assign a technician first.'
       : techWa
@@ -178,7 +212,7 @@ export function messageLink(
   }
   if (!draft.email) return null;
   return {
-    url: `mailto:${draft.email}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`,
+    url: `mailto:${draft.email}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.emailBody)}`,
     recipient: draft.email,
   };
 }
