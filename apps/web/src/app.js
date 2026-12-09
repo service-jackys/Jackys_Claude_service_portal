@@ -17756,42 +17756,68 @@ ${bodyHtml}
 
   function smRenderCapacity(host, initialCounts) {
     if (!host) return;
-    const state = { filter: 'default', q: '', page: 1, counts: initialCounts };
+    const state = { filter: 'default', size: 'any', q: '', page: 1, counts: initialCounts };
     const total = () => Object.values(state.counts).reduce((t, n) => t + n, 0);
+    host.classList.add('smc');
     host.innerHTML =
-      '<h4>Fridge capacity (litres) ' +
+      '<div class="smc-head"><div class="smc-title"><h4>Fridge capacity (litres) ' +
       tipHtml(
         'Worked out from the item description on every upload, for Fridge and Freezer items only. A number with L, LTR or LITRES is the capacity; when gross and net are both written, gross is used; cubic feet are converted. ' +
           'When no litres are written the item gets 400 and is marked Default 400 so you can review it. A value you type is kept when you upload a new file. Fridges above ' +
           fridgeCut() +
           ' L are priced as large (cut-off set on the Revenue Rate card).',
       ) +
-      '</h4><p data-smc-summary class="form-note"></p>' +
-      '<div class="sm-upload"><select data-smc-filter aria-label="Show">' +
+      '</h4><p class="smc-sub">Capacity of each fridge and freezer, used by the fridge pricing rule. Litres you type are kept; uploads and “Work out all again” never overwrite them.</p></div>' +
+      '<div class="smc-actions"><button class="button" type="button" data-smc-recalc>Work out all again</button>' +
+      '<button class="button smc-primary" type="button" data-smc-dl title="Downloads an Excel file of what is shown now: the filter and search apply.">Download list</button></div></div>' +
+      '<div class="smc-tiles" data-smc-tiles role="group" aria-label="Filter by source"></div>' +
+      '<div class="smc-bar"><input type="search" data-smc-q placeholder="Search code, description or brand" aria-label="Search" />' +
+      '<select data-smc-filter aria-label="Show">' +
       '<option value="default">Default 400 (review)</option><option value="check">Unusual figure (check)</option>' +
       '<option value="manual">Typed by you</option><option value="derived">Read from description</option><option value="all">All fridges and freezers</option></select>' +
-      '<input type="search" data-smc-q placeholder="Search code, description or brand" aria-label="Search" />' +
-      '<button class="button" type="button" data-smc-recalc>Work out all again</button>' +
-      '<button class="button" type="button" data-smc-dl title="Downloads an Excel file of what is shown now: the filter and search apply.">Download list</button></div>' +
-      '<p class="form-note" data-smc-msg role="status"></p>' +
-      '<div class="table-wrap"><table><thead><tr><th>Item code</th><th>Description</th><th>Sub group</th><th>Litres</th><th>Source</th><th></th></tr></thead><tbody data-smc-rows></tbody></table></div>' +
-      '<p class="form-note"><button class="button" type="button" data-smc-prev>Previous</button> <span data-smc-page></span> <button class="button" type="button" data-smc-next>Next</button></p>';
+      '<select data-smc-size aria-label="Size group"><option value="any">Any size group</option><option value="small">Small</option><option value="large">Large</option></select></div>' +
+      '<p class="form-note smc-msg" data-smc-msg role="status"></p>' +
+      '<div class="table-wrap smc-table"><table><thead><tr><th>Item</th><th>Sub group</th><th>Litres</th><th data-smc-sizehead>Size</th><th>Source</th><th class="smc-r">Action</th></tr></thead><tbody data-smc-rows></tbody></table></div>' +
+      '<div class="smc-pager"><span data-smc-page></span><span><button class="button" type="button" data-smc-prev>Previous</button> <button class="button" type="button" data-smc-next>Next</button></span></div>';
     const rowsHost = host.querySelector('[data-smc-rows]');
     const msg = host.querySelector('[data-smc-msg]');
+    const TILES = [
+      ['all', 'All fridges and freezers', ''],
+      ['derived', 'Read from description', ''],
+      ['default', 'Default 400, needs review', 'warn'],
+      ['check', 'Unusual figure, check', 'warn'],
+      ['manual', 'Typed by you', 'typed'],
+    ];
+    const countFor = (key) =>
+      key === 'all'
+        ? total()
+        : key === 'derived'
+          ? ['description', 'gross', 'cft', 'range'].reduce((t, k) => t + (state.counts[k] || 0), 0)
+          : state.counts[key] || 0;
     const summary = () => {
-      host.querySelector('[data-smc-summary]').textContent = total()
-        ? total().toLocaleString('en-GB') +
-          ' fridges and freezers: ' +
-          Object.keys(SM_CAPACITY_SOURCES)
-            .filter((key) => state.counts[key])
-            .map(
-              (key) =>
-                state.counts[key].toLocaleString('en-GB') +
-                ' ' +
-                SM_CAPACITY_SOURCES[key].toLowerCase(),
-            )
-            .join(', ')
-        : 'No litres yet: press “Work out all again”, or upload the ERP Item Listing.';
+      const tiles = host.querySelector('[data-smc-tiles]');
+      if (!total()) {
+        tiles.innerHTML =
+          '<p class="form-note">No litres yet: press “Work out all again”, or upload the ERP Item Listing.</p>';
+        return;
+      }
+      tiles.innerHTML = TILES.filter(([key]) => key !== 'check' || countFor('check') > 0)
+        .map(
+          ([key, label, tone]) =>
+            '<button type="button" class="smc-tile ' +
+            tone +
+            (state.filter === key ? ' on' : '') +
+            '" data-smc-tile="' +
+            key +
+            '" aria-pressed="' +
+            (state.filter === key) +
+            '"><b>' +
+            countFor(key).toLocaleString('en-GB') +
+            '</b><span>' +
+            label +
+            '</span></button>',
+        )
+        .join('');
     };
     async function load() {
       msg.textContent = '';
@@ -17799,41 +17825,74 @@ ${bodyHtml}
         const data = await apiRequest(
           '/api/stock/capacity?filter=' +
             encodeURIComponent(state.filter) +
+            '&size=' +
+            state.size +
             '&q=' +
             encodeURIComponent(state.q) +
             '&page=' +
             state.page,
         );
         state.counts = data.counts;
+        const cut = Number(data.cutoff) || fridgeCut();
+        host.querySelector('[data-smc-sizehead]').textContent = 'Size at ' + cut + ' L';
+        host.querySelector('[data-smc-filter]').value = state.filter;
         summary();
         rowsHost.innerHTML = data.items.length
           ? data.items
               .map(
-                (item) =>
-                  '<tr data-smc-code="' +
-                  escapeHtml(item.itemCode) +
-                  '"><td>' +
-                  escapeHtml(item.itemCode) +
-                  '</td><td>' +
-                  escapeHtml(item.itemDesc) +
-                  '</td><td>' +
-                  escapeHtml(item.subGroup || '') +
-                  '</td><td><input type="number" min="1" max="5000" step="1" style="width:84px" data-smc-input value="' +
-                  escapeHtml(String(item.capacityLitres ?? '')) +
-                  '" aria-label="Litres for ' +
-                  escapeHtml(item.itemCode) +
-                  '" /></td><td>' +
-                  escapeHtml(SM_CAPACITY_SOURCES[item.capacitySource] || '') +
-                  '</td><td><button class="button" type="button" data-smc-save>Save</button> ' +
-                  (item.capacitySource === 'manual'
-                    ? '<button class="button" type="button" data-smc-clear>Use description</button>'
-                    : '') +
-                  '</td></tr>',
+                (item) => {
+                  const litres = Number(item.capacityLitres ?? 400);
+                  const large = litres > cut;
+                  const tone =
+                    item.capacitySource === 'manual'
+                      ? 'typed'
+                      : item.capacitySource === 'default' || item.capacitySource === 'check'
+                        ? 'warn'
+                        : 'ok';
+                  return (
+                    '<tr data-smc-code="' +
+                    escapeHtml(item.itemCode) +
+                    '"><td><div class="smc-code">' +
+                    escapeHtml(item.itemCode) +
+                    '</div><div class="smc-desc">' +
+                    escapeHtml(item.itemDesc) +
+                    '</div></td><td>' +
+                    escapeHtml(item.subGroup || '') +
+                    '</td><td><span class="smc-in"><input type="number" min="1" max="5000" step="1" data-smc-input data-smc-orig="' +
+                    escapeHtml(String(item.capacityLitres ?? '')) +
+                    '" value="' +
+                    escapeHtml(String(item.capacityLitres ?? '')) +
+                    '" aria-label="Litres for ' +
+                    escapeHtml(item.itemCode) +
+                    '" /><i>L</i></span></td><td><span class="smc-size ' +
+                    (large ? 'lg' : 'sm') +
+                    '">' +
+                    (large ? 'Large' : 'Small') +
+                    '</span></td><td><span class="smc-badge ' +
+                    tone +
+                    '">' +
+                    escapeHtml(SM_CAPACITY_SOURCES[item.capacitySource] || '') +
+                    '</span></td><td class="smc-r"><button class="button smc-primary" type="button" data-smc-save hidden>Save</button><span class="smc-changed" data-smc-changed hidden>Changed</span>' +
+                    (item.capacitySource === 'manual'
+                      ? '<button class="smc-link" type="button" data-smc-clear title="Clears your value and works it out from the description again.">Reset</button>'
+                      : '<span class="smc-dash" data-smc-dash>—</span>') +
+                    '</td></tr>'
+                  );
+                },
               )
               .join('')
           : '<tr><td colspan="6" class="form-note">Nothing in this view.</td></tr>';
         host.querySelector('[data-smc-page]').textContent =
-          'Page ' + data.pagination.page + ' of ' + data.pagination.totalPages;
+          'Showing ' +
+          (data.pagination.total ? (data.pagination.page - 1) * data.pagination.pageSize + 1 : 0) +
+          ' to ' +
+          Math.min(data.pagination.page * data.pagination.pageSize, data.pagination.total) +
+          ' of ' +
+          data.pagination.total.toLocaleString('en-GB') +
+          ' · page ' +
+          data.pagination.page +
+          ' of ' +
+          data.pagination.totalPages;
         host.querySelector('[data-smc-prev]').disabled = data.pagination.page <= 1;
         host.querySelector('[data-smc-next]').disabled =
           data.pagination.page >= data.pagination.totalPages;
@@ -17855,6 +17914,18 @@ ${bodyHtml}
     }
     host.querySelector('[data-smc-filter]').addEventListener('change', (event) => {
       state.filter = event.target.value;
+      state.page = 1;
+      load();
+    });
+    host.querySelector('[data-smc-size]').addEventListener('change', (event) => {
+      state.size = event.target.value;
+      state.page = 1;
+      load();
+    });
+    host.querySelector('[data-smc-tiles]').addEventListener('click', (event) => {
+      const tile = event.target.closest('[data-smc-tile]');
+      if (!tile) return;
+      state.filter = tile.getAttribute('data-smc-tile');
       state.page = 1;
       load();
     });
@@ -17901,6 +17972,8 @@ ${bodyHtml}
         msg.textContent = await downloadMasterFile(
           '/api/stock/capacity/download?filter=' +
             encodeURIComponent(state.filter) +
+            '&size=' +
+            state.size +
             '&q=' +
             encodeURIComponent(state.q),
           'Fridge_capacity.xlsx',
@@ -17911,6 +17984,19 @@ ${bodyHtml}
       } finally {
         button.disabled = false;
       }
+    });
+    rowsHost.addEventListener('input', (event) => {
+      const input = event.target.closest('[data-smc-input]');
+      const row = input && input.closest('tr[data-smc-code]');
+      if (!row) return;
+      const changed = input.value !== input.getAttribute('data-smc-orig');
+      input.closest('.smc-in').classList.toggle('edit', changed);
+      row.querySelector('[data-smc-save]').hidden = !changed;
+      row.querySelector('[data-smc-changed]').hidden = !changed;
+      const dash = row.querySelector('[data-smc-dash]');
+      if (dash) dash.hidden = changed;
+      const reset = row.querySelector('[data-smc-clear]');
+      if (reset) reset.hidden = changed;
     });
     rowsHost.addEventListener('click', (event) => {
       const row = event.target.closest('tr[data-smc-code]');

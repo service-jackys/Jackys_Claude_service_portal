@@ -47,6 +47,7 @@ const searchQuerySchema = z.object({
 const capacityListQuerySchema = z.object({
   filter: z.enum(['all', 'default', 'check', 'manual', 'derived']).default('all'),
   q: z.string().trim().max(80).default(''),
+  size: z.enum(['any', 'small', 'large']).default('any'),
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
@@ -187,14 +188,18 @@ export function createStockMasterService(pool: Pool) {
 
   async function capacityList(query: unknown) {
     const parsed = capacityListQuerySchema.parse(query);
+    const { largeLitres } = await getFridgeLogic(pool);
     const result = await listCapacityItems(pool, {
       filter: parsed.filter,
       q: parsed.q,
+      size: parsed.size,
+      cutoff: largeLitres,
       limit: parsed.pageSize,
       offset: (parsed.page - 1) * parsed.pageSize,
     });
     return {
       items: result.rows,
+      cutoff: largeLitres,
       counts: await capacityCounts(pool),
       pagination: {
         page: parsed.page,
@@ -211,21 +216,32 @@ export function createStockMasterService(pool: Pool) {
     profileId: string,
     requestId: string = randomUUID(),
   ) {
-    const parsed = capacityListQuerySchema.pick({ filter: true, q: true }).parse(query);
+    const parsed = capacityListQuerySchema.pick({ filter: true, q: true, size: true }).parse(query);
     const client = await pool.connect();
     try {
-      const rows = await allCapacityItems(client, { filter: parsed.filter, q: parsed.q });
+      const { largeLitres } = await getFridgeLogic(client);
+      const rows = await allCapacityItems(client, {
+        filter: parsed.filter,
+        q: parsed.q,
+        size: parsed.size,
+        cutoff: largeLitres,
+      });
       if (rows.length === 0) {
         throw new StockMasterServiceError('no-data', 'No fridges or freezers match what is shown.');
       }
-      const { largeLitres } = await getFridgeLogic(client);
       const stamp = new Date().toISOString().slice(0, 10);
       const fileName = `Fridge_capacity_${stamp}.xlsx`;
       await insertAuditEvent(client, {
         actorProfileId: profileId,
         action: 'stock.capacity_downloaded',
         targetType: 'stock_download',
-        metadata: { fileName, filter: parsed.filter, search: parsed.q, rows: rows.length },
+        metadata: {
+          fileName,
+          filter: parsed.filter,
+          size: parsed.size,
+          search: parsed.q,
+          rows: rows.length,
+        },
         requestId,
       });
       return {

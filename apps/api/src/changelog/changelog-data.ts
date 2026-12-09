@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 377,
+    "title": "Stock Master: professional look for the Fridge capacity (litres) card",
+    "area": "Stock & masters",
+    "date": "2026-12-09",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Masters > Stock Master > Fridge capacity (litres). Layout and styling only; the same buttons, rules and saved values.",
+    "changes": [
+      "The summary sentence became filter tiles: All fridges and freezers, Read from description, Default 400 (needs review, amber), Unusual figure (only when there are any) and Typed by you (purple). Clicking a tile filters the list.",
+      "Grouped toolbar: search, source filter and a new size-group filter (Small / Large at the saved cut-off). \"Work out all again\" and \"Download list\" sit top right.",
+      "The table reads like a register: code and description in one cell, litres in a box with an \"L\" tag, a Size at N L column that follows the admin cut-off, the source as a coloured badge, sticky headings and a \"Showing x to y of z\" footer.",
+      "Save appears only on a row you changed (with a \"Changed\" note); typed rows have a Reset link that works the litres out from the description again.",
+      "The Download list also honours the size-group filter (the file already shows the size group)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 376,
     "title": "Fridge cut-off (small / large) as an admin setting, set to 500 L; fridge capacity download",
     "area": "Permissions",

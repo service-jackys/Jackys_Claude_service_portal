@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #377 — Stock Master: professional look for the Fridge capacity (litres) card
+
+- **Date:** 2026-12-09
+- **Status:** Code complete — pull, restart the API, hard-refresh. No database change.
+- **Scope:** Masters > Stock Master > Fridge capacity (litres). Layout and styling only; the same buttons, rules and saved values.
+
+**What changed.**
+- The summary sentence became filter tiles: All fridges and freezers, Read from description, Default 400 (needs review, amber), Unusual figure (only when there are any) and Typed by you (purple). Clicking a tile filters the list.
+- Grouped toolbar: search, source filter and a new size-group filter (Small / Large at the saved cut-off). "Work out all again" and "Download list" sit top right.
+- The table reads like a register: code and description in one cell, litres in a box with an "L" tag, a **Size at N L** column that follows the admin cut-off, the source as a coloured badge, sticky headings and a "Showing x to y of z" footer.
+- Save appears only on a row you changed (with a "Changed" note); typed rows have a Reset link that works the litres out from the description again.
+- The Download list also honours the size-group filter (the file already shows the size group).
+
+**Behind the scenes.** app.js (smRenderCapacity), index.html (.smc styles), stock-master service and listCapacityItems (size filter, returns the cut-off). Tests: integration size filter, e2e card.
+
+---
+
 ## Modification #376 — Fridge cut-off (small / large) as an admin setting, set to 500 L; fridge capacity download
 
 - **Date:** 2026-12-09

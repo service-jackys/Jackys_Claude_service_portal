@@ -96,7 +96,11 @@ test('Stock master shows fridge capacity: review default 400, type litres, work 
 
   const card = page.locator('[data-sm-cap]');
   await expect(card).toContainText('Fridge capacity (litres)');
-  await expect(card).toContainText('2,168 fridges and freezers');
+  await expect(card.locator('[data-smc-tile="all"] b')).toHaveText('2,168');
+  await expect(card).toContainText('All fridges and freezers');
+  // Save shows only once a litres box is changed; the size column follows the cut-off.
+  await expect(card.locator('[data-smc-save]')).toBeHidden();
+  await expect(card.locator('thead')).toContainText('Size at 500 L');
   await expect(card.locator('tbody tr')).toHaveCount(1);
   await expect(card.locator('tbody')).toContainText('Default 400');
 
@@ -117,7 +121,8 @@ test('Stock master shows fridge capacity: review default 400, type litres, work 
   expect(recalcs).toBe(1);
 
   // Download list: the file is what the screen shows (filter and search), with the size group (#376).
-  await card.locator('[data-smc-filter]').selectOption('manual');
+  await card.locator('[data-smc-tiles] [data-smc-tile="manual"]').click();
+  await card.locator('[data-smc-size]').selectOption('large');
   await card.locator('[data-smc-q]').fill('LGF');
   await page.waitForTimeout(600); // the search waits 300 ms after typing
   const download = page.waitForEvent('download');
@@ -125,6 +130,7 @@ test('Stock master shows fridge capacity: review default 400, type litres, work 
   expect((await download).suggestedFilename()).toBe('Fridge_capacity_2026-12-09.xlsx');
   expect(downloads.length).toBe(1);
   expect(downloads[0]).toContain('filter=manual');
+  expect(downloads[0]).toContain('size=large');
   expect(downloads[0]).toContain('q=LGF');
   await expect(card.locator('[data-smc-msg]')).toContainText(
     'Downloaded Fridge_capacity_2026-12-09.xlsx',
