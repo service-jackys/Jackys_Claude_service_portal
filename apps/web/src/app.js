@@ -22658,12 +22658,16 @@ ${bodyHtml}
       // Step 4: what the customer sees.
       const extrasLabel = mode === 'single' ? 'Call-out / extras' : 'Services';
       tableHost.innerHTML =
-        '<div class="table-wrap"><table class="tq-table calc-quote-table"><thead><tr>' +
+        '<div class="table-wrap tq-tip-wrap"><table class="tq-table calc-quote-table"><thead><tr>' +
         '<th>Appliance</th><th class="num">Qty</th><th class="num">Unit rate</th><th class="num">Equipment</th>' +
         '<th class="num">' +
         extrasLabel +
         '</th>' +
-        '<th class="num">Transport</th>' +
+        '<th class="num">Transport ' +
+        tipHtml(
+          '<strong>Transport charged to the customer.</strong> It is the trip cost multiplied by the transport share you set. At 0% it shows 0.00 and the customer pays nothing for transport.',
+        ) +
+        '</th>' +
         '<th class="num">Line total</th></tr></thead><tbody>' +
         computed
           .map(
@@ -22697,8 +22701,20 @@ ${bodyHtml}
 
       // Internal view: cost and margin.
       internalBody.innerHTML =
-        '<div class="table-wrap"><table class="tq-table"><thead><tr>' +
-        '<th>Appliance</th><th class="num">Qty</th><th class="num">Transport cost</th><th class="num">Total cost</th><th class="num">Line total</th><th class="num">Margin</th>' +
+        '<div class="table-wrap tq-tip-wrap"><table class="tq-table"><thead><tr>' +
+        '<th>Appliance</th><th class="num">Qty</th><th class="num">Transport cost ' +
+        tipHtml(
+          '<strong>Transport cost.</strong> What the trips cost us. It is our cost, not a charge to the customer. Whatever share the customer does not pay, we absorb.',
+        ) +
+        '</th><th class="num">Total cost ' +
+        tipHtml(
+          '<strong>Total cost.</strong> Installation labour, plus the cost of the add-on services (survey, testing, training), plus the transport cost.',
+        ) +
+        '</th><th class="num">Line total</th><th class="num">Margin ' +
+        tipHtml(
+          '<strong>Margin.</strong> Line total minus total cost. A lower transport share lowers the margin, because we pay the trips.',
+        ) +
+        '</th>' +
         '</tr></thead><tbody>' +
         computed
           .map(

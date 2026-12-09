@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #375 — Thomson Quote Calculator: tooltips on transport, cost and margin
+
+- **Date:** 2026-12-09
+- **Status:** Code complete — pull and hard-refresh. No migration, no API restart (front end only).
+- **Scope:** Thomson Quote Calculator, Review table and Internal view (New quote and Edit).
+
+**Why.** The Review table showed Transport 0.00 while the Internal view showed a transport cost, which looked like a mismatch. Both are right: one is what the customer is charged, the other is our own cost.
+
+**What changed.** Small (i) tooltips, no figures or columns changed: Review "Transport" (charged to the customer = trip cost x transport share); Internal view "Transport cost" (our cost, absorbed when the customer does not pay), "Total cost" (labour + add-on services + transport) and "Margin" (line total minus total cost). Not printed. The two table frames let the bubbles show above the header row.
+
+**Behind the scenes.** app.js (tipHtml in the two table headers), index.html (.tq-tip-wrap), e2e assertion added.
+
+---
+
 ## Modification #374 — Thomson quotation: number of site visits not printed
 
 - **Date:** 2026-12-09

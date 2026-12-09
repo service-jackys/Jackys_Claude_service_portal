@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 375,
+    "title": "Thomson Quote Calculator: tooltips on transport, cost and margin",
+    "area": "Pricing & rates",
+    "date": "2026-12-09",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The Review table showed Transport 0.00 while the Internal view showed a transport cost, which looked like a mismatch. Both are right: one is what the customer is charged, the other is our own cost.",
+    "changes": [
+      "What changed: Small (i) tooltips, no figures or columns changed: Review \"Transport\" (charged to the customer = trip cost x transport share); Internal view \"Transport cost\" (our cost, absorbed when the customer does not pay), \"Total cost\"…",
+      "Behind the scenes: app.js (tipHtml in the two table headers), index.html (.tq-tip-wrap), e2e assertion added."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 374,
     "title": "Thomson quotation: number of site visits not printed",
     "area": "Pricing & rates",
