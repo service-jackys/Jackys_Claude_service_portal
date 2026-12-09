@@ -157,6 +157,8 @@
     return rows;
   }
 
+  // The printed table shows Included or Not included only. The number of site visits
+  // (row.count) is for portal users and is never printed.
   function servicesSectionHtml(sale, fmt) {
     if (isSingle(sale.lineItems)) return '';
     var rows = serviceRows(sale.editorState, sale.lineItems, fmt);
@@ -172,7 +174,6 @@
           '</strong></td><td><strong>' +
           (r.on ? 'Included' : 'Not included') +
           '</strong>' +
-          (r.count ? '<br>' + esc(r.count) : '') +
           '</td><td>' +
           esc(r.charge) +
           '</td><td>' +

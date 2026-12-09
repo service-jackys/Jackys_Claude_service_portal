@@ -57,7 +57,10 @@ test('extra visit amount follows the share; 0% and 100% are the full round trip'
 
 test('services section prints Included / Not included from the ticks', () => {
   const html = T.servicesSectionHtml(sale(), fmt);
-  assert.match(html, /Site Survey<\/strong><\/td><td><strong>Included<\/strong><br>2 visits/);
+  // The number of visits is for portal users only; the printed table shows just Included.
+  assert.match(html, /Site Survey<\/strong><\/td><td><strong>Included<\/strong><\/td>/);
+  assert.doesNotMatch(html, /2 visits/);
+  assert.equal(T.serviceRows(sale().editorState, sale().lineItems, fmt)[0].count, '2 visits');
   assert.match(html, /Project Management Fee<\/strong><\/td><td><strong>Not included/);
   assert.match(html, /5% of the equipment price/);
   assert.match(html, /AED 150.00 per site visit/);

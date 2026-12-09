@@ -23840,6 +23840,18 @@ ${bodyHtml}
           )
           .join('') +
         '</tbody></table></div>';
+      // Portal users only: how many site visits the quote includes. Never printed.
+      const siteVisitsText = (sale) => {
+        const row = window.JdThomsonTerms.serviceRows(
+          sale.editorState,
+          sale.lineItems,
+          (n) => String(n),
+        ).find((r) => r.name === 'Site Survey' && r.on);
+        const n = row ? Number(String(row.count).split(' ')[0]) : 0;
+        return n > 0
+          ? ' &middot; <strong class="ac-visits">' + n + ' site ' + (n === 1 ? 'visit' : 'visits') + '</strong>'
+          : '';
+      };
       const scheduleLine = (sale) => {
         const sc = sale.schedule;
         if (!sc) return '';
@@ -23895,6 +23907,7 @@ ${bodyHtml}
                   sc.workingDays +
                   ' working days' +
                   (sc.workMode === 'phased' ? ' &middot; ' + sc.phases.length + ' phases' : '') +
+                  siteVisitsText(sale) +
                   '</small>'
                 : '') +
               '</td><td class="num">' +
