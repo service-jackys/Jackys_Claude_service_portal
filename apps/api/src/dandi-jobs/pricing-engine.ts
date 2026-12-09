@@ -31,12 +31,10 @@
 //    quantity, no discount; it is not a unit, a trip or transport, and is never a CSIDO line.
 import type { DandiPricingInput } from '../../../../packages/contracts/src/index.js';
 import { masterRates } from '../revenue-dashboard/logic-summary.js';
-import {
-  DEFAULT_CAPACITY_LITRES,
-  FRIDGE_LARGE_THRESHOLD_LITRES,
-} from '../../../../packages/db/src/capacity-litres.js';
+import { DEFAULT_CAPACITY_LITRES } from '../../../../packages/db/src/capacity-litres.js';
 import {
   FRIDGE_CATEGORY,
+  cutoffOf,
   groupLabour,
   type FridgeScenario,
 } from '../revenue-dashboard/fridge-scenario.js';
@@ -275,7 +273,7 @@ export function priceDeliveryNote(
           message: `No litres in the Stock Master for this fridge, so it is priced as ${DEFAULT_CAPACITY_LITRES} L. Add the capacity in the Stock Master.`,
         });
       }
-      const large = litres > FRIDGE_LARGE_THRESHOLD_LITRES;
+      const large = litres > cutoffOf(fs);
       const key = `${line.type}|${large}`;
       const group = groups.get(key) ?? { indexes: [], large, type: line.type };
       group.indexes.push(i);

@@ -139,7 +139,7 @@ export function runScenario(
   let fridgeUnits = 0;
   const notInMaster = new Set<string>();
   const sizeLabel = (f: FridgeLineResult) =>
-    f.large ? 'Refrigerator, over 400 L' : 'Refrigerator, 400 L and under';
+    f.large ? `Refrigerator, over ${f.cutoff} L` : `Refrigerator, ${f.cutoff} L and under`;
 
   for (const l of inputs.lines) {
     const cur = live.get(l.id) ?? l.workbookRevenue;

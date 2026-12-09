@@ -28,6 +28,8 @@ export interface FridgeScenario {
   smallMinimum: number;
   /** true = Option B (only the units above 10 get the second tier). */
   optionB: boolean;
+  /** A fridge is large above this many litres (admin setting; 500 when absent). */
+  largeLitres?: number;
   /** Amount charged per 13A/15A plug line (ERP wording still to come; no plug line is counted yet). */
   plugAmount: number;
 }
@@ -38,7 +40,14 @@ export const DEFAULT_FRIDGE_SCENARIO: FridgeScenario = {
   smallMinimum: 20,
   optionB: true,
   plugAmount: 15,
+  largeLitres: FRIDGE_LARGE_THRESHOLD_LITRES,
 };
+
+/** The small / large cut-off of a scenario, in litres. */
+export const cutoffOf = (s: { largeLitres?: number }): number =>
+  typeof s.largeLitres === 'number' && s.largeLitres > 0
+    ? s.largeLitres
+    : FRIDGE_LARGE_THRESHOLD_LITRES;
 
 export type Litres = { litres: number; source: string };
 
@@ -58,25 +67,26 @@ export function groupLabour(
   invoiceUnits: number | null = null,
 ): { total: number; rule: string } {
   if (units <= 0) return { total: 0, rule: '' };
+  const cut = cutoffOf(s);
   // One fridge on an invoice of several units is a batch line, like every other category.
   const clubbed = units === 1 && invoiceUnits !== null && invoiceUnits >= 2;
   if (large) {
     if (units === 1 && !clubbed)
       return {
         total: Math.max(rates.minimum, rates.market),
-        rule: 'Over 400 L, 1 unit: market rate',
+        rule: `Over ${cut} L, 1 unit: market rate`,
       };
     return {
       total: units * Math.max(rates.minimum, rates.special),
       rule: clubbed
-        ? `Over 400 L, 1 fridge on an invoice of ${invoiceUnits} units: special rate, no discount tiers`
-        : `Over 400 L, ${units} units: special rate, no discount tiers`,
+        ? `Over ${cut} L, 1 fridge on an invoice of ${invoiceUnits} units: special rate, no discount tiers`
+        : `Over ${cut} L, ${units} units: special rate, no discount tiers`,
     };
   }
   if (units === 1 && !clubbed)
     return {
       total: Math.max(s.smallMinimum, rates.market),
-      rule: '400 L and under, 1 unit: market rate',
+      rule: `${cut} L and under, 1 unit: market rate`,
     };
   const base = Math.max(s.smallMinimum, s.smallBase);
   const over = Math.max(s.smallMinimum, s.smallOver10);
@@ -84,17 +94,17 @@ export function groupLabour(
     return {
       total: units * base,
       rule: clubbed
-        ? `400 L and under, 1 fridge on an invoice of ${invoiceUnits} units: base rate, no discount tiers`
-        : `400 L and under, ${units} units: base rate, no discount tiers`,
+        ? `${cut} L and under, 1 fridge on an invoice of ${invoiceUnits} units: base rate, no discount tiers`
+        : `${cut} L and under, ${units} units: base rate, no discount tiers`,
     };
   if (s.optionB)
     return {
       total: 10 * base + (units - 10) * over,
-      rule: `400 L and under, ${units} units: first 10 at base, ${units - 10} above 10 at second tier`,
+      rule: `${cut} L and under, ${units} units: first 10 at base, ${units - 10} above 10 at second tier`,
     };
   return {
     total: units * over,
-    rule: `400 L and under, ${units} units: all units at second tier`,
+    rule: `${cut} L and under, ${units} units: all units at second tier`,
   };
 }
 
@@ -124,6 +134,8 @@ export interface FridgeLineResult {
   litres: number;
   litresSource: string;
   large: boolean;
+  /** The small / large cut-off (litres) the line was priced with. */
+  cutoff: number;
   /** Labour of the line under the new fridge logic (before transport). */
   newLabour: number;
   /** Labour of the same line under the logic of the scenario rates (today's logic). */
@@ -183,7 +195,7 @@ export function priceFridgeLines(
       );
   const groups = new Map<string, Item[]>();
   for (const it of items) {
-    const key = `${it.line.invDelNo ?? it.line.id}|${it.line.jobType}|${it.litres.litres > FRIDGE_LARGE_THRESHOLD_LITRES ? 'L' : 'S'}`;
+    const key = `${it.line.invDelNo ?? it.line.id}|${it.line.jobType}|${it.litres.litres > cutoffOf(scenario) ? 'L' : 'S'}`;
     const g = groups.get(key);
     if (g) g.push(it);
     else groups.set(key, [it]);
@@ -191,7 +203,7 @@ export function priceFridgeLines(
   const out = new Map<string, FridgeLineResult>();
   for (const group of groups.values()) {
     const first = group[0]!;
-    const large = first.litres.litres > FRIDGE_LARGE_THRESHOLD_LITRES;
+    const large = first.litres.litres > cutoffOf(scenario);
     const master = first.line.jobType === 'CSIDI' ? nextRules.deliveryInstall : nextRules.install;
     const cat = master.categories.find((c) => c.category === FRIDGE_CATEGORY);
     const rates: FridgeRates = {
@@ -211,6 +223,7 @@ export function priceFridgeLines(
         litres: it.litres.litres,
         litresSource: it.litres.source,
         large,
+        cutoff: cutoffOf(scenario),
         newLabour: total * share * it.loading,
         oldLabour: it.labour,
         rule,

@@ -70,39 +70,45 @@
   // apps/api/src/revenue-dashboard/fridge-scenario.ts). rates: {market, special, minimum}.
   // noteUnits: all units of the job on the note (every category). One fridge on a note of 2 or more units
   // takes the batch rate; only a note with a single unit in total pays the market rate.
+  function fridgeCutoff(f) {
+    var n = Math.round(num(f && f.largeLitres));
+    return n > 0 ? n : 500;
+  }
   function fridgeGroupLabour(units, large, rates, f, noteUnits) {
     if (units <= 0) return { total: 0, rule: '' };
+    var cut = fridgeCutoff(f);
     var clubbed = units === 1 && num(noteUnits) >= 2;
     var onNote = clubbed ? '1 fridge on a note of ' + noteUnits + ' units' : units + ' units';
     if (large) {
       if (units === 1 && !clubbed)
         return {
           total: Math.max(num(rates.minimum), num(rates.market)),
-          rule: 'Over 400 L, 1 unit: market rate',
+          rule: 'Over ' + cut + ' L, 1 unit: market rate',
         };
       return {
         total: units * Math.max(num(rates.minimum), num(rates.special)),
-        rule: 'Over 400 L, ' + onNote + ': special rate, no discount tiers',
+        rule: 'Over ' + cut + ' L, ' + onNote + ': special rate, no discount tiers',
       };
     }
     var min = num(f.smallMinimum);
     if (units === 1 && !clubbed)
       return {
         total: Math.max(min, num(rates.market)),
-        rule: '400 L and under, 1 unit: market rate',
+        rule: cut + ' L and under, 1 unit: market rate',
       };
     var base = Math.max(min, num(f.smallBase));
     var over = Math.max(min, num(f.smallOver10));
     if (units <= 10)
       return {
         total: units * base,
-        rule: '400 L and under, ' + onNote + ': base rate, no discount tiers',
+        rule: cut + ' L and under, ' + onNote + ': base rate, no discount tiers',
       };
     if (f.optionB)
       return {
         total: 10 * base + (units - 10) * over,
         rule:
-          '400 L and under, ' +
+          cut +
+          ' L and under, ' +
           units +
           ' units: first 10 at base, ' +
           (units - 10) +
@@ -110,7 +116,7 @@
       };
     return {
       total: units * over,
-      rule: '400 L and under, ' + units + ' units: all units at second tier',
+      rule: cut + ' L and under, ' + units + ' units: all units at second tier',
     };
   }
 
@@ -160,12 +166,19 @@
     var crewFactor = num((cfg.crewFactors || {})[crew]) || 1;
 
     var lineKinds = KINDS.slice();
-    if (newFridge) lineKinds.splice(1, 0, { key: 'fridgeLarge', label: 'Refrigerator over 400 L' });
+    if (newFridge)
+      lineKinds.splice(1, 0, {
+        key: 'fridgeLarge',
+        label: 'Refrigerator over ' + fridgeCutoff(fl) + ' L',
+      });
     var lines = lineKinds.map(function (k) {
       var isFridge = newFridge && (k.key === 'fridge' || k.key === 'fridgeLarge');
       var rs = mode.rates[k.key === 'fridgeLarge' ? 'fridge' : k.key];
       var rate = eligible ? num(rs.batch) : num(rs.standard);
-      var label = isFridge && k.key === 'fridge' ? 'Refrigerator, 400 L and under' : k.label;
+      var label =
+        isFridge && k.key === 'fridge'
+          ? 'Refrigerator, ' + fridgeCutoff(fl) + ' L and under'
+          : k.label;
       if (isFridge) {
         // Group price: only when the quote is one customer / one site with more than one unit;
         // otherwise every fridge is a single unit at the market rate. No discount tiers either way.

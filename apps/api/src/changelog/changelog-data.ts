@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 376,
+    "title": "Fridge cut-off (small / large) as an admin setting, set to 500 L; fridge capacity download",
+    "area": "Permissions",
+    "date": "2026-12-09",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Management wants the cut-off between \"400 L and under\" and \"over 400 L\" fridges at 500 L. It was fixed in the code. It is now one number an admin can change later without a new build.",
+    "changes": [
+      "Large fridge cut-off (litres) is a new field in Revenue Dashboard > Rate card > Fridge pricing (admin only, 50 to 1,500). Migration 119 adds it to the fridge logic row and sets it to 500. A fridge is large when its litres are above the…",
+      "Every place follows it: the dashboard (all tabs and exports, recalculated when you save), the scenario test, Compare with Excel and its \"Why\" lines, D+I job pricing and Billing, the D+I Quote Calculator (the two fridge boxes and their…",
+      "No litres on file keeps the 400 L default (small at 500 L). If an admin sets the cut-off below 400, the field shows a warning that those fridges become large.",
+      "Stock Master > Fridge capacity: Download list. An Excel file of what the screen shows (the filter and search apply): item code, description, group, sub group, brand, litres, source and size group.",
+      "A save from an older screen that does not send the cut-off keeps the saved value."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 375,
     "title": "Thomson Quote Calculator: tooltips on transport, cost and margin",
     "area": "Pricing & rates",

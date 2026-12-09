@@ -79,8 +79,16 @@ test('only fridge and freezer groups are read', () => {
   assert.equal(isCapacityGroup(null), false);
 });
 
-test('over 400 L is large; exactly 400 is not', () => {
+test('the default cut-off is 500 L: over 500 is large, exactly 500 is not', () => {
   assert.equal(isLargeFridge(400), false);
-  assert.equal(isLargeFridge(401), true);
+  assert.equal(isLargeFridge(500), false);
+  assert.equal(isLargeFridge(501), true);
   assert.equal(isLargeFridge(null), false);
+});
+
+test('the cut-off can be set: 200 makes a 250 L fridge large, 400 keeps the old boundary', () => {
+  assert.equal(isLargeFridge(250, 200), true);
+  assert.equal(isLargeFridge(200, 200), false);
+  assert.equal(isLargeFridge(400, 400), false);
+  assert.equal(isLargeFridge(401, 400), true);
 });

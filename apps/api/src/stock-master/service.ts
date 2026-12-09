@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
+  allCapacityItems,
   brandCatalogue,
   capacityCounts,
   listCapacityItems,
@@ -18,7 +19,8 @@ import {
   upsertStockMaster,
 } from '../../../../packages/db/src/stock-master.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
-import { buildStockMasterWorkbook } from './download.js';
+import { buildCapacityWorkbook, buildStockMasterWorkbook } from './download.js';
+import { getFridgeLogic } from '../../../../packages/db/src/revenue-rate-overrides.js';
 import { buildBrandSupplierTemplate } from './supplier-template.js';
 import { parseStockWorkbook, StockParseError } from './parser.js';
 
@@ -203,6 +205,39 @@ export function createStockMasterService(pool: Pool) {
     };
   }
 
+  /** The fridge capacity list as an Excel file: the filter and search of the screen apply (modification #376). */
+  async function capacityDownload(
+    query: unknown,
+    profileId: string,
+    requestId: string = randomUUID(),
+  ) {
+    const parsed = capacityListQuerySchema.pick({ filter: true, q: true }).parse(query);
+    const client = await pool.connect();
+    try {
+      const rows = await allCapacityItems(client, { filter: parsed.filter, q: parsed.q });
+      if (rows.length === 0) {
+        throw new StockMasterServiceError('no-data', 'No fridges or freezers match what is shown.');
+      }
+      const { largeLitres } = await getFridgeLogic(client);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const fileName = `Fridge_capacity_${stamp}.xlsx`;
+      await insertAuditEvent(client, {
+        actorProfileId: profileId,
+        action: 'stock.capacity_downloaded',
+        targetType: 'stock_download',
+        metadata: { fileName, filter: parsed.filter, search: parsed.q, rows: rows.length },
+        requestId,
+      });
+      return {
+        fileName,
+        buffer: await buildCapacityWorkbook(rows, largeLitres),
+        rows: rows.length,
+      };
+    } finally {
+      client.release();
+    }
+  }
+
   async function capacitySet(
     itemCode: string,
     body: unknown,
@@ -249,6 +284,7 @@ export function createStockMasterService(pool: Pool) {
     supplierTemplate,
     capacityList,
     capacitySet,
+    capacityDownload,
     capacityRecalculate,
     status: async () => ({
       ...(await stockStatus(pool)),

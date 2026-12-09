@@ -199,3 +199,62 @@ test('plug amount follows the saved setting, not a typed number', () => {
   );
   assert.equal(live.plugOf.get('1'), 25);
 });
+
+// --- The small / large cut-off is an admin setting (modification #376) ---------------------------------
+const cutInputs = {
+  ...inputs,
+  lines: [
+    line('1', 'K', 'Freestanding Refrigerator', 'F450', 3, 50),
+    line('2', 'L', 'Freestanding Refrigerator', 'F250', 3, 50),
+  ],
+};
+const cutLookup = new Map([
+  ['F450', { litres: 450, source: 'description' }],
+  ['F250', { litres: 250, source: 'description' }],
+]);
+const cutRevenue = (largeLitres: number) =>
+  runScenario(
+    cutInputs as never,
+    DEFAULT_PRICING_RULES,
+    null,
+    { rates: settings.rates, fridge: { ...settings.fridge, largeLitres } },
+    cutLookup,
+  );
+
+const special = settings.rates.install.categories.find(
+  (c) => c.category === 'Freestanding Refrigerator',
+)!.batchRate;
+
+test('dashboard: the cut-off decides the size group of every fridge line', () => {
+  // 500 L: both groups small, 3 x 30 each
+  assert.equal(cutRevenue(500).scenario, 90 + 90);
+  // 400 L: the 450 L group is large, 3 x special rate
+  assert.equal(cutRevenue(400).scenario, 3 * special + 90);
+  // 200 L: both groups are large
+  assert.equal(cutRevenue(200).scenario, 6 * special);
+});
+
+test('dashboard: the rule text and the size label follow the cut-off', () => {
+  const r = cutRevenue(500);
+  assert.ok(r.invoices.every((i) => /500 L and under/.test(i.rule)));
+  assert.ok(r.invoices.every((i) => i.category === 'Refrigerator, 500 L and under'));
+  const small = cutRevenue(200);
+  assert.ok(small.invoices.every((i) => /Over 200 L/.test(i.rule)));
+  assert.ok(small.invoices.every((i) => i.category === 'Refrigerator, over 200 L'));
+});
+
+test('dashboard: the cut-off is also what the live revenue uses', () => {
+  const live = (largeLitres: number) =>
+    [
+      ...fridgeRevenue(
+        cutInputs as never,
+        DEFAULT_PRICING_RULES,
+        settings.rates,
+        { ...settings.fridge, largeLitres },
+        cutLookup,
+        new Map(),
+      ).revenue.values(),
+    ].reduce((a, b) => a + b, 0);
+  assert.equal(Math.round(live(500) * 100) / 100, 180);
+  assert.equal(Math.round(live(200) * 100) / 100, 6 * special);
+});

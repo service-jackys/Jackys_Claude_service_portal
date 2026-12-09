@@ -296,6 +296,7 @@ const FS = {
   smallMinimum: 20,
   optionB: true,
   plugAmount: 15,
+  largeLitres: 400,
 };
 const newMaster = engineMasterFromDandi(dandiPricingDefault, FS);
 const newPrice = (lines: EngineLineInput[], region = 'Dubai') =>
@@ -489,4 +490,39 @@ test('installation-only lines take the discount tier of the whole note, like the
   assert.equal(tiers.size, 1);
   assert.notEqual([...tiers][0], '11–20 units');
   assert.match(note.lines[2]!.note, /51 units on the note/);
+});
+
+// --- The small / large cut-off is an admin setting (modification #376) -------------------------------
+const priceAt = (largeLitres: number, lines: EngineLineInput[]) =>
+  priceDeliveryNote(engineMasterFromDandi(dandiPricingDefault, { ...FS, largeLitres }), {
+    region: 'Dubai',
+    lines,
+  });
+
+test('cut-off 500: a 450 L fridge is small, a 550 L fridge is large', () => {
+  const r = priceAt(500, [di(1, WASHER), fridge(1, 450), fridge(1, 550)]);
+  assert.equal(r.lines[1]!.labour, 30); // base rate of the small group
+  assert.equal(r.lines[2]!.labour, 60); // special rate of the large group
+  assert.match(r.lines[1]!.note, /500 L and under/);
+  assert.match(r.lines[2]!.note, /Over 500 L/);
+});
+
+test('cut-off 400 keeps the old boundary: the same 450 L fridge is large', () => {
+  const r = priceAt(400, [di(1, WASHER), fridge(1, 450)]);
+  assert.equal(r.lines[1]!.labour, 60);
+  assert.match(r.lines[1]!.note, /Over 400 L/);
+});
+
+test('cut-off 200: a 250 L fridge becomes large and the rule text follows', () => {
+  const r = priceAt(200, [di(1, WASHER), fridge(1, 250)]);
+  assert.equal(r.lines[1]!.labour, 60);
+  assert.match(r.lines[1]!.note, /Over 200 L/);
+  // a fridge with no litres is priced as 400 L, which is large at a 200 L cut-off
+  const unknown = priceAt(200, [di(1, WASHER), fridge(1, null)]);
+  assert.equal(unknown.lines[1]!.labour, 60);
+});
+
+test('a fridge exactly at the cut-off is small', () => {
+  assert.equal(priceAt(300, [di(1, WASHER), fridge(1, 300)]).lines[1]!.labour, 30);
+  assert.equal(priceAt(300, [di(1, WASHER), fridge(1, 301)]).lines[1]!.labour, 60);
 });

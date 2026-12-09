@@ -381,6 +381,7 @@ export function createRevenueDashboardService(pool: Pool) {
         rule: string;
         large: boolean;
         labour: number;
+        cutoff: number;
       }
     >();
     let defaultLines = 0;
@@ -392,6 +393,7 @@ export function createRevenueDashboardService(pool: Pool) {
         rule: f.rule,
         large: f.large,
         labour: f.newLabour,
+        cutoff: f.cutoff,
       });
       if (f.defaultLitres) defaultLines += 1;
     }
@@ -410,6 +412,7 @@ export function createRevenueDashboardService(pool: Pool) {
         smallMinimum: settings.smallMinimum,
         optionB: settings.optionB,
         plugAmount: settings.plugAmount,
+        largeLitres: settings.largeLitres,
       },
       rates: (() => {
         const c = (custom ?? ratesOf(base)).deliveryInstall.categories.find((x) =>
@@ -1131,7 +1134,13 @@ export function createRevenueDashboardService(pool: Pool) {
   // The invoice lookup shows the PORTAL figure of every line (modification #314): the stored revenue,
   // which follows the fridge logic, the installation-only tier basis, the rate card and the transport
   // rules. The master workbook's own figure and wording stay next to it for comparison.
-  type FridgeLine = { litres: number; rule: string; large: boolean; labour: number };
+  type FridgeLine = {
+    litres: number;
+    rule: string;
+    large: boolean;
+    labour: number;
+    cutoff: number;
+  };
   function portalExample(
     ex: WorkedExample,
     raw: (LogicSummaryLine & { revenue?: unknown })[],
@@ -1164,7 +1173,7 @@ export function createRevenueDashboardService(pool: Pool) {
       if (f) {
         const unit = l.qty > 0 ? f.labour / l.qty : 0;
         how = `${l.qty} x ${money(unit)} \u2014 ${f.rule}`;
-        capacity = `${Math.round(f.litres)} L (${f.large ? 'over 400 L' : '400 L and under'})`;
+        capacity = `${Math.round(f.litres)} L (${f.large ? `over ${f.cutoff} L` : `${f.cutoff} L and under`})`;
       } else if (l.jobType === 'CSIII' && r.pricing) {
         const tierUnits = tierBasis === 'invoice' ? csiiiUnits : Number(r.qty ?? 0);
         const where =
@@ -2137,6 +2146,7 @@ export function createRevenueDashboardService(pool: Pool) {
       smallMinimum: rate,
       optionB: z.boolean(),
       plugAmount: rate,
+      largeLitres: z.number().int().min(50).max(1500).optional(),
     }),
   });
 
@@ -2156,6 +2166,7 @@ export function createRevenueDashboardService(pool: Pool) {
     smallMinimum: rate,
     optionB: z.boolean(),
     plugAmount: rate,
+    largeLitres: z.number().int().min(50).max(1500).optional(),
     installTierBasis: z.enum(['invoice', 'line']).default('invoice'),
     repriceOlder: z.boolean().default(false),
   });
@@ -2168,6 +2179,7 @@ export function createRevenueDashboardService(pool: Pool) {
       smallMinimum: f.smallMinimum,
       optionB: f.optionB,
       plugAmount: f.plugAmount,
+      largeLitres: f.largeLitres,
       installTierBasis: f.installTierBasis,
       repriceOlder: f.repriceOlder,
     };
@@ -2178,7 +2190,9 @@ export function createRevenueDashboardService(pool: Pool) {
     const input = fridgeLogicSchema.parse(body);
     await withTransaction(pool, async (client) => {
       const before = await getFridgeLogic(client);
-      await saveFridgeLogic(client, input, profileId);
+      // A save that does not send the cut-off (an older screen) keeps the saved one.
+      const next = { ...input, largeLitres: input.largeLitres ?? before.largeLitres };
+      await saveFridgeLogic(client, next, profileId);
       const batch = await findActiveBatch(client, 'revenue');
       if (batch) await applyRulesToBatch(client, batch.id);
       await insertAuditEvent(client, {
@@ -2186,7 +2200,7 @@ export function createRevenueDashboardService(pool: Pool) {
         action: 'revenue_dashboard.fridge_logic_saved',
         targetType: 'revenue_fridge_logic',
         targetId: '1',
-        metadata: { batchId: batch?.id ?? null, before, after: input },
+        metadata: { batchId: batch?.id ?? null, before, after: next },
       });
     });
     return rateCard();
@@ -2223,9 +2237,17 @@ export function createRevenueDashboardService(pool: Pool) {
     try {
       const { batch, inputs, base, custom } = await scenarioContext(client);
       checkRateSet(base, parsed.data.rates);
+      const saved = await getFridgeLogic(client);
+      const settings = {
+        ...parsed.data,
+        fridge: {
+          ...parsed.data.fridge,
+          largeLitres: parsed.data.fridge.largeLitres ?? saved.largeLitres,
+        },
+      };
       const { lookup, plugQty } = await fridgeContext(client, String(batch.id), inputs);
-      const result = runScenario(inputs, base, custom, parsed.data, lookup, plugQty);
-      return { batch, settings: parsed.data, result };
+      const result = runScenario(inputs, base, custom, settings, lookup, plugQty);
+      return { batch, settings, result };
     } finally {
       client.release();
     }

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import ExcelJS from 'exceljs';
 import { createStockMasterService } from '../../apps/api/src/stock-master/service.js';
 import { createDbPool } from '../../packages/db/src/client.js';
 import { migrate } from '../../packages/db/src/migrate.js';
@@ -109,6 +110,49 @@ test(
         const result = await recalculateCapacity(client);
         assert.ok(result.changed >= 1);
         assert.deepEqual(await read(codes.a), { litres: 500, source: 'description' });
+
+        // Download list (#376): the Excel has the shown rows, the litres, the source and the size group.
+        const file = await service.capacityDownload({ filter: 'all', q: suffix }, profileId);
+        assert.match(file.fileName, /^Fridge_capacity_\d{4}-\d{2}-\d{2}\.xlsx$/);
+        const book = new ExcelJS.Workbook();
+        await book.xlsx.load(file.buffer as never);
+        const sheet = book.getWorksheet('Fridge capacity')!;
+        const header = (sheet.getRow(1).values as unknown[]).slice(1).map(String);
+        assert.deepEqual(header.slice(0, 7), [
+          'Item Code',
+          'Item Desc',
+          'Group',
+          'Sub Group',
+          'Brand',
+          'Litres',
+          'Source',
+        ]);
+        assert.match(header[7]!, /^Size group \(cut-off \d+ L\)$/);
+        const cut = Number(/(\d+) L/.exec(header[7]!)![1]);
+        const byCode = new Map<string, unknown[]>();
+        sheet.eachRow((row, i) => {
+          if (i > 1) {
+            const values = (row.values as unknown[]).slice(1);
+            byCode.set(String(values[0]), values);
+          }
+        });
+        assert.equal(byCode.size, 3, 'the two fridges and the freezer; the washer is not listed');
+        assert.equal(byCode.get(codes.a)![5], 500);
+        assert.equal(byCode.get(codes.a)![7], 500 > cut ? `Over ${cut} L` : `${cut} L and under`);
+        assert.equal(byCode.get(codes.b)![6], 'Default 400 (review)');
+        // The filter applies: only the default-source rows.
+        const onlyDefault = await service.capacityDownload(
+          { filter: 'default', q: suffix },
+          profileId,
+        );
+        const book2 = new ExcelJS.Workbook();
+        await book2.xlsx.load(onlyDefault.buffer as never);
+        assert.equal(book2.getWorksheet('Fridge capacity')!.rowCount, 2);
+        // Nothing to download is refused with a clear message.
+        await assert.rejects(
+          () => service.capacityDownload({ filter: 'manual', q: suffix }, profileId),
+          /No fridges or freezers match/,
+        );
 
         // Not a fridge: refused.
         await assert.rejects(() => service.capacitySet(codes.w, { litres: 100 }, profileId));

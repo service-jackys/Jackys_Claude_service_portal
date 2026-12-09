@@ -1,6 +1,18 @@
 (() => {
   'use strict';
 
+  // The small / large fridge cut-off in litres (modification #376): the saved admin setting. 500 until it is
+  // read; every label and example that says "N L and under / over N L" follows this one number.
+  let fridgeCutLitres = 500;
+  function setFridgeCut(value) {
+    const n = Math.round(Number(value));
+    if (n > 0) fridgeCutLitres = n;
+    return fridgeCutLitres;
+  }
+  function fridgeCut() {
+    return fridgeCutLitres;
+  }
+
   let authToken = null;
   let currentUser = null;
   // The staff session token is kept in sessionStorage (not localStorage) so
@@ -632,6 +644,10 @@
   }
 
   function showWorkspaceForCurrentUser(scrollIntoView) {
+    // Read the saved fridge cut-off once per sign-in so labels are right on every screen.
+    apiRequest('/api/pricing-config-fridge-logic', { method: 'GET' })
+      .then((f) => setFridgeCut(f && f.largeLitres))
+      .catch(() => {});
     $('#authCard').hidden = true;
     $('#staff-access').hidden = true;
     $('#staff-workspace').hidden = false;
@@ -15405,6 +15421,7 @@ ${bodyHtml}
       '></div>';
     apiRequest('/api/pricing-config-fridge-logic', { method: 'GET' })
       .then((f) => {
+        setFridgeCut(f.largeLitres);
         card.innerHTML =
           '<h4>Fridge pricing and 13A/15A plug</h4>' +
           '<div class="field-grid">' +
@@ -15417,8 +15434,8 @@ ${bodyHtml}
           '"></div>' +
           box(
             'smallBase',
-            'Fridge 400 L and under: 2 to 10 units',
-            'Rate per unit for 2 to 10 fridges of 400 litres or less. No discount tiers.',
+            'Fridge ' + fridgeCut() + ' L and under: 2 to 10 units',
+            'Rate per unit for 2 to 10 fridges of ' + fridgeCut() + ' litres or less. No discount tiers.',
             f.smallBase,
           ) +
           box(
@@ -15429,11 +15446,11 @@ ${bodyHtml}
           ) +
           box(
             'smallMinimum',
-            'Minimum per unit (400 L and under)',
-            'A fridge of 400 litres or less is never charged below this.',
+            'Minimum per unit (' + fridgeCut() + ' L and under)',
+            'A fridge of ' + fridgeCut() + ' litres or less is never charged below this.',
             f.smallMinimum,
           ) +
-          '<div class="field"><label>Fridge over 400 L: 2 or more (special rate)' +
+          '<div class="field"><label>Fridge over ' + fridgeCut() + ' L: 2 or more (special rate)' +
           tip(
             'The D+I fridge batch rate in the rates table on this page. Change it in that table.',
           ) +
@@ -15473,6 +15490,7 @@ ${bodyHtml}
                 smallMinimum: read('smallMinimum'),
                 optionB: f.optionB,
                 plugAmount: read('plugAmount'),
+                largeLitres: f.largeLitres,
               }),
             });
             setMessage('#workspaceMessage', 'Fridge and plug settings saved.', true);
@@ -17744,14 +17762,17 @@ ${bodyHtml}
       '<h4>Fridge capacity (litres) ' +
       tipHtml(
         'Worked out from the item description on every upload, for Fridge and Freezer items only. A number with L, LTR or LITRES is the capacity; when gross and net are both written, gross is used; cubic feet are converted. ' +
-          'When no litres are written the item gets 400 and is marked Default 400 so you can review it. A value you type is kept when you upload a new file. Nothing is priced from this yet.',
+          'When no litres are written the item gets 400 and is marked Default 400 so you can review it. A value you type is kept when you upload a new file. Fridges above ' +
+          fridgeCut() +
+          ' L are priced as large (cut-off set on the Revenue Rate card).',
       ) +
       '</h4><p data-smc-summary class="form-note"></p>' +
       '<div class="sm-upload"><select data-smc-filter aria-label="Show">' +
       '<option value="default">Default 400 (review)</option><option value="check">Unusual figure (check)</option>' +
       '<option value="manual">Typed by you</option><option value="derived">Read from description</option><option value="all">All fridges and freezers</option></select>' +
       '<input type="search" data-smc-q placeholder="Search code, description or brand" aria-label="Search" />' +
-      '<button class="button" type="button" data-smc-recalc>Work out all again</button></div>' +
+      '<button class="button" type="button" data-smc-recalc>Work out all again</button>' +
+      '<button class="button" type="button" data-smc-dl title="Downloads an Excel file of what is shown now: the filter and search apply.">Download list</button></div>' +
       '<p class="form-note" data-smc-msg role="status"></p>' +
       '<div class="table-wrap"><table><thead><tr><th>Item code</th><th>Description</th><th>Sub group</th><th>Litres</th><th>Source</th><th></th></tr></thead><tbody data-smc-rows></tbody></table></div>' +
       '<p class="form-note"><button class="button" type="button" data-smc-prev>Previous</button> <span data-smc-page></span> <button class="button" type="button" data-smc-next>Next</button></p>';
@@ -17868,6 +17889,25 @@ ${bodyHtml}
           ' updated.';
       } catch (error) {
         msg.textContent = error.message || 'Could not work out the litres.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+    host.querySelector('[data-smc-dl]').addEventListener('click', async (event) => {
+      const button = event.currentTarget;
+      button.disabled = true;
+      msg.textContent = 'Preparing the file…';
+      try {
+        msg.textContent = await downloadMasterFile(
+          '/api/stock/capacity/download?filter=' +
+            encodeURIComponent(state.filter) +
+            '&q=' +
+            encodeURIComponent(state.q),
+          'Fridge_capacity.xlsx',
+          ' (the list as shown on this screen, with the size group).',
+        );
+      } catch (error) {
+        msg.textContent = error.message || 'The download failed.';
       } finally {
         button.disabled = false;
       }
@@ -21025,15 +21065,15 @@ ${bodyHtml}
       return [
         {
           key: 'fridge',
-          label: '400 L and under',
+          label: fridgeCut() + ' L and under',
           group: 'Refrigerators',
-          tip: 'Fridges of 400 litres or less. The market rate applies only when the fridge is the only unit on the invoice. Otherwise: 1 to 10 at the base rate, more than 10 at the second tier. No quantity discount tiers.',
+          tip: 'Fridges of ' + fridgeCut() + ' litres or less. The market rate applies only when the fridge is the only unit on the invoice. Otherwise: 1 to 10 at the base rate, more than 10 at the second tier. No quantity discount tiers.',
         },
         {
           key: 'fridgeLarge',
-          label: 'Over 400 L',
+          label: 'Over ' + fridgeCut() + ' L',
           group: 'Refrigerators',
-          tip: 'Fridges over 400 litres. The market rate applies only when the fridge is the only unit on the invoice; otherwise the special rate. No quantity discount tiers.',
+          tip: 'Fridges over ' + fridgeCut() + ' litres. The market rate applies only when the fridge is the only unit on the invoice; otherwise the special rate. No quantity discount tiers.',
         },
         { ...core.KINDS[1], group: 'Other appliances', tip: '' },
         { ...core.KINDS[2], group: 'Other appliances', tip: '' },
@@ -26773,7 +26813,7 @@ ${bodyHtml}
         head('Qty') +
         head(
           'Capacity',
-          'Fridge capacity in litres from the Stock Master. Fridges of 400 L and under and over 400 L are priced separately; no litres on file means 400 L is used and the line is flagged.',
+          'Fridge capacity in litres from the Stock Master. Fridges of ' + fridgeCut() + ' L and under and over ' + fridgeCut() + ' L are priced separately; no litres on file means 400 L is used and the line is flagged.',
         ) +
         head(
           'Master rate',
@@ -26797,7 +26837,7 @@ ${bodyHtml}
         '</tr></thead><tbody>' +
         rows +
         '</tbody></table></div>' +
-        '<p class="form-note note-admin">Revenue = labour + transport. Labour = units \u00d7 net rate; for fridges the whole size group (400 L and under / over 400 L) is priced together: the market rate only when the fridge is the only unit on the note, otherwise 1 to 10 at the base rate, units above 10 at the second tier, and over 400 L at the special rate. A 13A/15A plug (REPAIR-MATERIAL) is the plug amount \u00d7 quantity. Rates come from Pricing Masters.</p></details>'
+        '<p class="form-note note-admin">Revenue = labour + transport. Labour = units \u00d7 net rate; for fridges the whole size group (' + fridgeCut() + ' L and under / over ' + fridgeCut() + ' L) is priced together: the market rate only when the fridge is the only unit on the note, otherwise 1 to 10 at the base rate, units above 10 at the second tier, and over ' + fridgeCut() + ' L at the special rate. A 13A/15A plug (REPAIR-MATERIAL) is the plug amount \u00d7 quantity. Rates come from Pricing Masters.</p></details>'
       );
     }
 
@@ -32068,6 +32108,7 @@ ${bodyHtml}
         '<p class="form-note">' + e(error.message || 'Scenario test is not available.') + '</p>';
       return;
     }
+    setFridgeCut(defaults.fridge && defaults.fridge.largeLitres);
     const state = { rates: clone(defaults.live), fridge: clone(defaults.fridge), result: null };
     const MODES = [
       ['deliveryInstall', 'Delivery + installation (CSIDI)'],
@@ -32088,7 +32129,7 @@ ${bodyHtml}
           const fridge = c.category === defaults.fridgeCategory;
           return (
             '<tr><td>' +
-            e(fridge ? 'Refrigerator, over 400 L' : c.category.replace('Freestanding ', '')) +
+            e(fridge ? 'Refrigerator, over ' + fridgeCut() + ' L' : c.category.replace('Freestanding ', '')) +
             (fridge
               ? '<br><span class="form-note">2 or more units = special rate, 1 unit = market rate, no discount tiers</span>'
               : '') +
@@ -32109,7 +32150,7 @@ ${bodyHtml}
     host.innerHTML =
       '<div class="rc-bar sc-slim" style="background:#FFF6DC;border-color:#E5C766" title="It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card."><div class="rc-bar-main"><b>Test only: nothing here changes your dashboard</b> <span class="sc-i">i</span><span class="rc-sub note-admin">It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
       '<div class="sc-top"><div class="rc-box">' +
-      '<div class="rc-box-head"><b>Fridge 400 L and under</b><span>both CSIDI and CSIII</span></div><table class="rc-t"><thead><tr><th>Rule</th><th class="rc-num">AED per unit</th></tr></thead><tbody>' +
+      '<div class="rc-box-head"><b>Fridge ' + fridgeCut() + ' L and under</b><span>both CSIDI and CSIII</span></div><table class="rc-t"><thead><tr><th>Rule</th><th class="rc-num">AED per unit</th></tr></thead><tbody>' +
       '<tr><td>1 unit</td><td class="rc-num">market rate (from the tables below)</td></tr>' +
       '<tr><td>2 to 10 units: base</td><td class="rc-num">' +
       num('fridge.smallBase', state.fridge.smallBase) +
@@ -32576,6 +32617,8 @@ ${bodyHtml}
       html += '<!--SEC:fridge-->';
       if (data.fridgeLogic) {
         const fl = data.fridgeLogic;
+        setFridgeCut(fl.largeLitres);
+        const cut = fridgeCut();
         const fig = data.figures || { workbook: 0, portal: 0 };
         const fnum = (k, v) =>
           canEdit
@@ -32614,13 +32657,27 @@ ${bodyHtml}
             ? '<button type="button" class="button" data-fl-save>Save &amp; recalculate</button>'
             : '') +
           '</div><div class="fl-body">' +
+          '<div class="fl-cut"><label>Large fridge cut-off (litres)' +
+          tip(
+            'A fridge is large when its litres are above this number. Litres come from the Stock Master. Saving recalculates the dashboard and applies to new jobs and quotes. Admin only.',
+          ) +
+          '</label>' +
+          (canEdit
+            ? '<input type="number" step="1" min="50" max="1500" class="rc-input" data-fl="largeLitres" aria-label="Large fridge cut-off (litres)" value="' +
+              cut +
+              '" />'
+            : '<b>' + cut + '</b>') +
+          '<span class="form-note">L</span></div>' +
+          '<p class="form-note fl-warn" data-fl-warn' +
+          (cut < 400 ? '' : ' hidden') +
+          '>Below 400 L, fridges with no litres on file (they count as 400 L) become large. Review them in Stock Master &gt; Fridge capacity first.</p>' +
           '<table class="rc-t"><thead><tr><th>Rule</th><th class="rc-num">AED per unit</th></tr></thead><tbody>' +
-          '<tr><td>400 L and under, the only unit on the invoice</td><td class="rc-num">market rate</td></tr>' +
-          '<tr><td>400 L and under, 1 to 10 units on an invoice of 2 or more units: base</td><td class="rc-num">' +
+          '<tr><td>' + cut + ' L and under, the only unit on the invoice</td><td class="rc-num">market rate</td></tr>' +
+          '<tr><td>' + cut + ' L and under, 1 to 10 units on an invoice of 2 or more units: base</td><td class="rc-num">' +
           fnum('smallBase', fl.smallBase) +
-          '</td></tr><tr><td>400 L and under, units above 10: second tier</td><td class="rc-num">' +
+          '</td></tr><tr><td>' + cut + ' L and under, units above 10: second tier</td><td class="rc-num">' +
           fnum('smallOver10', fl.smallOver10) +
-          '</td></tr><tr><td>400 L and under, minimum</td><td class="rc-num">' +
+          '</td></tr><tr><td>' + cut + ' L and under, minimum</td><td class="rc-num">' +
           fnum('smallMinimum', fl.smallMinimum) +
           '</td></tr><tr><td>Second tier applies to</td><td class="rc-num">' +
           (canEdit
@@ -32632,7 +32689,7 @@ ${bodyHtml}
             : fl.optionB
               ? 'units above 10'
               : 'every unit') +
-          '</td></tr><tr><td>Over 400 L: only unit on the invoice market, otherwise</td><td class="rc-num">special rate</td></tr>' +
+          '</td></tr><tr><td>Over ' + cut + ' L: only unit on the invoice market, otherwise</td><td class="rc-num">special rate</td></tr>' +
           '<tr><td>13A/15A plug, per unit, on top of the cooker, no discount</td><td class="rc-num">' +
           fnum('plugAmount', fl.plugAmount) +
           '</td></tr></tbody></table>' +
@@ -33065,6 +33122,9 @@ ${bodyHtml}
             const k = el.getAttribute('data-fl');
             body[k] = k === 'optionB' ? el.value === '1' : Number(el.value);
           });
+          if (body.largeLitres !== undefined)
+            body.largeLitres = Math.min(1500, Math.max(50, Math.round(body.largeLitres) || 500));
+          else body.largeLitres = (data.fridgeLogic && data.fridgeLogic.largeLitres) || 500;
           body.enabled = host.querySelector('[data-fl-on]:checked')?.value !== '0';
           data = await apiRequest('/api/revenue-dashboard/fridge-logic', {
             method: 'PUT',
@@ -33078,6 +33138,10 @@ ${bodyHtml}
           draw();
         }),
       );
+      host.querySelector('[data-fl="largeLitres"]')?.addEventListener('input', (ev) => {
+        const warn = host.querySelector('[data-fl-warn]');
+        if (warn) warn.hidden = !(Number(ev.target.value) > 0 && Number(ev.target.value) < 400);
+      });
       host.querySelectorAll('[data-tb-radio]').forEach((r) =>
         r.addEventListener('change', () => {
           host
@@ -33099,6 +33163,7 @@ ${bodyHtml}
               smallMinimum: f.smallMinimum,
               optionB: f.optionB,
               plugAmount: f.plugAmount,
+              largeLitres: f.largeLitres,
               installTierBasis: basis,
               repriceOlder: false,
             }),
@@ -37448,6 +37513,8 @@ ${bodyHtml}
         const rc = await apiRequest('/api/revenue-dashboard/rate-card');
         const fl = rc && rc.fridgeLogic;
         if (fl && fl.enabled) {
+          setFridgeCut(fl.largeLitres);
+          const cut = fridgeCut();
           const rates = rc.custom || rc.workbook;
           const find = (re) =>
             rates.deliveryInstall.categories.find((c) => re.test(c.category)) || {};
@@ -37477,22 +37544,22 @@ ${bodyHtml}
                 : n * Math.max(fr.minimumRate || 0, special);
           const ex = [
             [
-              '1 fridge, 400 L and under, alone on the invoice',
+              '1 fridge, ' + cut + ' L and under, alone on the invoice',
               'only unit: market rate ' + chip(market),
               small(1),
             ],
             [
-              '1 fridge, 400 L and under, with other units',
+              '1 fridge, ' + cut + ' L and under, with other units',
               'invoice of 2 or more units: base ' + chip(fl.smallBase),
               Math.max(fl.smallMinimum, fl.smallBase),
             ],
             [
-              '6 fridges, 400 L and under',
+              '6 fridges, ' + cut + ' L and under',
               '6 units × base ' + chip(fl.smallBase) + ', no discount tiers',
               small(6),
             ],
             [
-              '12 fridges, 400 L and under',
+              '12 fridges, ' + cut + ' L and under',
               fl.optionB
                 ? 'first 10 × base ' +
                   chip(fl.smallBase) +
@@ -37502,7 +37569,7 @@ ${bodyHtml}
               small(12),
             ],
             [
-              '4 fridges, over 400 L',
+              '4 fridges, over ' + cut + ' L',
               '4 units × special ' + chip(special) + ', no discount tiers',
               large(4),
             ],
@@ -37517,7 +37584,7 @@ ${bodyHtml}
           fridgeNotes =
             '<div class="rc-box"><div class="rc-box-head"><b>How fridges are priced</b><span>CSIDI and CSIII · counted per invoice and job type</span></div>' +
             '<div class="fl-tiles">' +
-            '<div class="fl-tile"><h4>400 L and under</h4>' +
+            '<div class="fl-tile"><h4>' + cut + ' L and under</h4>' +
             line('1 unit', chip(market)) +
             line('2 to 10 units', chip(fl.smallBase)) +
             line(
@@ -37525,7 +37592,7 @@ ${bodyHtml}
               chip(fl.smallOver10),
             ) +
             '</div>' +
-            '<div class="fl-tile"><h4>Over 400 L</h4>' +
+            '<div class="fl-tile"><h4>Over ' + cut + ' L</h4>' +
             line('1 unit', chip(market)) +
             line('2 or more units', chip(special)) +
             '</div>' +

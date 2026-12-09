@@ -17275,6 +17275,29 @@
           grid-template-columns: 1fr;
         }
       }
+      /* Large fridge cut-off field on the Rate card (modification #376) */
+      .fl-cut {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin: 10px 14px 0;
+        padding: 10px 12px;
+        border: 1px solid var(--accent, #5b44c4);
+        border-radius: 10px;
+        background: color-mix(in srgb, var(--accent, #5b44c4) 8%, transparent);
+      }
+      .fl-cut label {
+        font-weight: 700;
+        font-size: 13px;
+      }
+      .fl-cut .rc-input {
+        width: 96px;
+      }
+      .fl-warn {
+        margin: 6px 14px 0;
+        color: #8a5a00;
+      }
       /* iPhone-style segmented pill for New logic / Old logic */
       .fl-top {
         display: flex;
