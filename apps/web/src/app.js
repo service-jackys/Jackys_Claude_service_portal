@@ -10919,6 +10919,38 @@ ${bodyHtml}
   // the text and opens wa.me or the mail app; staff press Send there.
   const MESSAGE_CHANNEL_LABEL = { whatsapp: 'WhatsApp', email: 'Email' };
 
+  // Customers get email today: the switch picks the wording (email by default) used by Preview, Copy and Send.
+  const appointmentMessageMode = {};
+  const messageModeFor = (draft) =>
+    appointmentMessageMode[draft.template] ||
+    'email';
+  const MSG_SVG =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  const MSG_ICON_COPY = MSG_SVG + '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  const MSG_ICON_CHECK = MSG_SVG + '<path d="M20 6 9 17l-5-5"/></svg>';
+  const MSG_ICON_MAIL = MSG_SVG + '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>';
+  const MSG_ICON_WA = MSG_SVG + '<path d="M21 11.5a8.4 8.4 0 0 1-12.4 7.4L3 20.5l1.7-5.3A8.4 8.4 0 1 1 21 11.5Z"/><path d="M9 8.5c0 3.5 3 6.5 6.5 6.5l1-1.6-2-1-.9.8a4 4 0 0 1-2-2l.8-.9-1-2L9 8.5Z"/></svg>';
+  async function copyTextToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.append(area);
+        area.select();
+        const done = document.execCommand('copy');
+        area.remove();
+        return done;
+      } catch {
+        return false;
+      }
+    }
+  }
+
   async function loadAppointmentMessages(id) {
     const panel = $('#appointmentMessagePanel');
     panel.hidden = true;
@@ -10936,16 +10968,85 @@ ${bodyHtml}
     panel.hidden = false;
     panel.dataset.appointmentId = id;
     $('#appointmentMessageIntro').closest('.tooltip').hidden = !drafts.length;
-    $('#appointmentMessageDrafts').innerHTML = drafts
-      .map((draft, index) => {
-        const button = (channel, reason, ok) =>
-          `<button class="button button-outline" type="button" data-message-template="${draft.template}" data-message-channel="${channel}"${ok ? '' : ' disabled'} title="${escapeHtml(ok ? 'Open ' + MESSAGE_CHANNEL_LABEL[channel] + ' with this message' : reason || '')}">${MESSAGE_CHANNEL_LABEL[channel]}</button>`;
-        const reasons = [draft.whatsappUnavailableReason, draft.emailUnavailableReason]
-          .filter((reason, position, all) => reason && all.indexOf(reason) === position)
-          .join(' ');
-        return `<div class="msg-draft"><div class="msg-draft-head"><div><strong>${escapeHtml(draft.label)}${reasons ? ' ' + tipHtml(escapeHtml(reasons)) : ''}</strong><span class="ap-sub">${escapeHtml([draft.recipientName, draft.phone].filter(Boolean).join(' · ') || 'No recipient')}</span></div><div class="msg-draft-actions">${button('whatsapp', draft.whatsappUnavailableReason, Boolean(draft.whatsappNumber))}${button('email', draft.emailUnavailableReason, Boolean(draft.email))}</div></div>${draft.body ? `<details><summary>Preview message</summary><pre class="msg-preview">${escapeHtml(draft.body)}</pre></details>` : ''}</div>`;
-      })
+    const draftsHost = $('#appointmentMessageDrafts');
+    const draftByTemplate = new Map(drafts.map((draft) => [draft.template, draft]));
+    const renderDraft = (draft, keepOpen) => {
+      const customer = draft.recipientType === 'customer';
+      const mode = customer ? messageModeFor(draft) : null;
+      const button = (channel, reason, ok) =>
+        `<button class="button button-outline" type="button" data-message-template="${draft.template}" data-message-channel="${channel}"${ok ? '' : ' disabled'} title="${escapeHtml(ok ? 'Open ' + MESSAGE_CHANNEL_LABEL[channel] + ' with this message' : reason || '')}">${MESSAGE_CHANNEL_LABEL[channel]}</button>`;
+      const reasons = [draft.whatsappUnavailableReason, draft.emailUnavailableReason]
+        .filter((reason, position, all) => reason && all.indexOf(reason) === position)
+        .join(' ');
+      const text = mode === 'whatsapp' || !customer ? draft.body : draft.emailBody || draft.body;
+      const switchHtml = customer
+        ? `<span class="msg-switch" role="group" aria-label="Message wording"><button type="button" data-msg-mode="email" aria-pressed="${mode === 'email'}" title="Email wording" aria-label="Email wording">${MSG_ICON_MAIL}</button><button type="button" data-msg-mode="whatsapp" aria-pressed="${mode === 'whatsapp'}" title="WhatsApp wording" aria-label="WhatsApp wording">${MSG_ICON_WA}</button></span>`
+        : '';
+      const copyHtml = text
+        ? `<button class="button button-outline msg-copy" type="button" data-msg-copy title="Copy message" aria-label="Copy message">${MSG_ICON_COPY}</button>`
+        : '';
+      const sends = customer
+        ? button(mode, mode === 'whatsapp' ? draft.whatsappUnavailableReason : draft.emailUnavailableReason, mode === 'whatsapp' ? Boolean(draft.whatsappNumber) : Boolean(draft.email))
+        : button('whatsapp', draft.whatsappUnavailableReason, Boolean(draft.whatsappNumber)) +
+          button('email', draft.emailUnavailableReason, Boolean(draft.email));
+      const subjectHtml =
+        customer && mode === 'email' && draft.subject
+          ? `<div class="msg-subject"><b>SUBJECT</b><span>${escapeHtml(draft.subject)}</span><button class="button button-outline msg-copy" type="button" data-msg-copy-subject title="Copy subject" aria-label="Copy subject">${MSG_ICON_COPY}</button></div>`
+          : '';
+      return `<div class="msg-draft-head"><div><strong>${escapeHtml(draft.label)}${reasons ? ' ' + tipHtml(escapeHtml(reasons)) : ''}</strong><span class="ap-sub">${escapeHtml([draft.recipientName, draft.phone, customer && mode === 'email' ? draft.email : ''].filter(Boolean).join(' · ') || 'No recipient')}</span></div><div class="msg-draft-actions"><span class="msg-copied" data-msg-copied role="status" hidden>Message copied</span>${switchHtml}${copyHtml}${sends}</div></div>${subjectHtml}${text ? `<details${keepOpen ? ' open' : ''}><summary>Preview message</summary><pre class="msg-preview">${escapeHtml(text)}</pre></details>` : ''}`;
+    };
+    draftsHost.innerHTML = drafts
+      .map(
+        (draft) =>
+          `<div class="msg-draft" data-msg-draft="${draft.template}">${renderDraft(draft, false)}</div>`,
+      )
       .join('');
+    draftsHost.onclick = async (event) => {
+      const row = event.target.closest('[data-msg-draft]');
+      const draft = row && draftByTemplate.get(row.dataset.msgDraft);
+      if (!draft) return;
+      const sendButton = event.target.closest('[data-message-template]');
+      if (sendButton) {
+        sendAppointmentMessage(
+          id,
+          sendButton.dataset.messageTemplate,
+          sendButton.dataset.messageChannel,
+          sendButton,
+        );
+        return;
+      }
+      const modeButton = event.target.closest('[data-msg-mode]');
+      if (modeButton) {
+        appointmentMessageMode[draft.template] = modeButton.dataset.msgMode;
+        const open = Boolean(row.querySelector('details[open]'));
+        row.innerHTML = renderDraft(draft, open);
+        return;
+      }
+      const copyButton = event.target.closest('[data-msg-copy], [data-msg-copy-subject]');
+      if (copyButton) {
+        const subject = copyButton.hasAttribute('data-msg-copy-subject');
+        const mode = draft.recipientType === 'customer' ? messageModeFor(draft) : 'whatsapp';
+        const value = subject
+          ? draft.subject
+          : mode === 'whatsapp'
+            ? draft.body
+            : draft.emailBody || draft.body;
+        const ok = await copyTextToClipboard(value);
+        const note = row.querySelector('[data-msg-copied]');
+        if (note) {
+          note.textContent = ok ? (subject ? 'Subject copied' : 'Message copied') : 'Could not copy';
+          note.hidden = false;
+        }
+        copyButton.classList.toggle('msg-copy-ok', ok);
+        copyButton.innerHTML = ok ? MSG_ICON_CHECK : MSG_ICON_COPY;
+        clearTimeout(copyButton._msgTimer);
+        copyButton._msgTimer = setTimeout(() => {
+          copyButton.classList.remove('msg-copy-ok');
+          copyButton.innerHTML = MSG_ICON_COPY;
+          if (note) note.hidden = true;
+        }, 2000);
+      }
+    };
     $('#appointmentMessageHistory').innerHTML =
       history
         .map(
@@ -10953,18 +11054,6 @@ ${bodyHtml}
             `<li><time>${escapeHtml(formatDate(entry.createdAt))}</time><div><strong>${escapeHtml(MESSAGE_CHANNEL_LABEL[entry.channel] || entry.channel)} to ${escapeHtml(entry.recipientType)}</strong> <span>${escapeHtml(entry.recipient)}</span><br><span>${escapeHtml(entry.template.replaceAll('_', ' '))}${entry.sentByName ? ' · by ' + escapeHtml(entry.sentByName) : ''}</span></div></li>`,
         )
         .join('') || '<li style="grid-column: 1 / -1"><span>No messages prepared yet.</span></li>';
-    $('#appointmentMessageDrafts')
-      .querySelectorAll('[data-message-template]')
-      .forEach((button) =>
-        button.addEventListener('click', () =>
-          sendAppointmentMessage(
-            id,
-            button.dataset.messageTemplate,
-            button.dataset.messageChannel,
-            button,
-          ),
-        ),
-      );
   }
 
   async function sendAppointmentMessage(id, template, channel, button) {

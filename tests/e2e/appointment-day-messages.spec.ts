@@ -46,6 +46,7 @@ const draft = (template: string, label: string, type: string) => ({
   email: type === 'customer' ? 'c@example.test' : null,
   subject: 'Subject',
   body: 'Hello there',
+  emailBody: 'Dear there (email)',
   whatsappUnavailableReason: null,
   emailUnavailableReason: type === 'customer' ? null : 'The technician has no email address.',
 });
@@ -166,7 +167,21 @@ test.describe('appointment calendar day select and messages', () => {
       page.locator('[data-message-template="technician_assigned"][data-message-channel="email"]'),
     ).toBeDisabled();
 
-    await page
+    // Customers open in email wording; the switch moves to WhatsApp; copy gives the wording shown.
+    const booked = page.locator('[data-msg-draft="customer_booked"]');
+    await expect(
+      booked.locator('[data-message-template="customer_booked"][data-message-channel="email"]'),
+    ).toBeVisible();
+    await expect(booked.locator('.msg-subject')).toContainText('Subject');
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await booked.locator('[data-msg-copy]').click();
+    await expect(booked.locator('[data-msg-copied]')).toHaveText('Message copied');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Dear there (email)');
+    await booked.locator('[data-msg-mode="whatsapp"]').click();
+    await expect(booked.locator('.msg-subject')).toHaveCount(0);
+    await booked.locator('[data-msg-copy]').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Hello there');
+    await booked
       .locator('[data-message-template="customer_booked"][data-message-channel="whatsapp"]')
       .click();
     await expect.poll(() => api.posted.length).toBe(1);

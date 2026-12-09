@@ -52,21 +52,40 @@ test('only Scheduled and In Progress appointments can be messaged', () => {
   assert.equal(canSendMessages('Cancelled'), false);
 });
 
-test('customer drafts carry reference, product, date and technician', () => {
+test('customer drafts carry reference, product and date, and never name the technician', () => {
   const drafts = buildMessageDrafts(appointment(), {
     name: 'Siva',
     phone: '0559876543',
     email: 'siva@example.test',
   });
   const booked = drafts.find((d) => d.template === 'customer_booked')!;
-  assert.match(booked.body, /Hello Aisha Khan/);
-  assert.match(booked.body, /APT-2026-00001/);
-  assert.match(booked.body, /VENUS VW550/);
-  assert.match(booked.body, /12 October 2026/);
-  assert.match(booked.body, /technician Siva/);
+  for (const text of [booked.body, booked.emailBody]) {
+    assert.match(text, /Dear Aisha Khan,/);
+    assert.match(text, /APT-2026-00001/);
+    assert.match(text, /Product: VENUS VW550/);
+    assert.match(text, /12 October 2026/);
+    assert.match(text, /Our technician will contact you soon/);
+    assert.doesNotMatch(text, /Siva/);
+  }
   assert.equal(booked.whatsappNumber, '971501234567');
+  // WhatsApp keeps "reply to this message"; the email gives the service centre contact instead.
+  assert.match(booked.body, /simply reply to this message/);
+  assert.doesNotMatch(booked.emailBody, /reply to this message/i);
+  assert.match(booked.emailBody, /\+971 4 336 1695/);
+  assert.match(booked.emailBody, /service@jackys\.com/);
+  assert.match(booked.emailBody, /Kind regards,/);
   const rescheduled = drafts.find((d) => d.template === 'customer_rescheduled')!;
-  assert.match(rescheduled.body, /rescheduled to/);
+  assert.match(rescheduled.body, /has been rescheduled/);
+  assert.match(rescheduled.emailBody, /New appointment date: Monday, 12 October 2026/);
+});
+
+test('the brand is not repeated when the model already starts with it', () => {
+  const draft = buildMessageDrafts(
+    appointment({ brand: 'VENUS', model: 'VENUS WASHING MACHINE,7 KG, FRONT LOAD' }),
+    null,
+  )[0]!;
+  assert.match(draft.emailBody, /Product: VENUS WASHING MACHINE, 7 KG, FRONT LOAD\n/);
+  assert.doesNotMatch(draft.emailBody, /VENUS VENUS/);
 });
 
 test('technician draft needs an assigned technician', () => {
@@ -93,11 +112,14 @@ test('links are encoded for wa.me and mailto', () => {
   const draft = buildMessageDrafts(appointment(), null)[0]!;
   const wa = messageLink('whatsapp', draft)!;
   assert.ok(wa.url.startsWith('https://wa.me/971501234567?text='));
-  assert.ok(wa.url.includes('Hello%20Aisha%20Khan'));
+  assert.ok(wa.url.includes('Dear%20Aisha%20Khan'));
+  assert.ok(wa.url.includes('simply%20reply'));
   assert.equal(wa.recipient, '+971501234567');
   const mail = messageLink('email', draft)!;
   assert.ok(mail.url.startsWith('mailto:aisha@example.test?subject='));
   assert.ok(mail.url.includes('&body='));
+  assert.ok(mail.url.includes('%2B971%204%20336%201695'));
+  assert.ok(!mail.url.includes('simply%20reply'));
 });
 
 test('missing customer phone or email explains why', () => {

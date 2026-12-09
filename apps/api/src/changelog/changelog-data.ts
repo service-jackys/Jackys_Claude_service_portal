@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 378,
+    "title": "Appointment messages: email / WhatsApp switch, new customer wording, copy icons",
+    "area": "Scheduler",
+    "date": "2026-12-09",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Schedules > appointment > Send message.",
+    "changes": [
+      "New customer wording (booked and rescheduled): \"Dear ...\", a thank-you, Reference / Product / Date on their own lines, \"Kind regards\". The technician is no longer named: \"Our technician will contact you soon to confirm the visit.\"",
+      "Email vs WhatsApp wording. Each customer message has a small icon switch (envelope / WhatsApp). Email is the default. The email wording does not say \"reply to this message\": it gives the Service Centre phone (+971 4 336 1695) and…",
+      "Copy icon on every message row (customers and technician). It copies the wording shown; in email mode the subject has its own copy icon. The icon turns green with a tick for two seconds.",
+      "Product line tidied: the brand is not repeated when the model already starts with it (\"VENUS VENUS\" becomes \"VENUS\"), and \",\" gets a space.",
+      "The technician message is unchanged. The Email send link now carries the email wording; the prepared-message history stores the wording of the channel used."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 377,
     "title": "Stock Master: professional look for the Fridge capacity (litres) card",
     "area": "Stock & masters",

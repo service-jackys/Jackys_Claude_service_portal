@@ -536,7 +536,7 @@ export function createAppointmentService(pool: Pool) {
         recipientType: draft.recipientType,
         recipient: link.recipient,
         subject: data.channel === 'email' ? draft.subject : null,
-        body: draft.body,
+        body: data.channel === 'email' ? draft.emailBody : draft.body,
         sentBy: profileId,
       });
       await insertAuditEvent(client, {

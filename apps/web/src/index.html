@@ -9460,6 +9460,17 @@
         display: flex;
         gap: 0.5rem;
       }
+      .msg-draft-actions { align-items: center; flex-wrap: wrap; }
+      .msg-switch { display: inline-flex; border: 1px solid #cfdae7; border-radius: 10px; overflow: hidden; background: #fff; }
+      .msg-switch button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 38px; border: 0; background: #fff; color: #4d5b70; cursor: pointer; }
+      .msg-switch button[aria-pressed='true'] { background: #5b44c4; color: #fff; }
+      .msg-copy { padding: 0 11px; min-width: 0; display: inline-flex; align-items: center; }
+      .msg-copy.msg-copy-ok { background: #e6f5ec; border-color: #9fd3b2; color: #14673a; }
+      .msg-copied { background: #12233a; color: #fff; border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: 600; }
+      .msg-subject { margin-top: 10px; display: flex; align-items: center; gap: 10px; border: 1px solid #e3eaf2; border-radius: 10px; background: #fff; padding: 6px 10px 6px 12px; font-size: 13.5px; }
+      .msg-subject b { color: #6b7a90; font-size: 11px; letter-spacing: 0.07em; }
+      .msg-subject span { flex: 1; min-width: 0; }
+      .msg-preview { background: #f7fafd; border: 1px solid #e3eaf2; border-radius: 10px; padding: 12px 14px; line-height: 1.55; }
       .msg-note {
         margin: 0.35rem 0 0;
         font-size: 0.85rem;

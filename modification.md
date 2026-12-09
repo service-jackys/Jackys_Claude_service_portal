@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #378 — Appointment messages: email / WhatsApp switch, new customer wording, copy icons
+
+- **Date:** 2026-12-09
+- **Status:** Code complete — pull, restart the API, hard-refresh. No database change.
+- **Scope:** Schedules > appointment > Send message.
+
+**What changed.**
+- **New customer wording** (booked and rescheduled): "Dear ...", a thank-you, Reference / Product / Date on their own lines, "Kind regards". The **technician is no longer named**: "Our technician will contact you soon to confirm the visit."
+- **Email vs WhatsApp wording.** Each customer message has a small icon switch (envelope / WhatsApp). Email is the default. The email wording does not say "reply to this message": it gives the Service Centre phone (+971 4 336 1695) and service@jackys.com for changes, with the contact line in the signature. The WhatsApp wording keeps "simply reply to this message". The switch picks the wording used by Preview, Copy and the Send button (one button: Email or WhatsApp).
+- **Copy icon** on every message row (customers and technician). It copies the wording shown; in email mode the subject has its own copy icon. The icon turns green with a tick for two seconds.
+- Product line tidied: the brand is not repeated when the model already starts with it ("VENUS VENUS" becomes "VENUS"), and "," gets a space.
+- The technician message is unchanged. The Email send link now carries the email wording; the prepared-message history stores the wording of the channel used.
+
+**Behind the scenes.** appointments/messages.ts (emailBody, customerBody), service.ts (history body), app.js (loadAppointmentMessages), index.html styles. Tests: unit (wording, no technician name, email vs WhatsApp, brand repeat), e2e (switch, copy, send).
+
+---
+
 ## Modification #377 — Stock Master: professional look for the Fridge capacity (litres) card
 
 - **Date:** 2026-12-09
