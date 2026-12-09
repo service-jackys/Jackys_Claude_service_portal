@@ -90,6 +90,13 @@ test.describe('Thomson Quote Calculator', () => {
     await expect(page.locator('[data-tq-internal-body]')).toBeHidden();
     await page.locator('[data-tq-internal] summary').click();
     await expect(page.locator('[data-tq-internal-body]')).toBeVisible();
+    // Tooltips explain transport charged to the customer versus our transport cost.
+    await expect(page.locator('[data-tq-internal-body] .tooltip-bubble').first()).toContainText(
+      'not a charge to the customer',
+    );
+    await expect(page.locator('.calc-quote-table .tooltip-bubble').first()).toContainText(
+      'Transport charged to the customer',
+    );
 
     // Leaving a service out lowers the price: no Site Survey -> 540 - 150 = 390.
     await page.locator('[data-tcc-addon-on="1"]').uncheck();
