@@ -161,6 +161,15 @@ test(
           list.items.map((row) => row.itemCode),
           [codes.b],
         );
+        // Size group at the cut-off (500 by default; missing litres count as 400, so small).
+        const small = await service.capacityList({ filter: 'default', q: suffix, size: 'small' });
+        assert.deepEqual(
+          small.items.map((row) => row.itemCode),
+          [codes.b],
+        );
+        assert.equal(small.cutoff, 500);
+        const large = await service.capacityList({ filter: 'default', q: suffix, size: 'large' });
+        assert.equal(large.items.length, 0);
       } finally {
         client.release();
       }

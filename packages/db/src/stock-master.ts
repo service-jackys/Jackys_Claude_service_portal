@@ -422,11 +422,20 @@ export type CapacityRow = {
 };
 
 export type CapacityFilter = 'all' | 'default' | 'check' | 'manual' | 'derived';
+export type CapacitySize = 'any' | 'small' | 'large';
 
 /** Fridge and freezer items with their capacity, newest filter first; paged. */
 export async function listCapacityItems(
   db: Queryable,
-  options: { filter: CapacityFilter; q: string; limit: number; offset: number },
+  options: {
+    filter: CapacityFilter;
+    q: string;
+    limit: number;
+    offset: number;
+    /** Small / large at the cut-off (litres missing count as 400). */
+    size?: CapacitySize;
+    cutoff?: number;
+  },
 ): Promise<{ rows: CapacityRow[]; total: number }> {
   const escaped = options.q.trim().replace(/[\\%_]/g, (char) => `\\${char}`);
   const where = `capacity_source IS NOT NULL
@@ -437,8 +446,18 @@ export async function listCapacityItems(
               WHEN 'check' THEN capacity_source = 'check'
               WHEN 'manual' THEN capacity_source = 'manual'
               WHEN 'derived' THEN capacity_source IN ('description', 'gross', 'cft', 'range')
+              ELSE true END
+        AND CASE $4
+              WHEN 'small' THEN COALESCE(capacity_litres, 400) <= $5::numeric
+              WHEN 'large' THEN COALESCE(capacity_litres, 400) > $5::numeric
               ELSE true END`;
-  const params = [options.q.trim(), `%${escaped}%`, options.filter];
+  const params = [
+    options.q.trim(),
+    `%${escaped}%`,
+    options.filter,
+    options.size ?? 'any',
+    options.cutoff ?? 500,
+  ];
   const total = await db.query<{ total: string }>(
     `SELECT count(*)::text AS total FROM stock_master WHERE ${where}`,
     params,
@@ -449,7 +468,7 @@ export async function listCapacityItems(
             capacity_source AS "capacitySource"
        FROM stock_master WHERE ${where}
       ORDER BY (capacity_source = 'default') DESC, (capacity_source = 'check') DESC, item_code
-      LIMIT $4 OFFSET $5`,
+      LIMIT $6 OFFSET $7`,
     [...params, options.limit, options.offset],
   );
   return { rows: rows.rows, total: Number(total.rows[0]?.total ?? 0) };
@@ -458,7 +477,7 @@ export async function listCapacityItems(
 /** Every fridge and freezer item matching the filter and search (no paging), for the capacity download. */
 export async function allCapacityItems(
   db: Queryable,
-  options: { filter: CapacityFilter; q: string },
+  options: { filter: CapacityFilter; q: string; size?: CapacitySize; cutoff?: number },
 ): Promise<CapacityRow[]> {
   const first = await listCapacityItems(db, { ...options, limit: 1, offset: 0 });
   if (first.total === 0) return [];
