@@ -92,6 +92,10 @@ test('admin changes the Delivery & Installation daily cap on its own tab', async
     puts,
   );
   const card = page.locator('.rd-rules-card');
+  // The switches keep their size (a general checkbox reset once squashed them to 2px) and show one info icon each.
+  const box = await card.locator('[data-di-rule="dailyCap"]').boundingBox();
+  expect(box?.width).toBeGreaterThan(40);
+  await expect(card.locator('.rd-rule-toggle').first().locator('.tooltip-icon')).toHaveCount(1);
   await expect(card.locator('.rd-rules-summary')).toContainText(
     '2 trip(s) are not charged on 1 salesperson-day(s)',
   );
