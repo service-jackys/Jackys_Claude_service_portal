@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #382 — Budget Variance: tighter Variance and Budget versions tabs
+
+- **Date:** 2026-12-10
+- **Status:** Code complete — pull and hard-refresh (front end only, no API or database change).
+- **Scope:** Budget Variance page, Variance and Budget versions tabs (Stream mapping & settings is unchanged).
+
+**What changed** (as approved on the "Budget Variance look" mockup; no figures change):
+1. **Variance:** the budget version picker sits beside the tabs; Budget, Actual, Variance and Qty rows are about 26 px tall; open months are shaded lavender and italic under a "Forecast" chip, closed months under a "Closed" chip; red and green stay on the Variance row only.
+2. **Budget versions:** compact list with status chips (approved green, draft grey, Active purple) and a small Open button; "New version" is one compact row of four fields with Create at the end.
+
+**Behind the scenes.** app.js (renderBudgetVariance markup), index.html (CSS scoped to #budgetVarWorkspace).
+
+---
+
 ## Modification #381 — Revenue Dashboard: shared style tokens on every tab
 
 - **Date:** 2026-12-10
