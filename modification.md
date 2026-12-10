@@ -5215,9 +5215,10 @@ Display only; no pricing formulas, API or database changes.
 - Option A (keep the Daily trip cap line) approved with mockup board "Trip-Cap-Why". Nothing is forced onto the job; the cap line stays.
 - When the workbook charges a trip and the portal's daily cap leaves it uncharged (for example 16101586: workbook 160.00, portal 130.00), the difference is now named **Daily trip cap** (it could read "Other portal rules" before). The label is one line, "Daily trip cap", for both directions.
 - One plain-words sentence under the Why line says which trip (salesman, share, trip number of the day) was left uncharged, in the same wording as the Revenue Dashboard note.
+- The **Worked example** on Compare with Excel now shows the same "Why:" line (it did not before; the invoice list never shows notes). It is the last bullet under the Comparison table.
 - No figures, rates or cap rules change.
 
-**Behind the scenes.** dandi-jobs/jobs-service.ts (differenceCauses returns causesOf and capNoteOf), compare.ts (capNoteOf option, sentence after the Why line). Test: unit dandi-compare (sentence only when the cause is the cap).
+**Behind the scenes.** dandi-jobs/jobs-service.ts (differenceCauses returns causesOf and capNoteOf; the worked example uses them), example.ts (passes them to the comparison), compare.ts (capNoteOf option, sentence after the Why line). Test: unit dandi-compare (sentence only when the cause is the cap).
 
 ---
 

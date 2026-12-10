@@ -1136,7 +1136,15 @@ export function createDiJobService(pool: Pool) {
 
       const names = await salesmanNameLookup(client);
       const reporting = await channelReportingNames(client);
+      const exampleMonth = (
+        logicLines.find((l) => l.orderDate)?.orderDate ??
+        jobInputs[0]?.job.serviceDate ??
+        ''
+      ).slice(0, 7);
+      const why = exampleMonth ? await differenceCauses(client, batch.id, exampleMonth) : null;
       const example = buildPortalExample({
+        causesOf: why?.causesOf,
+        capNoteOf: why?.capNoteOf,
         invoice,
         excel,
         workbookLines: logicLines.map((l) => ({
