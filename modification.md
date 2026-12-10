@@ -5209,6 +5209,7 @@ Display only; no pricing formulas, API or database changes.
 
 - **Date:** 2026-12-10
 - **Status:** Code complete — pull and hard-refresh (front end only, no API or database change).
+- **Follow-up (same day):** the same look now also applies to the Budget vs Actual and Budget Variance pages (they had stayed on the old blue buttons); the three inner tabs on Budget Variance (Variance, Budget versions, Stream mapping & settings) now use the same switcher bar; on Reports the view pills now sit on their own row with the action buttons below, Send ROI at the right.
 - **Scope:** Service Revenue Dashboard tabs (Overview, Explorer, Reports, Logic applied, Rate card, Scenario test, Transport rules). Billing, Tasks and Delivery + Installation are unchanged.
 
 **What changed** (all six approved on the "Style tokens explained" board; only size, spacing and colour, no figure changes):

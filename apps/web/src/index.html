@@ -12778,7 +12778,7 @@
          colours (one purple for actions, grey for everything else, red only for a
          negative difference, green only for OK). Approved on the "Style tokens
          explained" board. Only size, spacing and colour; no figure changes. */
-      #revenueDashWorkspace {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) {
         --rdt-pri: #5b44c4;
         --rdt-line: #d9e3ee;
         --rdt-line-strong: #cfdae7;
@@ -12788,7 +12788,7 @@
         --rdt-pos: #1c7a45;
       }
       /* 1. Buttons */
-      #revenueDashWorkspace .button {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .button {
         min-height: 0;
         padding: 6px 12px;
         gap: 6px;
@@ -12796,26 +12796,26 @@
         font-size: 0.78rem;
         font-weight: 600;
       }
-      #revenueDashWorkspace .button:hover:not(:disabled) {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .button:hover:not(:disabled) {
         transform: none;
         box-shadow: none;
         filter: brightness(0.96);
       }
-      #revenueDashWorkspace .button:not(.button-outline):not(.button-link) {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .button:not(.button-outline):not(.button-link) {
         background: var(--rdt-pri);
         border-color: var(--rdt-pri);
         color: #fff;
       }
-      #revenueDashWorkspace .button-outline {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .button-outline {
         background: #fff;
         border-color: var(--rdt-line-strong);
         color: var(--ink);
       }
-      #revenueDashWorkspace .button:disabled {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .button:disabled {
         opacity: 0.5;
       }
       /* 2. Sub-tabs: one small switcher bar */
-      #revenueDashWorkspace .rd-subtabs {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-subtabs {
         gap: 0;
         padding: 0;
         overflow: hidden;
@@ -12823,110 +12823,124 @@
         border: 1px solid var(--rdt-line);
         border-radius: 8px;
       }
-      #revenueDashWorkspace .rd-subtab-btn {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-subtab-btn {
         padding: 6px 12px;
         border-radius: 0;
         font-size: 0.78rem;
         font-weight: 600;
         color: #5a6a80;
       }
-      #revenueDashWorkspace .rd-subtab-btn:hover {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-subtab-btn:hover {
         background: var(--rdt-neutral-bg);
         color: var(--ink);
       }
-      #revenueDashWorkspace .rd-subtab-btn.active {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-subtab-btn.active {
         background: var(--rdt-pri);
         color: #fff;
         font-weight: 600;
         box-shadow: none;
       }
       /* 3. Figure cards: smaller number, tighter card */
-      #revenueDashWorkspace .rd-kpi-card,
-      #revenueDashWorkspace .rc-kpi,
-      #revenueDashWorkspace .rc-v2 .rc-kpi {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-kpi-card,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-v2 .rc-kpi {
         border-radius: 8px;
         padding: 6px 10px;
         box-shadow: none;
         border: 1px solid var(--rdt-line);
       }
-      #revenueDashWorkspace .rd-kpi-card::before {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-kpi-card::before {
         display: none;
       }
-      #revenueDashWorkspace .rd-kpi-card .lbl,
-      #revenueDashWorkspace .rc-kpi small {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-kpi-card .lbl,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi small {
         font-size: 0.66rem;
         font-weight: 700;
         letter-spacing: 0.4px;
         text-transform: uppercase;
         margin-bottom: 2px;
       }
-      #revenueDashWorkspace .rd-kpi-card .val,
-      #revenueDashWorkspace .rc-kpi b,
-      #revenueDashWorkspace .rc-sum .rc-kpi b {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-kpi-card .val,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi b,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-sum .rc-kpi b {
         margin-top: 0;
         font-size: 1.05rem;
         font-weight: 700;
       }
-      #revenueDashWorkspace .rd-kpi-grid,
-      #revenueDashWorkspace .rc-kpis,
-      #revenueDashWorkspace .rc-v2 .rc-sum {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-kpi-grid,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpis,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-v2 .rc-sum {
         gap: 8px;
       }
-      #revenueDashWorkspace .rc-kpi b.neg,
-      #revenueDashWorkspace .rc-kpi b.rc-neg {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi b.neg,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi b.rc-neg {
         color: var(--rdt-neg);
       }
-      #revenueDashWorkspace .rc-kpi b.pos,
-      #revenueDashWorkspace .rc-kpi b.rc-pos {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi b.pos,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-kpi b.rc-pos {
         color: var(--rdt-pos);
       }
       /* 4. Boxes and table rows: less padding, more on screen */
-      #revenueDashWorkspace .rc-section {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-section {
         border-radius: 10px;
         border-color: var(--rdt-line);
         margin-bottom: 0.75rem;
       }
-      #revenueDashWorkspace .rc-section-head {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-section-head {
         padding: 8px 12px;
         font-size: 0.82rem;
       }
-      #revenueDashWorkspace .rc-table th {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-table th {
         padding: 6px 10px;
         font-size: 0.7rem;
       }
-      #revenueDashWorkspace .rc-table td {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rc-table td {
         padding: 7px 10px;
       }
       /* 5. Explanations live in the (i); the long paragraph is not repeated beside the switch */
-      #revenueDashWorkspace .rd-rule-help {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-rule-help {
         display: none;
       }
-      #revenueDashWorkspace .rd-switch > span::after {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-switch > span::after {
         content: none;
       }
       /* 6. Colours: one purple for actions, grey for the rest */
-      #revenueDashWorkspace .rd-rules-chip,
-      #revenueDashWorkspace .rd-rules-chip.rd-rules-old,
-      #revenueDashWorkspace .rd-rules-chip.rd-rules-custom,
-      #revenueDashWorkspace .rd-basis,
-      #revenueDashWorkspace .rd-basis.orig,
-      #revenueDashWorkspace .rd-basis.chan {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-rules-chip,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-rules-chip.rd-rules-old,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-rules-chip.rd-rules-custom,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-basis,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-basis.orig,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-basis.chan {
         background: var(--rdt-neutral-bg);
         border-color: transparent;
         color: var(--rdt-neutral-ink);
       }
-      #revenueDashWorkspace .rd-hero .chip {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-hero .chip {
         background: var(--rdt-neutral-bg);
         color: var(--rdt-neutral-ink);
       }
-      #revenueDashWorkspace .rd-hero .cell.portal {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-hero .cell.portal {
         background: #f4f8fc;
         border-color: var(--rdt-line);
       }
-      #revenueDashWorkspace .rd-basis i,
-      #revenueDashWorkspace .rd-basis.orig i,
-      #revenueDashWorkspace .rd-basis.chan i {
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-basis i,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-basis.orig i,
+      :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace) .rd-basis.chan i {
         background: #9aa8bb;
+      }
+      #budgetVarWorkspace .rd-subtabs {
+        display: inline-flex;
+        margin: 0 0 0.8rem;
+      }
+      /* Reports toolbar: view pills on their own row, actions below, left-aligned */
+      #revenueDashWorkspace .rd-report-actions .rd-view-pills {
+        flex: 1 1 100%;
+      }
+      #revenueDashWorkspace .rd-report-actions .rd-spacer {
+        display: none;
+      }
+      #revenueDashWorkspace .rd-report-actions [data-rd-send-roi] {
+        margin-left: auto;
       }
       .cal-seg-btn.is-active,
       .rd-mpill.active {
