@@ -32034,9 +32034,7 @@ ${bodyHtml}
       const disabled = t.key === 'deliveryOnlyCap' && !r.dailyCap;
       const help = 'ON: ' + t.on + '\nOFF: ' + t.off + (t.note ? '\n' + t.note : '');
       return (
-        '<div class="rd-rule-toggle" title="' +
-        escapeHtml(help) +
-        '"><label class="rd-switch"><input type="checkbox" data-rd-rule="' +
+        '<div class="rd-rule-toggle"><label class="rd-switch"><input type="checkbox" data-rd-rule="' +
         t.key +
         '"' +
         (value ? ' checked' : '') +
@@ -32044,7 +32042,9 @@ ${bodyHtml}
         (disabled && canEdit ? ' data-rd-rule-muted="1"' : '') +
         ' /><span>' +
         escapeHtml(t.label) +
-        '</span><b class="rd-rule-state">' +
+        '</span>' +
+        tipHtml(escapeHtml(help).replace(/\n/g, '<br>')) +
+        '<b class="rd-rule-state">' +
         (value ? 'ON' : 'OFF') +
         '</b></label><p class="rd-rule-help note-admin">' +
         escapeHtml(value ? t.on : t.off) +

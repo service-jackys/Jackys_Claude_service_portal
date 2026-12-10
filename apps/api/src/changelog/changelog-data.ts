@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 381,
+    "title": "Revenue Dashboard: shared style tokens on every tab",
+    "area": "Revenue",
+    "date": "2026-12-10",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard tabs (Overview, Explorer, Reports, Logic applied, Rate card, Scenario test, Transport rules). Billing, Tasks and Delivery + Installation are unchanged.",
+    "changes": [
+      "What changed: (all six approved on the \"Style tokens explained\" board; only size, spacing and colour, no figure changes):",
+      "Behind the scenes: index.html (one token block scoped to #revenueDashWorkspace), app.js (Transport rules switches use the tooltip). Test: e2e transport-rules updated and a new token test (button and tab look, chip colour, one icon per…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 380,
     "title": "Delivery & Installation > Transport rules: switches drawn correctly",
     "area": "General",

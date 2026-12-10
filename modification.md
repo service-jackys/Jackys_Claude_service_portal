@@ -5205,6 +5205,24 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #381 — Revenue Dashboard: shared style tokens on every tab
+
+- **Date:** 2026-12-10
+- **Status:** Code complete — pull and hard-refresh (front end only, no API or database change).
+- **Scope:** Service Revenue Dashboard tabs (Overview, Explorer, Reports, Logic applied, Rate card, Scenario test, Transport rules). Billing, Tasks and Delivery + Installation are unchanged.
+
+**What changed** (all six approved on the "Style tokens explained" board; only size, spacing and colour, no figure changes):
+1. **Buttons:** one smaller button (8 px corners, 12.5 px text) on every tab; one purple for the main action, white with a grey border for the rest.
+2. **Sub-tabs:** one small switcher bar with the active tab in purple.
+3. **Figure cards:** smaller number, tighter card, 8 px corners, no coloured edge bar.
+4. **Boxes and table rows:** less padding (rows 7 px, headings 6 px), so more fits on screen.
+5. **Explanations:** the Transport rules switches show their full explanation in the (i) beside the label instead of a long paragraph on each row.
+6. **Colours:** one purple for actions and grey for everything else (rules chip, basis chips and the Overview chip are grey); red only for a negative difference, green only for OK.
+
+**Behind the scenes.** index.html (one token block scoped to #revenueDashWorkspace), app.js (Transport rules switches use the tooltip). Test: e2e transport-rules updated and a new token test (button and tab look, chip colour, one icon per switch).
+
+---
+
 ## Modification #380 — Delivery & Installation > Transport rules: switches drawn correctly
 
 - **Date:** 2026-12-10
