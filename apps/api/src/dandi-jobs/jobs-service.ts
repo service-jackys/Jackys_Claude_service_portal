@@ -874,12 +874,13 @@ export function createDiJobService(pool: Pool) {
       }));
       const names = await salesmanNameLookup(client);
       const reporting = await channelReportingNames(client);
-      const causesOf = await differenceCauses(client, batch.id, month);
+      const { causesOf, capNoteOf } = await differenceCauses(client, batch.id, month);
       const result = compareDandi(workbook, jobs, {
         month,
         resolveSalesman: (name) => names.get(name.trim().toLowerCase()) ?? name.trim(),
         reportingName: (channel) => reporting.get(channel.trim().toLowerCase()) ?? channel,
         causesOf,
+        capNoteOf,
       });
       return {
         ...result,
@@ -914,32 +915,58 @@ export function createDiJobService(pool: Pool) {
     }
     const sheet = await listSheetRows(client, batchId, 'CSIDI');
     const capped = new Map<string, number>();
+    const capText = new Map<string, string>();
     if (sheet.length) {
       const rules = await getTransportRules(client);
-      for (const i of computeTransport(sheet, rules).invoices)
-        if (i.notCharged > 0) capped.set(String(i.invoice).trim().toUpperCase(), i.notCharged);
+      const m2 = (n: number) => n.toFixed(2);
+      for (const i of computeTransport(sheet, rules).invoices) {
+        if (i.notCharged <= 0) continue;
+        const key = String(i.invoice).trim().toUpperCase();
+        capped.set(key, i.notCharged);
+        // Plain words, same wording as the Revenue Dashboard note for the invoice.
+        const parts = i.shares.length
+          ? i.shares.map((s) => ({
+              who: s.salesperson,
+              share: s.share,
+              rank: s.rank,
+              charged: s.charged,
+            }))
+          : [{ who: i.salesperson, share: i.charge, rank: i.rank, charged: i.charged }];
+        const bits = parts.map((p) =>
+          p.charged
+            ? `${p.who}'s ${i.shares.length ? 'share' : 'trip charge'} (${m2(p.share)}) is his trip ${p.rank ?? 1} of the day and is charged.`
+            : `${p.who}'s ${i.shares.length ? 'share' : 'trip charge'} (${m2(p.share)}) is his trip ${p.rank ?? '?'} of the day; a salesman is charged for his ${rules.maxTrips} highest trips a day, so ${m2(p.share)} is not charged.`,
+        );
+        capText.set(
+          key,
+          `Daily trip cap: the trip charge is ${m2(i.charge)}${i.shares.length ? `, split ${m2(i.charge / i.shares.length)} each` : ''}. ${bits.join(' ')}`,
+        );
+      }
     }
-    return (key: string, excelTotal: number, portalTotal: number) => {
+    const causesOf = (key: string, excelTotal: number, portalTotal: number) => {
       const acc = byInvoice.get(key.trim().toUpperCase());
       if (!acc) return [];
       const other = acc.dash - excelTotal - acc.fridge - acc.tier;
       const jobGap = portalTotal - acc.dash;
       const cap = capped.get(key.trim().toUpperCase()) ?? 0;
-      const capAmount = cap > 0 && jobGap > 0 ? Math.min(cap, jobGap) : 0;
+      // The dashboard already leaves the capped trip uncharged while the workbook charges it: that part of
+      // the gap is the cap, not "other portal rules".
+      const dashCap = cap > 0 && other < 0 ? Math.min(cap, -other) : 0;
+      // A job entered alone ranks its trip first and charges what the workbook left uncharged.
+      const jobCap = cap > 0 && jobGap > 0 ? Math.min(cap, jobGap) : 0;
       return [
         { label: 'New fridge rule', amount: acc.fridge },
         { label: 'Installation-only discount tier (portal tiers)', amount: acc.tier },
-        { label: 'Other portal rules (for example older rows re-priced)', amount: other },
-        {
-          label: 'Daily trip cap (the workbook leaves the trip uncharged, the job charges it)',
-          amount: capAmount,
-        },
+        { label: 'Other portal rules (for example older rows re-priced)', amount: other + dashCap },
+        { label: 'Daily trip cap', amount: jobCap - dashCap },
         {
           label: 'Job entered differently from the delivery note (items, quantities or prices)',
-          amount: jobGap - capAmount,
+          amount: jobGap - jobCap,
         },
       ];
     };
+    const capNoteOf = (key: string) => capText.get(key.trim().toUpperCase()) ?? null;
+    return { causesOf, capNoteOf };
   }
 
   /** The transport charge the daily trip cap left uncharged on this invoice, if it did (same rule as the Revenue Dashboard). */

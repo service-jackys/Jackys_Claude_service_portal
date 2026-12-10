@@ -81,6 +81,8 @@ export type CompareOptions = {
   resolveSalesman: (name: string) => string;
   /** Portal channel -> the name the workbook uses (reporting name). */
   reportingName: (channel: string) => string;
+  /** Plain-words sentence for an invoice the daily trip cap touched (shown under the Why line). */
+  capNoteOf?: (key: string) => string | null;
   /** For a differing note: the causes of the difference (portal minus Excel), when they can be told. */
   causesOf?: (
     key: string,
@@ -263,6 +265,10 @@ export function compareDandi(
               .join('; ') +
             '.',
         );
+        if (row.causes.some((c) => c.label === 'Daily trip cap')) {
+          const capNote = options.capNoteOf?.(group.key);
+          if (capNote) row.notes.push(capNote);
+        }
       }
     }
     rows.push(row);

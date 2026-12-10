@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #379 — Compare with Excel: "Why:" names the daily trip cap when the portal leaves a trip uncharged
+
+- **Date:** 2026-12-10
+- **Status:** Code complete — pull and restart the API. No database change.
+- **Scope:** Delivery + Installation > Compare with Excel (list notes and the worked example).
+
+**What changed.**
+- Option A (keep the Daily trip cap line) approved with mockup board "Trip-Cap-Why". Nothing is forced onto the job; the cap line stays.
+- When the workbook charges a trip and the portal's daily cap leaves it uncharged (for example 16101586: workbook 160.00, portal 130.00), the difference is now named **Daily trip cap** (it could read "Other portal rules" before). The label is one line, "Daily trip cap", for both directions.
+- One plain-words sentence under the Why line says which trip (salesman, share, trip number of the day) was left uncharged, in the same wording as the Revenue Dashboard note.
+- No figures, rates or cap rules change.
+
+**Behind the scenes.** dandi-jobs/jobs-service.ts (differenceCauses returns causesOf and capNoteOf), compare.ts (capNoteOf option, sentence after the Why line). Test: unit dandi-compare (sentence only when the cause is the cap).
+
+---
+
 ## Modification #378 — Appointment messages: email / WhatsApp switch, new customer wording, copy icons
 
 - **Date:** 2026-12-09
