@@ -38546,7 +38546,10 @@ ${bodyHtml}
       });
       tabs.appendChild(b);
     });
-    root.appendChild(tabs);
+    const bar = document.createElement('div');
+    bar.className = 'rd-bv-bar';
+    bar.appendChild(tabs);
+    root.appendChild(bar);
     const body = document.createElement('div');
     root.appendChild(body);
     const monthLabel = (p) => RD_MONTHS[Number(p.slice(5, 7)) - 1] + ' ' + p.slice(2, 4);
@@ -38580,11 +38583,18 @@ ${bodyHtml}
         }),
         { budget: 0, actual: 0, fy: 0 },
       );
-      const dim = (i) => (m[i].closed ? '' : ' style="opacity:.55;font-style:italic"');
+      const dim = (i) => (m[i].closed ? '' : ' class="rd-bv-fc"');
+      const cellCls = (i, extra) => {
+        const c = [m[i].closed ? '' : 'rd-bv-fc', extra || ''].filter(Boolean).join(' ');
+        return c ? ' class="' + c + '"' : '';
+      };
+      bar.insertAdjacentHTML(
+        'beforeend',
+        '<label class="rd-bv-picker"><span>Budget version</span><select id="bvVersion">' +
+          versionOptions +
+          '</select></label>',
+      );
       let html =
-        '<div class="form-row"><label>Budget version <select id="bvVersion">' +
-        versionOptions +
-        '</select></label></div>' +
         rdKpis([
           ['Full-year budget (ex-VAT)', '\u20C3 ' + rdMoney(tot.fy), data.version.name],
           [
@@ -38605,7 +38615,7 @@ ${bodyHtml}
           ['Achievement', rdPercent(tot.actual, tot.budget), 'Closed months only'],
         ]);
       html +=
-        '<div class="card-help"><span>How these figures work</span>' +
+        '<div class="rd-bv-legend"><span class="rd-bv-chips"><span class="rd-chip ok">Closed months</span><span class="rd-chip ac">Forecast (open months)</span></span><span class="card-help"><span>How these figures work</span>' +
         tipHtml(
           'Only closed months count in the totals' +
             (data.settings.includeRunning
@@ -38615,14 +38625,16 @@ ${bodyHtml}
             Math.round(data.settings.vatRate * 100) +
             '%.',
         ) +
-        '</div>';
+        '</span></div>';
       html +=
-        '<div class="table-wrap"><table class="rd-budget-table"><thead><tr><th>Stream</th><th>Measure</th>' +
+        '<div class="table-wrap"><table class="rd-budget-table rd-bv-table"><thead><tr><th>Stream</th><th>Measure</th>' +
         m.map((x, i) => '<th' + dim(i) + '>' + monthLabel(x.period) + '</th>').join('') +
         '<th>Closed total</th></tr></thead><tbody>';
       data.streams.forEach((s) => {
-        const line = (label, first, fn, total, cls) =>
-          '<tr><td>' +
+        const line = (label, first, fn, total, cls, rowCls) =>
+          '<tr' +
+          (rowCls ? ' class="' + rowCls + '"' : '') +
+          '><td>' +
           (first ? '<strong>' + escapeHtml(s.name) + '</strong>' : '') +
           '</td><td>' +
           label +
@@ -38630,12 +38642,13 @@ ${bodyHtml}
           s.months
             .map(
               (c, i) =>
-                '<td' + dim(i) + (cls ? ' class="' + cls(c) + '"' : '') + '>' + fn(c) + '</td>',
+                '<td' + cellCls(i, cls ? cls(c) : '') + '>' + fn(c) + '</td>',
             )
             .join('') +
           '<td><strong>' +
           total +
           '</strong></td></tr>';
+        const lastCls = data.settings.compareQuantity ? '' : 'rd-bv-last';
         html += line('Budget', true, (c) => rdMoney(c.budget), rdMoney(s.closed.budget));
         html += line('Actual', false, (c) => rdMoney(c.actual), rdMoney(s.closed.actual));
         html += line(
@@ -38644,6 +38657,7 @@ ${bodyHtml}
           (c) => rdMoney(c.actual - c.budget),
           rdMoney(s.closed.actual - s.closed.budget),
           (c) => varCls(c.actual - c.budget),
+          'rd-bv-var ' + lastCls,
         );
         if (data.settings.compareQuantity) {
           html += line(
@@ -38654,6 +38668,8 @@ ${bodyHtml}
                 ? Math.round(c.budgetQty) + ' / ' + Math.round(c.actualQty)
                 : '',
             Math.round(s.closed.budgetQty) + ' / ' + Math.round(s.closed.actualQty),
+            null,
+            'rd-bv-last',
           );
         }
       });
@@ -38692,10 +38708,12 @@ ${bodyHtml}
               v.fiscalYear +
               ' - Jun ' +
               (v.fiscalYear + 1) +
-              '</td><td>' +
-              v.status +
-              '</td><td>' +
-              (v.isActive ? 'Yes' : '') +
+              '</td><td><span class="rd-chip ' +
+              (v.status === 'approved' ? 'ok' : 'dr') +
+              '">' +
+              escapeHtml(v.status) +
+              '</span></td><td>' +
+              (v.isActive ? '<span class="rd-chip ac">Active</span>' : '') +
               '</td><td><button class="button button-outline" type="button" data-bv-open="' +
               v.id +
               '">Open</button></td></tr>',
@@ -38704,7 +38722,7 @@ ${bodyHtml}
         '</tbody></table></div>';
       if (canWrite) {
         html +=
-          '<h3>New version</h3><div class="form-row"><label>Name <input id="bvNewName" placeholder="Revised budget Q2" /></label>' +
+          '<div class="rd-bv-new"><div class="rd-bv-newhead">New version</div><div class="form-row rd-bv-newrow"><label>Name <input id="bvNewName" placeholder="Revised budget Q2" /></label>' +
           '<label>Kind <select id="bvNewKind"><option value="revised">Revised</option><option value="forecast">Forecast</option><option value="original">Original</option></select></label>' +
           '<label>Fiscal year starts (July of) <input id="bvNewFy" type="number" value="' +
           (data.version ? data.version.fiscalYear : 2026) +
@@ -38712,7 +38730,7 @@ ${bodyHtml}
           '<label>Copy from <select id="bvNewCopy"><option value="">(blank)</option>' +
           versionOptions.replace(/ selected/, '') +
           '</select></label>' +
-          '<button class="button button-primary" type="button" id="bvNewBtn">Create</button></div><p class="form-note" id="bvMsg"></p>';
+          '<button class="button button-primary" type="button" id="bvNewBtn">Create</button></div></div><p class="form-note" id="bvMsg"></p>';
       }
       html += '<div id="bvEditor"></div>';
       body.innerHTML = html;

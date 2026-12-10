@@ -12932,6 +12932,165 @@
         display: inline-flex;
         margin: 0 0 0.8rem;
       }
+      /* Modification #382: Budget Variance, Variance and Budget versions tabs */
+      #budgetVarWorkspace .rd-bv-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin: 0 0 0.8rem;
+      }
+      #budgetVarWorkspace .rd-bv-bar .rd-subtabs {
+        margin: 0;
+      }
+      #budgetVarWorkspace .rd-bv-picker {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--rdt-neutral-ink);
+      }
+      #budgetVarWorkspace .rd-bv-picker select {
+        width: auto;
+        min-width: 300px;
+        min-height: 0;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 500;
+      }
+      #budgetVarWorkspace .rd-bv-legend {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin: 0.6rem 0 0.4rem;
+      }
+      #budgetVarWorkspace .rd-bv-legend .card-help {
+        margin: 0;
+      }
+      #budgetVarWorkspace .rd-bv-chips {
+        display: inline-flex;
+        gap: 8px;
+      }
+      #budgetVarWorkspace .rd-chip {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 1px 9px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        background: var(--rdt-neutral-bg);
+        color: var(--rdt-neutral-ink);
+      }
+      #budgetVarWorkspace .rd-chip.ok {
+        background: #e6f5ec;
+        color: #14673a;
+      }
+      #budgetVarWorkspace .rd-chip.ac {
+        background: #e8e0fb;
+        color: #4b36a8;
+      }
+      #budgetVarWorkspace .rd-bv-table {
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+        border: 1px solid var(--rdt-line);
+        border-radius: 10px;
+        overflow: hidden;
+        background: #fff;
+      }
+      #budgetVarWorkspace .rd-bv-table th {
+        padding: 6px 8px;
+        font-size: 0.66rem;
+        background: #f4f8fc;
+        border-bottom: 1px solid #e3eaf2;
+      }
+      #budgetVarWorkspace .rd-bv-table td {
+        padding: 3px 8px;
+        border-bottom: 1px solid #f0f3f8;
+      }
+      #budgetVarWorkspace .rd-bv-table td:first-child {
+        vertical-align: top;
+        padding-top: 6px;
+      }
+      #budgetVarWorkspace .rd-bv-table td:nth-child(2) {
+        color: var(--rdt-neutral-ink);
+        font-size: 0.75rem;
+      }
+      #budgetVarWorkspace .rd-bv-table tr.rd-bv-var td {
+        font-weight: 600;
+      }
+      #budgetVarWorkspace .rd-bv-table tr.rd-bv-last td {
+        border-bottom: 1px solid #e3eaf2;
+      }
+      #budgetVarWorkspace .rd-bv-table th.rd-bv-fc {
+        background: #f0eefb;
+        color: var(--rdt-pri);
+        font-style: italic;
+      }
+      #budgetVarWorkspace .rd-bv-table td.rd-bv-fc {
+        background: #faf9fe;
+        font-style: italic;
+        opacity: 1;
+        color: #8a97aa;
+      }
+      #budgetVarWorkspace .rd-bv-table td.rd-bv-fc.rd-neg,
+      #budgetVarWorkspace .rd-bv-table td.rd-bv-fc.rd-pos {
+        color: #8a97aa;
+      }
+      #budgetVarWorkspace .table-wrap table:not(.rd-bv-table) {
+        font-size: 0.78rem;
+      }
+      #budgetVarWorkspace .table-wrap table:not(.rd-bv-table) th {
+        padding: 6px 10px;
+      }
+      #budgetVarWorkspace .table-wrap table:not(.rd-bv-table) td {
+        padding: 6px 10px;
+      }
+      #budgetVarWorkspace .table-wrap td .button {
+        padding: 3px 10px;
+      }
+      #budgetVarWorkspace .rd-bv-new {
+        margin-top: 0.8rem;
+        border: 1px solid var(--rdt-line);
+        border-radius: 10px;
+        background: #fff;
+      }
+      #budgetVarWorkspace .rd-bv-newhead {
+        padding: 8px 12px;
+        border-bottom: 1px solid #e8eef5;
+        font-size: 0.8rem;
+        font-weight: 700;
+      }
+      #budgetVarWorkspace .rd-bv-newrow {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr 1.4fr auto;
+        gap: 10px;
+        align-items: end;
+        padding: 10px 12px;
+        margin: 0;
+      }
+      #budgetVarWorkspace .rd-bv-newrow label {
+        margin: 0;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--rdt-neutral-ink);
+      }
+      #budgetVarWorkspace .rd-bv-newrow input,
+      #budgetVarWorkspace .rd-bv-newrow select {
+        min-height: 0;
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 500;
+      }
+      @media (max-width: 800px) {
+        #budgetVarWorkspace .rd-bv-newrow {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
       /* Reports toolbar: view pills on their own row, actions below, left-aligned */
       #revenueDashWorkspace .rd-report-actions .rd-view-pills {
         flex: 1 1 100%;

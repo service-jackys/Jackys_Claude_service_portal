@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 382,
+    "title": "Budget Variance: tighter Variance and Budget versions tabs",
+    "area": "Revenue",
+    "date": "2026-12-10",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Budget Variance page, Variance and Budget versions tabs (Stream mapping & settings is unchanged).",
+    "changes": [
+      "What changed: (as approved on the \"Budget Variance look\" mockup; no figures change):",
+      "Behind the scenes: app.js (renderBudgetVariance markup), index.html (CSS scoped to #budgetVarWorkspace)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 381,
     "title": "Revenue Dashboard: shared style tokens on every tab",
     "area": "Revenue",
