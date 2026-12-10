@@ -38528,7 +38528,8 @@ ${bodyHtml}
     setAskAiProvider('budget-variance', () => ({ tab: st.tab, config: cfg, variance: data }));
     root.innerHTML = '';
     const tabs = document.createElement('div');
-    tabs.className = 'form-row';
+    tabs.className = 'rd-subtabs';
+    tabs.setAttribute('role', 'tablist');
     [
       ['variance', 'Variance'],
       ['versions', 'Budget versions'],
@@ -38536,7 +38537,8 @@ ${bodyHtml}
     ].forEach(([key, label]) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'button ' + (st.tab === key ? 'button-primary' : 'button-outline');
+      b.className = 'rd-subtab-btn' + (st.tab === key ? ' active' : '');
+      b.setAttribute('role', 'tab');
       b.textContent = label;
       b.addEventListener('click', () => {
         st.tab = key;
