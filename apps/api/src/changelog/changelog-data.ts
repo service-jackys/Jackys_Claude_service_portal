@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 379,
+    "title": "Compare with Excel: \"Why:\" names the daily trip cap when the portal leaves a trip uncharged",
+    "area": "General",
+    "date": "2026-12-10",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Delivery + Installation > Compare with Excel (list notes and the worked example).",
+    "changes": [
+      "Option A (keep the Daily trip cap line) approved with mockup board \"Trip-Cap-Why\". Nothing is forced onto the job; the cap line stays.",
+      "When the workbook charges a trip and the portal's daily cap leaves it uncharged (for example 16101586: workbook 160.00, portal 130.00), the difference is now named Daily trip cap (it could read \"Other portal rules\" before). The label is…",
+      "One plain-words sentence under the Why line says which trip (salesman, share, trip number of the day) was left uncharged, in the same wording as the Revenue Dashboard note.",
+      "No figures, rates or cap rules change."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 378,
     "title": "Appointment messages: email / WhatsApp switch, new customer wording, copy icons",
     "area": "Scheduler",

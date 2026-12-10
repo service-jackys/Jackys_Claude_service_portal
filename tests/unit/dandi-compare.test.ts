@@ -204,3 +204,21 @@ test('a clubbed job is told apart: a note when it is clubbed, a hint when Excel 
   const asNormal = compareDandi(clubbedExcel, [job({ salesman: 'JAYARAM P' })], options);
   assert.ok(asNormal.rows[0]!.notes.some((n) => /^Clubbed in Excel \(2 salesmen\)/.test(n)));
 });
+
+test('a trip-cap difference adds the plain-words sentence under the Why line, and only then', () => {
+  const sentence = 'Daily trip cap: the trip charge is 60.00, split 30.00 each.';
+  const run = (label: string) =>
+    compareDandi(
+      [line({ revenue: 160 })],
+      [job({ types: { CSIDI: { qty: 2, revenue: 130 }, CSIDO: none, CSIII: none } })],
+      {
+        ...options,
+        causesOf: () => [{ label, amount: -30 }],
+        capNoteOf: (key: string) => (key === 'N1' ? sentence : null),
+      },
+    ).rows[0]!;
+  const capped = run('Daily trip cap');
+  assert.ok(capped.notes.includes('Why: Daily trip cap −30.00.'));
+  assert.equal(capped.notes[capped.notes.length - 1], sentence);
+  assert.ok(!run('Other portal rules').notes.includes(sentence));
+});
