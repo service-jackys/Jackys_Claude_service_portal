@@ -150,15 +150,18 @@ test('admin switches the 2-trip daily cap off and saves for the whole dashboard'
     'Figures differ from the uploaded master workbook (it uses the old logic)',
   );
   await expect(card.locator('.rd-rules-transport')).toContainText('Transport - trip charges');
-  await expect(card.locator('.rd-rule-toggle').first()).toHaveAttribute(
-    'title',
+  // The explanation lives in the (i) beside the switch (style tokens, #381), not in a long paragraph.
+  await expect(card.locator('.rd-rule-toggle').first().locator('.tooltip-bubble')).toContainText(
     /ON: Each salesperson pays transport for at most 2/,
   );
+  await expect(card.locator('.rd-rule-help').first()).toBeHidden();
   await card.locator('summary', { hasText: 'Salesperson-days with more than 2' }).click();
   await expect(card.locator('.rd-rules-dropped')).toHaveText('Not charged (3)');
   await card.locator('[data-rd-rule="dailyCap"]').uncheck();
   await expect(card.locator('[data-rd-rule="deliveryOnlyCap"]')).toBeDisabled();
-  await expect(card.locator('.rd-rule-help').first()).toContainText('No daily limit');
+  await expect(card.locator('.rd-rule-toggle').first().locator('.tooltip-bubble')).toContainText(
+    'No daily limit',
+  );
   await card.locator('[data-rd-rules-save]').click();
   await expect(page.locator('.rd-rules-card .rd-rules-chip')).toHaveText(/old master logic/);
   expect(puts).toEqual([
@@ -182,4 +185,30 @@ test('the other tabs show a short notice that opens the Transport rules tab', as
   await strip.getByRole('button', { name: 'Open Transport rules' }).click();
   await expect(page.locator('.rd-rules-card')).toBeVisible();
   await expect(page.locator('.rd-subtab-btn.active')).toHaveText('Transport rules');
+});
+
+test('Revenue Dashboard style tokens: small buttons, purple active tab, grey chip, one icon per switch', async ({
+  page,
+}) => {
+  await open(
+    page,
+    ['revenue_dashboard.read', 'revenue_dashboard.tab_logic', 'revenue_dashboard.transport_rules'],
+    [],
+  );
+  const css = (selector: string, property: string) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);
+  expect(await css('#revenueDashWorkspace .rd-subtab-btn.active', 'background-color')).toBe(
+    'rgb(91, 68, 196)',
+  );
+  expect(await css('#revenueDashWorkspace .rd-subtabs', 'border-top-left-radius')).toBe('8px');
+  expect(await css('#revenueDashWorkspace .button-outline', 'border-top-left-radius')).toBe('8px');
+  expect(await css('#revenueDashWorkspace .rd-rules-chip', 'background-color')).toBe(
+    'rgb(238, 240, 244)',
+  );
+  const first = page.locator('.rd-rules-card .rd-rule-toggle').first();
+  await expect(first.locator('.tooltip-icon')).toHaveCount(1);
+  expect((await first.locator('input').boundingBox())?.width).toBeGreaterThan(40);
 });

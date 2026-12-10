@@ -12772,6 +12772,162 @@
       .action-tab-nav {
         border-right: 0;
       }
+      /* ---------- Modification #381: shared style tokens on the Revenue Dashboard ----------
+         One agreed size and colour per thing on every Revenue Dashboard tab: buttons,
+         sub-tab switcher, figure cards, boxes and rows, explanations in an (i), and
+         colours (one purple for actions, grey for everything else, red only for a
+         negative difference, green only for OK). Approved on the "Style tokens
+         explained" board. Only size, spacing and colour; no figure changes. */
+      #revenueDashWorkspace {
+        --rdt-pri: #5b44c4;
+        --rdt-line: #d9e3ee;
+        --rdt-line-strong: #cfdae7;
+        --rdt-neutral-bg: #eef0f4;
+        --rdt-neutral-ink: #4d5b70;
+        --rdt-neg: #b3261e;
+        --rdt-pos: #1c7a45;
+      }
+      /* 1. Buttons */
+      #revenueDashWorkspace .button {
+        min-height: 0;
+        padding: 6px 12px;
+        gap: 6px;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 600;
+      }
+      #revenueDashWorkspace .button:hover:not(:disabled) {
+        transform: none;
+        box-shadow: none;
+        filter: brightness(0.96);
+      }
+      #revenueDashWorkspace .button:not(.button-outline):not(.button-link) {
+        background: var(--rdt-pri);
+        border-color: var(--rdt-pri);
+        color: #fff;
+      }
+      #revenueDashWorkspace .button-outline {
+        background: #fff;
+        border-color: var(--rdt-line-strong);
+        color: var(--ink);
+      }
+      #revenueDashWorkspace .button:disabled {
+        opacity: 0.5;
+      }
+      /* 2. Sub-tabs: one small switcher bar */
+      #revenueDashWorkspace .rd-subtabs {
+        gap: 0;
+        padding: 0;
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid var(--rdt-line);
+        border-radius: 8px;
+      }
+      #revenueDashWorkspace .rd-subtab-btn {
+        padding: 6px 12px;
+        border-radius: 0;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #5a6a80;
+      }
+      #revenueDashWorkspace .rd-subtab-btn:hover {
+        background: var(--rdt-neutral-bg);
+        color: var(--ink);
+      }
+      #revenueDashWorkspace .rd-subtab-btn.active {
+        background: var(--rdt-pri);
+        color: #fff;
+        font-weight: 600;
+        box-shadow: none;
+      }
+      /* 3. Figure cards: smaller number, tighter card */
+      #revenueDashWorkspace .rd-kpi-card,
+      #revenueDashWorkspace .rc-kpi,
+      #revenueDashWorkspace .rc-v2 .rc-kpi {
+        border-radius: 8px;
+        padding: 6px 10px;
+        box-shadow: none;
+        border: 1px solid var(--rdt-line);
+      }
+      #revenueDashWorkspace .rd-kpi-card::before {
+        display: none;
+      }
+      #revenueDashWorkspace .rd-kpi-card .lbl,
+      #revenueDashWorkspace .rc-kpi small {
+        font-size: 0.66rem;
+        font-weight: 700;
+        letter-spacing: 0.4px;
+        text-transform: uppercase;
+        margin-bottom: 2px;
+      }
+      #revenueDashWorkspace .rd-kpi-card .val,
+      #revenueDashWorkspace .rc-kpi b,
+      #revenueDashWorkspace .rc-sum .rc-kpi b {
+        margin-top: 0;
+        font-size: 1.05rem;
+        font-weight: 700;
+      }
+      #revenueDashWorkspace .rd-kpi-grid,
+      #revenueDashWorkspace .rc-kpis,
+      #revenueDashWorkspace .rc-v2 .rc-sum {
+        gap: 8px;
+      }
+      #revenueDashWorkspace .rc-kpi b.neg,
+      #revenueDashWorkspace .rc-kpi b.rc-neg {
+        color: var(--rdt-neg);
+      }
+      #revenueDashWorkspace .rc-kpi b.pos,
+      #revenueDashWorkspace .rc-kpi b.rc-pos {
+        color: var(--rdt-pos);
+      }
+      /* 4. Boxes and table rows: less padding, more on screen */
+      #revenueDashWorkspace .rc-section {
+        border-radius: 10px;
+        border-color: var(--rdt-line);
+        margin-bottom: 0.75rem;
+      }
+      #revenueDashWorkspace .rc-section-head {
+        padding: 8px 12px;
+        font-size: 0.82rem;
+      }
+      #revenueDashWorkspace .rc-table th {
+        padding: 6px 10px;
+        font-size: 0.7rem;
+      }
+      #revenueDashWorkspace .rc-table td {
+        padding: 7px 10px;
+      }
+      /* 5. Explanations live in the (i); the long paragraph is not repeated beside the switch */
+      #revenueDashWorkspace .rd-rule-help {
+        display: none;
+      }
+      #revenueDashWorkspace .rd-switch > span::after {
+        content: none;
+      }
+      /* 6. Colours: one purple for actions, grey for the rest */
+      #revenueDashWorkspace .rd-rules-chip,
+      #revenueDashWorkspace .rd-rules-chip.rd-rules-old,
+      #revenueDashWorkspace .rd-rules-chip.rd-rules-custom,
+      #revenueDashWorkspace .rd-basis,
+      #revenueDashWorkspace .rd-basis.orig,
+      #revenueDashWorkspace .rd-basis.chan {
+        background: var(--rdt-neutral-bg);
+        border-color: transparent;
+        color: var(--rdt-neutral-ink);
+      }
+      #revenueDashWorkspace .rd-hero .chip {
+        background: var(--rdt-neutral-bg);
+        color: var(--rdt-neutral-ink);
+      }
+      #revenueDashWorkspace .rd-hero .cell.portal {
+        background: #f4f8fc;
+        border-color: var(--rdt-line);
+      }
+      #revenueDashWorkspace .rd-basis i,
+      #revenueDashWorkspace .rd-basis.orig i,
+      #revenueDashWorkspace .rd-basis.chan i {
+        background: #9aa8bb;
+      }
       .cal-seg-btn.is-active,
       .rd-mpill.active {
         box-shadow: none;
