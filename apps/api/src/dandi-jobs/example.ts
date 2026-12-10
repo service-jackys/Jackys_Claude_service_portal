@@ -4,7 +4,13 @@
 // a shape the screen can show line by line so the figures can be checked by hand.
 import type { DiJobLineRecord, DiJobRecord } from '../../../../packages/db/src/di-jobs.js';
 import type { WorkedExample } from '../revenue-dashboard/logic-summary.js';
-import { compareDandi, DANDI_TYPES, type PortalJob, type WorkbookLine } from './compare.js';
+import {
+  compareDandi,
+  DANDI_TYPES,
+  type CompareOptions,
+  type PortalJob,
+  type WorkbookLine,
+} from './compare.js';
 import type { PricedNote } from './service.js';
 
 export type ExampleJobInput = {
@@ -198,6 +204,9 @@ export function buildPortalExample(input: {
   jobs: ExampleJobInput[];
   resolveSalesman: (name: string) => string;
   reportingName: (channel: string) => string;
+  /** The Compare tab's "Why:" helpers, so the worked example names the same causes. */
+  causesOf?: CompareOptions['causesOf'];
+  capNoteOf?: CompareOptions['capNoteOf'];
 }): DandiExample {
   const jobs = input.jobs.map(exampleJob);
 
@@ -231,6 +240,8 @@ export function buildPortalExample(input: {
     month,
     resolveSalesman: input.resolveSalesman,
     reportingName: input.reportingName,
+    causesOf: input.causesOf,
+    capNoteOf: input.capNoteOf,
   });
   const row = result.rows[0] ?? null;
   const byType = {} as DandiExample['comparison']['byType'];
