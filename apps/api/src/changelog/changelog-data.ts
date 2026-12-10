@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 380,
+    "title": "Delivery & Installation > Transport rules: switches drawn correctly",
+    "area": "General",
+    "date": "2026-12-10",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Delivery & Installation > Transport rules tab.",
+    "changes": [
+      "The three switches (Daily trip cap, Delivery-only cap, Mixed-invoice transport) were drawn as small white knobs sitting on top of the labels, with no track. A general checkbox reset for the Delivery & Installation workspace (it sets the…",
+      "Each row showed three info icons (a decorative purple one, the real tooltip and a second purple one). Each row now shows the single working tooltip icon.",
+      "No wording, rule or saved setting changes."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 379,
     "title": "Compare with Excel: \"Why:\" names the daily trip cap when the portal leaves a trip uncharged",
     "area": "General",

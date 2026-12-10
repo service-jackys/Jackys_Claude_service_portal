@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #380 — Delivery & Installation > Transport rules: switches drawn correctly
+
+- **Date:** 2026-12-10
+- **Status:** Code complete — pull and hard-refresh (front end only, no API or database change).
+- **Scope:** Delivery & Installation > Transport rules tab.
+
+**What changed.**
+- The three switches (Daily trip cap, Delivery-only cap, Mixed-invoice transport) were drawn as small white knobs sitting on top of the labels, with no track. A general checkbox reset for the Delivery & Installation workspace (it sets the width to auto) was overriding the switch size. The switches now keep their 42 x 24 size and look like the ones on the Revenue Dashboard Transport rules tab.
+- Each row showed three info icons (a decorative purple one, the real tooltip and a second purple one). Each row now shows the single working tooltip icon.
+- No wording, rule or saved setting changes.
+
+**Behind the scenes.** index.html (two rules scoped to #deliveryInstallWorkspace), tests/e2e/di-transport-rules.spec.ts (switch width and one icon per row).
+
+---
+
 ## Modification #379 — Compare with Excel: "Why:" names the daily trip cap when the portal leaves a trip uncharged
 
 - **Date:** 2026-12-10
