@@ -52,7 +52,7 @@ test(
       );
       const jobA = await jobs.createFromQuotation(
         quotationA.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId,
         `flow-ja-${suffix}`,
       );
@@ -90,7 +90,7 @@ test(
       );
       const jobB = await jobs.createFromQuotation(
         quotationB.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId,
         `flow-jb-${suffix}`,
       );
@@ -116,7 +116,7 @@ test(
       );
       const jobC = await jobs.createFromQuotation(
         quotationC.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId,
         `flow-jc-${suffix}`,
       );

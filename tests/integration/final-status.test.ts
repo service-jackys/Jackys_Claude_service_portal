@@ -73,7 +73,7 @@ test(
       );
       const card = await jobCardService.create(
         appointment.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId!,
         `outcome-card-${randomUUID()}`,
       );

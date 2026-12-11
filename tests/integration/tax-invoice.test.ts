@@ -63,7 +63,7 @@ test(
         profileId,
         `inv-complete-${randomUUID()}`,
       );
-      return jobCardService.create(appointment.id, {}, profileId, `inv-card-${randomUUID()}`);
+      return jobCardService.create(appointment.id, { serviceType: 'AC' }, profileId, `inv-card-${randomUUID()}`);
     }
 
     try {

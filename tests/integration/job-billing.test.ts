@@ -75,7 +75,7 @@ test(
       );
       const card = await jobCardService.create(
         appointment.id,
-        {},
+        { serviceType: 'AC' },
         profileId!,
         `billing-card-${randomUUID()}`,
       );

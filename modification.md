@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #384 — Service type is mandatory on every job
+
+- **Date:** 2026-12-11
+- **Status:** Code complete — pull and hard-refresh (no migration).
+- **Scope:** Service job cards (all entry points), Walk-in job card, API.
+
+**What changed:**
+1. A job must always carry a Service type. It fills automatically from the model master, or from the stock main group (MDA gives MDA Standard, SDA gives SDA). For any other item (not in the master and not MDA / SDA, or typed by hand) the user must choose one of the five types; the API refuses to save until they do.
+2. The **Walk-in job card** now has a Service type per model line, filled the same way and required.
+3. The job card label reads "Service type (required)". Quotation and appointment job cards use the same job card form.
+4. Test fixes: the long-failing Logic applied e2e (it looked for the workbook figure in a table cell; the page shows text) and the billing MDA-lock e2e (PR #318).
+
+**Heads-up.** Older jobs of another group (for example TV) must be given a type the next time they are saved.
+
+---
+
 ## Modification #383 — Service type per model and automatic service charge on job cards
 
 - **Date:** 2026-12-11

@@ -89,12 +89,29 @@ async function fillB2bCustomer(page: Page) {
 }
 
 test.describe('Walk-in job card: several units in one visit', () => {
+  test('the service type is required for an item that is not MDA or SDA', async ({ page }) => {
+    const api = await signIn(page);
+    await page.locator('#wiCustomerType').selectOption('B2C');
+    await page.locator('#wiCustomerName').fill('Counter Customer');
+    await page.locator('#wiCustomerContact').fill('0501112222');
+    await page.locator('#wiModelNo').fill('TV-55');
+    await page.locator('#wiMainGroup').fill('TV');
+    await page.locator('#wiComplaint').fill('No picture');
+    await page.locator('#wiSubmit').click();
+    await expect(page.locator('[data-wi-st-error]').first()).toHaveText('Choose the service type.');
+    expect(api.visitBodies).toHaveLength(0);
+    await page.locator('#wiServiceType').selectOption('SDA');
+    await page.locator('#wiSubmit').click();
+    await expect.poll(() => api.visitBodies.length).toBe(1);
+  });
+
   test('a single unit still works the old way', async ({ page }) => {
     const api = await signIn(page);
     await page.locator('#wiCustomerType').selectOption('B2C');
     await page.locator('#wiCustomerName').fill('Counter Customer');
     await page.locator('#wiCustomerContact').fill('0501112222');
     await page.locator('#wiModelNo').fill('VWD5FS');
+    await page.locator('#wiServiceType').selectOption('SDA');
     await page.locator('#wiSerialNo').fill('SN-ONE-1');
     await page.locator('#wiComplaint').fill('Not cooling');
     await expect(page.locator('#wiSubmit')).toHaveText('Open walk-in job card');
@@ -117,6 +134,7 @@ test.describe('Walk-in job card: several units in one visit', () => {
     const api = await signIn(page);
     await fillB2bCustomer(page);
     await page.locator('#wiModelNo').fill('VWD5FS');
+    await page.locator('#wiServiceType').selectOption('SDA');
     await page.locator('#wiBrand').fill('VENUS');
     await page.locator('#wiComplaint').fill('Not cooling');
     const line1 = page.locator('[data-wi-line]').first();
@@ -136,6 +154,7 @@ test.describe('Walk-in job card: several units in one visit', () => {
     const line2 = page.locator('[data-wi-line]').nth(1);
     await expect(line2.locator('[data-wi-line-title]')).toHaveText('Line 2');
     await line2.locator('[data-f="model"]').fill('VWD3FS');
+    await line2.locator('[data-f=\"serviceType\"]').selectOption('MDA Standard');
     await line2.locator('[data-f="quantity"]').fill('2');
     await line2.locator('[data-f="quantity"]').dispatchEvent('change');
     await expect(page.locator('[data-wi-summary]')).toContainText(
@@ -190,6 +209,7 @@ test.describe('Walk-in job card: several units in one visit', () => {
     const api = await signIn(page, { openSerials: ['SN-OPEN-1'] });
     await fillB2bCustomer(page);
     await page.locator('#wiModelNo').fill('VWD5FS');
+    await page.locator('#wiServiceType').selectOption('SDA');
     await page.locator('#wiComplaint').fill('Leaking');
     await page.locator('#wiSerialNo').fill('SN-OPEN-1');
     const note = page.locator('[data-u-note]').first();

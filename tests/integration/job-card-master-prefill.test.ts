@@ -147,7 +147,7 @@ test(
         profileId,
         'master-detail-complete',
       );
-      const created = await jobCardService.create(appointment.id, {}, profileId, 'md-create');
+      const created = await jobCardService.create(appointment.id, { mainGroup: 'MDA' }, profileId, 'md-create');
       // Cards created before this lookup existed have blank item groups.
       assert.equal((await jobCardService.detail(created.id)).jobCard.mainGroup, 'MDA');
       await pool.query(
@@ -217,7 +217,7 @@ test(
         profileId,
         'dd-c',
       );
-      const created = await jobCardService.create(appointment.id, {}, profileId, 'dd-job');
+      const created = await jobCardService.create(appointment.id, { mainGroup: 'MDA' }, profileId, 'dd-job');
       assert.equal(created.deliveryDate, null);
       await jobCardService.updateContent(
         created.id,

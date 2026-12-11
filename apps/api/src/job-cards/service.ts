@@ -68,11 +68,7 @@ import {
   setJobCardServiceType,
   type ServiceType,
 } from '../../../../packages/db/src/model-service-types.js';
-import {
-  fallbackServiceType,
-  serviceChargeRate,
-  type RateCardSection,
-} from './service-type.js';
+import { fallbackServiceType, serviceChargeRate, type RateCardSection } from './service-type.js';
 import {
   billedAmount,
   deliveryBlockReason,
@@ -819,7 +815,7 @@ export function createServiceJobCardService(pool: Pool) {
    * - a type that differs from the model's type on file applies to THIS job only; a review request
    *   (change, or conflict when the type on file is itself unverified) is raised for Admin / Service Head;
    * - with no choice made, the job keeps the model's type, else the stock main group's default.
-   * The job is never blocked.
+   * A job with no type from any of these is blocked until the user chooses one.
    */
   async function recordServiceType(
     client: PoolClient,
@@ -867,7 +863,18 @@ export function createServiceJobCardService(pool: Pool) {
       }
     }
     const used: ServiceType | null =
-      chosen ?? master?.serviceType ?? fallbackServiceType(saved.mainGroup);
+      chosen ??
+      master?.serviceType ??
+      fallbackServiceType(saved.mainGroup) ??
+      (isServiceType(saved.serviceType) ? saved.serviceType : null);
+    // Mandatory: a job always carries a type. It comes from the choice, the model master, or the
+    // MDA / SDA main group; any other item must have the type chosen by the user.
+    if (!used) {
+      throw new ServiceJobCardError(
+        'billing-blocked',
+        'Choose the Service type for this item (SDA, MDA Standard, MDA Built-in, MDA Gas charging or AC). It is needed for the automatic service charge.',
+      );
+    }
     await setJobCardServiceType(client, saved.id, used);
   }
 

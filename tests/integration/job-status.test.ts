@@ -72,7 +72,7 @@ test(
 
       const created = await jobCardService.create(
         appointment.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId,
         'job-status-create',
       );
