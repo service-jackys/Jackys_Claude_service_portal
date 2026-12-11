@@ -400,6 +400,6 @@ test('Logic applied shows the portal figure, capacity and the workbook figure be
   await expect(
     ex.getByText('2 x AED 57 (batch rate AED 60 less 5% volume discount)'),
   ).toBeVisible();
-  await expect(ex.getByRole('cell', { name: '114.00' }).first()).toBeVisible();
+  await expect(ex.getByText('Invoice total in the workbook: 114.00')).toBeVisible();
   await expect(ex.getByRole('cell', { name: '60.00' }).first()).toBeVisible();
 });
