@@ -268,6 +268,26 @@ test('Job card tab can use a step layout, chosen by Admin', async ({ page }) => 
   expect(errors).toEqual([]);
 });
 
+test('tooltips are never clipped inside a step', async ({ page }) => {
+  await openPortal(page, { 'job-card': 'side-rail', 'new-request': 'focus', 'walk-in': 'focus' });
+  await page.locator('#walkInNav').click();
+  await page.locator('#walkInForm .wf').waitFor();
+  const clipped = await page.evaluate(() => {
+    const bad: string[] = [];
+    document.querySelectorAll('#walkInForm .wf .tooltip, #newComplaintForm .wf .tooltip').forEach((t) => {
+      let n = t.parentElement;
+      while (n && !n.classList.contains('wf-root')) {
+        const cs = getComputedStyle(n);
+        if (n.classList.contains('wf') || n.id === 'walkInForm') break;
+        if (cs.overflow !== 'visible') bad.push(n.className);
+        n = n.parentElement;
+      }
+    });
+    return bad;
+  });
+  expect(clipped).toEqual([]);
+});
+
 test('classic leaves the long page alone', async ({ page }) => {
   await openPortal(page, { 'job-card': 'classic' });
   await showJobCardCreate(page);

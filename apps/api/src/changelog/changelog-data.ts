@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 388,
+    "title": "Tooltips no longer cut off inside steps",
+    "area": "General",
+    "date": "2026-12-11",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "every form on a step layout.",
+    "changes": [
+      "What changed:: the step cards clipped anything that stuck out of them, so the (i) help bubbles were cut off at the card edge (walk-in Brand and Contact number, and the same on other forms). The step cards and the New request extra-units…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 387,
     "title": "Step layouts: alignment fixes, Job card tab as steps (Admin choice), Admin icons",
     "area": "Permissions",

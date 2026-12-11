@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #388 — Tooltips no longer cut off inside steps
+
+- **Date:** 2026-12-11
+- **Status:** Code complete — pull and hard-refresh (no migration).
+- **Scope:** every form on a step layout.
+
+**What changed:** the step cards clipped anything that stuck out of them, so the (i) help bubbles were cut off at the card edge (walk-in Brand and Contact number, and the same on other forms). The step cards and the New request extra-units box no longer clip. Added a test that no card around a tooltip clips it.
+
+---
+
 ## Modification #387 — Step layouts: alignment fixes, Job card tab as steps (Admin choice), Admin icons
 
 - **Date:** 2026-12-11
