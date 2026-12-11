@@ -25,6 +25,8 @@ import { createTechnicianService } from '../technicians/service.js';
 import { createSalesmanHandlers } from '../salesmen/routes.js';
 import { createSalesmanService } from '../salesmen/service.js';
 import { createCategoryMappingHandlers } from '../category-mappings/routes.js';
+import { createFormLayoutHandlers } from '../form-layouts/routes.js';
+import { createFormLayoutService } from '../form-layouts/service.js';
 import { createServiceTypeHandlers } from '../service-types/routes.js';
 import { createServiceTypeService } from '../service-types/service.js';
 import { createCategoryMappingService } from '../category-mappings/service.js';
@@ -127,6 +129,7 @@ export type RouteDefinition = {
     | 'salesChannel'
     | 'categoryMapping'
     | 'serviceTypeResolve'
+    | 'formLayout'
     | 'diJob'
     | 'diPriceNote'
     | 'diSettings'
@@ -466,6 +469,18 @@ export function createRouteCatalog(
             providerUnavailable(response),
         ],
         notifications: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+      };
+  const formLayoutHandlers = pool
+    ? createFormLayoutHandlers(createFormLayoutService(pool), requirePermission)
+    : {
+        list: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        set: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
@@ -2120,6 +2135,28 @@ export function createRouteCatalog(
         parameters: [{ name: 'modelNo', in: 'query', required: true, schema: { type: 'string' } }],
         responses: [200, 401, 500],
         handlers: serviceTypeHandlers.lookup,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/form-layouts',
+        operationId: 'listFormLayouts',
+        tags: ['Master data'],
+        summary: 'How each long form is laid out (classic, step bar, side rail or focus)',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 500],
+        handlers: formLayoutHandlers.list,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/form-layouts/{page}',
+        operationId: 'setFormLayout',
+        tags: ['Master data'],
+        summary: 'Switch one long form to another layout (Admin)',
+        security: 'bearerAuth' as const,
+        requestBody: 'formLayout' as const,
+        parameters: [{ name: 'page', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 500],
+        handlers: formLayoutHandlers.set,
       },
       {
         method: 'get' as const,
