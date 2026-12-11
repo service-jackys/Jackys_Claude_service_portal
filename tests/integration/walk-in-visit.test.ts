@@ -53,6 +53,7 @@ test(
           lines: [
             {
               modelNo: 'VWD5FS',
+              mainGroup: 'MDA',
               brand: 'VENUS',
               warrantyStatus: 'Out Warranty',
               complaint: 'Not cooling',
@@ -65,6 +66,7 @@ test(
             },
             {
               modelNo: 'VWD3FS',
+              mainGroup: 'MDA',
               brand: 'VENUS',
               warrantyStatus: 'Out Warranty',
               complaint: 'Not working',
@@ -104,7 +106,7 @@ test(
         {
           ...shared,
           requestKey: `key-${tag}-1`,
-          lines: [{ modelNo: 'X', complaint: 'y', quantity: 1 }],
+          lines: [{ modelNo: 'X', mainGroup: 'MDA', complaint: 'y', quantity: 1 }],
         },
         profileId,
       );
@@ -121,6 +123,7 @@ test(
         lines: [
           {
             modelNo: 'VWD5FS',
+            mainGroup: 'MDA',
             warrantyStatus: 'Out Warranty',
             complaint: 'Leaking',
             quantity: 2,
@@ -194,6 +197,7 @@ test(
             lines: [
               {
                 modelNo: 'A',
+                mainGroup: 'MDA',
                 complaint: 'c',
                 quantity: 2,
                 units: [{ serialNo: serial(20) }, { serialNo: serial(20) }],
@@ -211,6 +215,7 @@ test(
           lines: [
             {
               modelNo: 'A',
+              mainGroup: 'MDA',
               complaint: 'c',
               quantity: 2,
               units: [{ serialNo: 'N/A' }, { serialNo: 'N/A' }],
@@ -226,7 +231,7 @@ test(
       const eleven = {
         ...shared,
         requestKey: `key-${tag}-6`,
-        lines: [{ modelNo: 'A', complaint: 'c', quantity: 11 }],
+        lines: [{ modelNo: 'A', mainGroup: 'MDA', complaint: 'c', quantity: 11 }],
       };
       await assert.rejects(
         service.createWalkInVisit(eleven, profileId),
@@ -248,7 +253,7 @@ test(
             ...shared,
             customerName: undefined,
             requestKey: `key-${tag}-7`,
-            lines: [{ modelNo: 'A', complaint: 'c', quantity: 1 }],
+            lines: [{ modelNo: 'A', mainGroup: 'MDA', complaint: 'c', quantity: 1 }],
           },
           profileId,
         ),

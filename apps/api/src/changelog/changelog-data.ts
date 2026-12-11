@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 384,
+    "title": "Service type is mandatory on every job",
+    "area": "General",
+    "date": "2026-12-11",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job cards (all entry points), Walk-in job card, API.",
+    "changes": [
+      "What changed:",
+      "Heads-up: Older jobs of another group (for example TV) must be given a type the next time they are saved."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 383,
     "title": "Service type per model and automatic service charge on job cards",
     "area": "Job cards",

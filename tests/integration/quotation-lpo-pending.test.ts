@@ -101,7 +101,7 @@ test(
       const invoicedLater = await make('2031-03-27', 'Approved', 'Invoiced', 3200);
       // Has a job card but is not invoiced yet: still LPO pending.
       const withJob = await make('2031-03-28', 'Approved', 'Pending invoice', 1600);
-      await jobs.createFromQuotation(withJob.id, {}, profileId as string, `lpo-job-${suffix}`);
+      await jobs.createFromQuotation(withJob.id, { mainGroup: 'MDA' }, profileId as string, `lpo-job-${suffix}`);
 
       const march = await lpo({ year: '2031', month: '3' });
       // Pending 100 + Approved 200 + Approved with a job card 1600. Rejected, Invoiced and April are left out; VAT is excluded.

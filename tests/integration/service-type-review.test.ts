@@ -45,7 +45,7 @@ test(
     let nextDay = 80;
     const model = `ZZ-TEST-${randomUUID().slice(0, 8).toUpperCase()}`;
 
-    async function makeCard() {
+    async function makeCard(overrides: Record<string, unknown> = { mainGroup: 'MDA' }) {
       const appointment = await appointmentService.create(
         {
           customerType: 'B2C',
@@ -74,7 +74,7 @@ test(
       );
       const card = await jobCardService.create(
         appointment.id,
-        {},
+        overrides,
         profileId!,
         `st-card-${randomUUID()}`,
       );
@@ -184,6 +184,11 @@ test(
         `st-6-${randomUUID()}`,
       );
       assert.equal(later.serviceType, 'MDA Standard', 'later jobs follow the reviewed model');
+
+      // Mandatory: an item that is not MDA / SDA and has no type on file must be given one.
+      await assert.rejects(() => makeCard({ mainGroup: 'TV' }), /Service type/);
+      const tv = await makeCard({ mainGroup: 'TV', serviceType: 'AC' });
+      assert.equal(tv.serviceType, 'AC');
 
       // 7. Re-apply: a job with no issued invoice is revised; one with an issued invoice is listed, not changed.
       await pool.query(

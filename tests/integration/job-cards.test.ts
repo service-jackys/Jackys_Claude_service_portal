@@ -74,7 +74,7 @@ test(
 
       const created = await jobCardService.create(
         appointment.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId,
         'phase5-job-card-create',
       );
@@ -84,7 +84,7 @@ test(
       assert.equal(created.appointmentId, appointment.id);
 
       await assert.rejects(
-        jobCardService.create(appointment.id, {}, profileId, 'phase5-job-card-duplicate'),
+        jobCardService.create(appointment.id, { mainGroup: 'MDA' }, profileId, 'phase5-job-card-duplicate'),
         (error: unknown) => error instanceof ServiceJobCardError && error.code === 'duplicate',
       );
 

@@ -156,7 +156,7 @@ test(
       );
       const card = await jobCardService.create(
         appointment.id,
-        {},
+        { serviceType: 'AC' },
         profileId,
         `amc-rev-card-${randomUUID()}`,
       );

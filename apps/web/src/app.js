@@ -1599,7 +1599,7 @@
         <div class="field"><label for="${prefix}MainGroup">Main group</label><input type="text" id="${prefix}MainGroup" maxlength="120"></div>
         <div class="field"><label for="${prefix}GroupName">Group</label><input type="text" id="${prefix}GroupName" maxlength="120"></div>
         <div class="field"><label for="${prefix}SubGroup">Sub group</label><input type="text" id="${prefix}SubGroup" maxlength="120"></div>
-        <div class="field" id="${prefix}ServiceTypeField"><label for="${prefix}ServiceType">Service type ${tipHtml(`Decides the automatic service charge from the Rate card, with the warranty status. It comes from the model master. For a new model choose it here: the job still saves, and Admin or Service Head verify it later.`)}</label><select id="${prefix}ServiceType"><option value="">Select&hellip;</option>${SERVICE_TYPE_OPTIONS.map((t) => `<option value="${t}">${t}</option>`).join('')}</select><small class="st-field-note" id="${prefix}ServiceTypeNote"></small></div>
+        <div class="field" id="${prefix}ServiceTypeField"><label for="${prefix}ServiceType">Service type (required) ${tipHtml(`Decides the automatic service charge from the Rate card, with the warranty status. It comes from the model master. For a new model choose it here: the job still saves, and Admin or Service Head verify it later.`)}</label><select id="${prefix}ServiceType"><option value="">Select&hellip;</option>${SERVICE_TYPE_OPTIONS.map((t) => `<option value="${t}">${t}</option>`).join('')}</select><small class="st-field-note" id="${prefix}ServiceTypeNote"></small></div>
         <div class="field"><label for="${prefix}SerialNo">Serial number</label><input type="text" id="${prefix}SerialNo" maxlength="120"></div>
         <div class="field"><label for="${prefix}PurchaseDate">Purchase date <span class="warranty-pill" id="${prefix}WarrantyDaysPill" hidden></span></label><input type="date" id="${prefix}PurchaseDate"></div>
         <input type="hidden" id="${prefix}ItemCode">
@@ -18402,6 +18402,17 @@ ${bodyHtml}
       id('wiSubGroup') +
       ' data-f="subGroup" maxlength="120" /></div>' +
       '<div class="field"><label' +
+      lab('wiServiceType') +
+      '>Service type ' +
+      tip(
+        'Filled from the model master, or from the MDA / SDA main group. For any other item choose it: it is needed for the automatic service charge.',
+      ) +
+      '</label><select' +
+      id('wiServiceType') +
+      ' data-f="serviceType"><option value="">Select&hellip;</option>' +
+      SERVICE_TYPE_OPTIONS.map((t) => '<option value="' + t + '">' + t + '</option>').join('') +
+      '</select><small class="st-field-note" data-wi-st-note></small><span class="field-error" data-wi-st-error></span></div>' +
+      '<div class="field"><label' +
       lab('wiWarrantyStatus') +
       '>Warranty status</label><select' +
       id('wiWarrantyStatus') +
@@ -18782,6 +18793,28 @@ ${bodyHtml}
       });
     }
 
+    // Fills the line's Service type from the model master, else from the MDA / SDA main group.
+    function autoServiceType(line) {
+      const select = lineF(line, 'serviceType');
+      const note = line.querySelector('[data-wi-st-note]');
+      const model = lineF(line, 'model').value.trim();
+      const group = lineF(line, 'mainGroup').value.trim().toUpperCase();
+      const fallback = group === 'MDA' ? 'MDA Standard' : group === 'SDA' ? 'SDA' : '';
+      const apply = (type, text) => {
+        if (type) select.value = type;
+        note.textContent = text;
+      };
+      if (!model) return apply(fallback, fallback ? 'From the main group' : 'Choose the type.');
+      apiRequest('/api/service-types/model?modelNo=' + encodeURIComponent(model))
+        .then((r) => r.model)
+        .catch(() => null)
+        .then((found) =>
+          found
+            ? apply(found.serviceType, 'From model master')
+            : apply(fallback, fallback ? 'New model: from the main group' : 'New model: choose the type.'),
+        );
+    }
+
     function addLine() {
       linesHost.insertAdjacentHTML('beforeend', walkInLineHtml(lineList().length === 0));
       const line = lineList()[lineList().length - 1];
@@ -18795,7 +18828,10 @@ ${bodyHtml}
         mainGroup: lineF(line, 'mainGroup'),
         group: lineF(line, 'group'),
         subGroup: lineF(line, 'subGroup'),
+        onFilled: () => autoServiceType(line),
       });
+      lineF(line, 'model').addEventListener('change', () => autoServiceType(line));
+      lineF(line, 'mainGroup').addEventListener('change', () => autoServiceType(line));
       renumber();
       return line;
     }
@@ -19198,6 +19234,7 @@ ${bodyHtml}
             mainGroup: text('mainGroup'),
             groupName: text('group'),
             subGroup: text('subGroup'),
+            serviceType: text('serviceType'),
             itemInMaster: readItemInMaster(lineF(line, 'model')),
             warrantyStatus: lineF(line, 'warranty').value || undefined,
             complaint: text('complaint'),
@@ -19219,6 +19256,12 @@ ${bodyHtml}
           else line.querySelector('[data-wi-line-error]').textContent = message;
           valid = false;
         }
+      });
+      lineList().forEach((line) => {
+        const err = line.querySelector('[data-wi-st-error]');
+        const missing = !lineF(line, 'serviceType').value;
+        if (err) err.textContent = missing ? 'Choose the service type.' : '';
+        if (missing) valid = false;
       });
       const faultMissing = lineData.some(
         (line) => !line.complaint && line.units.some((unit) => !unit.complaint),

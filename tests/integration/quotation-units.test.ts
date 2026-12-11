@@ -141,7 +141,7 @@ test(
       assert.equal((await quotations.detail(created.id)).jobCardCount, 0);
       const first = await jobs.createFromQuotation(
         created.id,
-        {},
+        { mainGroup: 'MDA' },
         profileId,
         `units-job1-${suffix}`,
         'u1',
@@ -155,7 +155,7 @@ test(
         () =>
           jobs.createFromQuotation(
             created.id,
-            {},
+            { mainGroup: 'MDA' },
             profileId as string,
             `units-dup-${suffix}`,
             'u1',
@@ -179,7 +179,7 @@ test(
         ],
       );
       assert.equal((await quotations.detail(created.id)).jobCardCount, 1);
-      await jobs.createFromQuotation(created.id, {}, profileId, `units-job2-${suffix}`, 'u2');
+      await jobs.createFromQuotation(created.id, { mainGroup: 'MDA' }, profileId, `units-job2-${suffix}`, 'u2');
       progress = await jobs.byQuotation(created.id);
       assert.deepEqual([progress.jobCardCount, progress.unitCount], [2, 2]);
       assert.equal((await quotations.detail(created.id)).jobCardCount, 2);
