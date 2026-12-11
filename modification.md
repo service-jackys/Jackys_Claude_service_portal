@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #387 — Step layouts: alignment fixes, Job card tab as steps (Admin choice), Admin icons
+
+- **Date:** 2026-12-11
+- **Status:** Code complete — pull, run the database migration (122), restart the API, hard-refresh.
+- **Scope:** every form on a step layout (job card, walk-in, new request, quotation, inspection, D+I New job), Service job card view tab, Admin menu.
+
+**What changed:**
+1. **Alignment.** Fields in a row now always line up: the "required" tag no longer takes its own row (it sits in the field corner, and is left out when the label already shows a red star). Walk-in and D+I steps no longer have the inset header band and flush fields; step headers span the full width and fields have the same padding as the other forms. Checked automatically on every step of every layout (no field in a row is lower than its neighbours).
+2. **Job card tab as steps.** New Admin > Form layouts row **Service job card: view tab**. Classic (the starting choice) keeps the full page; Step bar, Side rail or Focus show the opened job read-only in steps. The Edit tab keeps the job card layout and stays editable. When the view tab is Classic, Delivered jobs still get the read-only Step view tab for people who cannot edit.
+3. Admin menu: Roles & permissions, Model service types and Form layouts share the shield icon.
+
+**Tests:** form-workflow e2e (11), delivery-installation, walk-in-visit; form-layouts integration updated for the new row.
+
+---
+
 ## Modification #386 — Step layout for Delivery + Installation New job, read-only step view for Delivered job cards
 
 - **Date:** 2026-12-11

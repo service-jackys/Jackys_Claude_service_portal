@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 
 export const formPageKeys = [
   'job-card',
+  'job-card-view',
   'walk-in',
   'new-request',
   'quotation',

@@ -625,7 +625,9 @@
           field.classList.toggle('wf-empty', failing);
           if (!field.querySelector('.wf-reqtag')) {
             var label = field.querySelector('label');
-            if (label) label.insertAdjacentHTML('afterend', '<span class="wf-reqtag">* required</span>');
+            // a label that already carries a red star needs no second marker
+            if (label && label.textContent.indexOf('*') === -1)
+              field.insertAdjacentHTML('afterbegin', '<span class="wf-reqtag">* required</span>');
           }
         });
       });
