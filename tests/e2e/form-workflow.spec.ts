@@ -2,7 +2,26 @@ import { expect, test, type Page } from '@playwright/test';
 
 type Layout = 'classic' | 'step-bar' | 'side-rail' | 'focus';
 
-async function openPortal(page: Page, layouts: Record<string, Layout>, put?: (b: unknown) => void) {
+const deliveredCard = {
+  id: '9',
+  jobCardReference: 'JBC-2026-00009',
+  jobCardDate: '2026-11-25',
+  customerName: 'Jumeirah College',
+  customerType: 'B2B',
+  modelNo: 'VWD5FS',
+  itemDescription: 'Washing machine',
+  jobFinalStatus: 'Repair Completed',
+  finalStatus: 'Delivered',
+  status: 'Completed',
+  parts: [],
+};
+
+async function openPortal(
+  page: Page,
+  layouts: Record<string, Layout>,
+  put?: (b: unknown) => void,
+  user: { role: string; permissions: string[] } = { role: 'admin', permissions: ['*'] },
+) {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     const json = (b: unknown, status = 200) =>
@@ -11,7 +30,7 @@ async function openPortal(page: Page, layouts: Record<string, Layout>, put?: (b:
     if (p === '/api/auth/login') return json({ token: 't' });
     if (p === '/api/auth/me')
       return json({
-        user: { id: '1', name: 'Admin', email: 'a@j.com', role: 'admin', permissions: ['*'] },
+        user: { id: '1', name: 'Admin', email: 'a@j.com', ...user },
       });
     if (p.startsWith('/api/form-layouts/') && route.request().method() === 'PUT') {
       const body = route.request().postDataJSON();
@@ -27,6 +46,40 @@ async function openPortal(page: Page, layouts: Record<string, Layout>, put?: (b:
           updatedByName: null,
         })),
       });
+    if (p === '/api/di-jobs/options')
+      return json({
+        regions: ['Dubai'],
+        salesmen: [{ name: 'Raneesh Jose', salesChannel: 'JDI' }],
+        technicians: [],
+        erpInvMandatory: false,
+      });
+    if (p === '/api/di-jobs/customers')
+      return json({
+        customers: [{ custCode: 'C100', branchName: 'Test School', salesman: 'RANEESH JOSE' }],
+      });
+    if (p === '/api/di-jobs/items')
+      return json({
+        items: [
+          {
+            itemCode: 'FR-100',
+            itemDesc: 'Fridge 400L',
+            brand: 'VENUS',
+            mainGroup: 'MDA',
+            groupName: 'FRIDGE',
+            subGroup: null,
+            installable: true,
+            pricingCategory: 'Freestanding Refrigerator',
+          },
+        ],
+      });
+    if (p === '/api/di-jobs/price')
+      return json({ region: 'Dubai', ok: true, lines: [], totals: { CSIDI: 0, CSIDO: 0, CSIII: 0, total: 0 }, issues: [] });
+    if (p === '/api/job-cards')
+      return json({
+        jobCards: [deliveredCard],
+        pagination: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+      });
+    if (p === '/api/job-cards/9') return json({ jobCard: deliveredCard });
     if (p === '/api/notifications') return json({ count: 0, items: [] });
     if (p === '/api/service-types/model') return json({ model: null });
     if (p === '/api/rate-card') return json({ sections: [], dandi: {} });
@@ -154,6 +207,48 @@ test('walk-in focus and new request step bar: gated Save', async ({ page }) => {
   });
   await expect(page.locator('#newComplaintForm .wf-bar')).toBeVisible();
   await expect(page.locator('#submitNewComplaintButton')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
+test('Delivery + Installation New job: Complete is held until the steps are green', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await openPortal(page, { 'di-job': 'step-bar' });
+  await page.locator('#deliveryInstallNav').click();
+  await expect(page.locator('#diForm .wf-bar')).toBeVisible();
+  await expect(page.locator('#diForm .wf-stp')).toHaveCount(4);
+  const complete = page.locator('[data-di-complete]');
+  await expect(complete).toBeDisabled();
+  // Save draft of the page itself stays usable
+  await expect(page.locator('[data-di-save]')).toBeEnabled();
+  await page.locator('#diDeliveryNote').fill('DN-1');
+  await page.locator('#diDeliveryNote').dispatchEvent('change');
+  await page.locator('#diForm .wf-stp').nth(1).click();
+  await page.locator('#diCustLookup').fill('Test');
+  await page.locator('#diCustResults button').first().click();
+  await page.locator('#diForm .wf-stp').nth(2).click();
+  await page.locator('#diItemSearch').fill('fri');
+  await page.locator('#diItemResults button').first().click();
+  await expect(complete).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('Delivered job opens the same steps read-only for someone who cannot edit', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await openPortal(page, { 'job-card': 'step-bar' }, undefined, {
+    role: 'staff',
+    permissions: ['service_job_card.read'],
+  });
+  await page.locator('#jobCardsNav').dispatchEvent('click');
+  await page.locator('#jobCardsBody [data-job-card-id="9"]').click();
+  const tab = page.locator('#jobCardViewTabs [data-jc-view="edit"]');
+  await expect(tab).toHaveText('Step view');
+  await tab.click();
+  await expect(page.locator('#jobCardContentFields .wf-bar')).toBeVisible();
+  await expect(page.locator('#jobCardContentFields .wf-stp')).toHaveCount(7);
+  await expect(page.locator('#jcmCustomerName, #jceCustomerName').first()).toBeDisabled();
+  await expect(page.locator('#saveJobCardContentButton')).toBeHidden();
   expect(errors).toEqual([]);
 });
 

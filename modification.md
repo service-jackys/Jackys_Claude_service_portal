@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #386 — Step layout for Delivery + Installation New job, read-only step view for Delivered job cards
+
+- **Date:** 2026-12-11
+- **Status:** Code complete — pull and hard-refresh (no migration).
+- **Scope:** Delivery + Installation > New job, Service job card (Delivered), Admin > Form layouts.
+
+**What changed** (follows #385):
+1. **Delivery + Installation: New job** can now be switched to Step bar, Side rail or Focus in Admin > Form layouts (starts Classic). Steps: Job, Customer and sales, Items (salesman groups or items, and the price box), Notes. Complete job stays disabled until every step is green; the page's own Save draft (kept on the server) keeps working at any time. A locked (Completed or Cancelled) job shows the same steps read-only.
+2. **Delivered job cards** open a **Step view** tab with the same steps, read-only, for people who cannot edit them, whenever the job card form is on a step layout. Admin still gets the editable Edit job tab.
+3. The Admin option for D+I is no longer greyed out.
+
+**Tests:** form-workflow e2e now 9 tests (adds D+I and Delivered read-only).
+
+---
+
 ## Modification #385 — Step layouts for long forms, switched per page by Admin
 
 - **Date:** 2026-12-11

@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 386,
+    "title": "Step layout for Delivery + Installation New job, read-only step view for Delivered job cards",
+    "area": "Job cards",
+    "date": "2026-12-11",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Delivery + Installation > New job, Service job card (Delivered), Admin > Form layouts.",
+    "changes": [
+      "What changed: (follows #385):",
+      "Tests:: form-workflow e2e now 9 tests (adds D+I and Delivered read-only)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 385,
     "title": "Step layouts for long forms, switched per page by Admin",
     "area": "Permissions",
