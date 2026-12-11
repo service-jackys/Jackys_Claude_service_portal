@@ -184,6 +184,37 @@ test(
         `st-6-${randomUUID()}`,
       );
       assert.equal(later.serviceType, 'MDA Standard', 'later jobs follow the reviewed model');
+
+      // 7. Re-apply: a job with no issued invoice is revised; one with an issued invoice is listed, not changed.
+      await pool.query(
+        `UPDATE service_job_cards SET service_charge = 0, grand_total = COALESCE(total_cost,0) WHERE id = ANY($1::bigint[])`,
+        [[afterVerify.id, third.id]],
+      );
+      await pool.query(`UPDATE service_job_cards SET portal_invoice_no = $2 WHERE id = $1`, [
+        third.id,
+        `ST-INV-${randomUUID().slice(0, 8)}`,
+      ]);
+      const preview = await reviews.reapplyPreview();
+      const mineRow = preview.rows.find((r) => r.id === String(afterVerify.id));
+      const issuedRow = preview.rows.find((r) => r.id === String(third.id));
+      assert.ok(mineRow && mineRow.status === 'will-change' && mineRow.newCharge > 0);
+      assert.ok(issuedRow && issuedRow.status === 'invoice-issued');
+      await reviews.reapplyApply(profileId, `st-7-${randomUUID()}`);
+      const after = await pool.query<{ id: string; service_charge: string; grand_total: string }>(
+        `SELECT id::text, service_charge, grand_total FROM service_job_cards WHERE id = ANY($1::bigint[])`,
+        [[afterVerify.id, third.id]],
+      );
+      const byId = new Map(after.rows.map((r) => [r.id, r]));
+      assert.equal(Number(byId.get(String(afterVerify.id))!.service_charge), mineRow.newCharge);
+      assert.equal(
+        Number(byId.get(String(third.id))!.service_charge),
+        0,
+        'issued invoice untouched',
+      );
+      await pool.query(
+        `DELETE FROM audit_events WHERE action = 'service_type.reapply_charge' AND actor_profile_id = $1`,
+        [profileId],
+      );
     } finally {
       for (const id of jobCardIds) {
         await pool.query(

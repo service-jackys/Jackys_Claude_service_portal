@@ -453,6 +453,18 @@ export function createRouteCatalog(
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
+        reapplyPreview: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        reapplyApply: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        lookup: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
         notifications: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
@@ -2075,6 +2087,39 @@ export function createRouteCatalog(
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: [200, 400, 401, 403, 404, 409, 500],
         handlers: serviceTypeHandlers.resolve,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/service-types/reapply-charge/preview',
+        operationId: 'previewReapplyServiceCharge',
+        tags: ['Master data'],
+        summary:
+          'Preview re-applying the automatic service charge to existing jobs (Admin, Service Head)',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceTypeHandlers.reapplyPreview,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/service-types/reapply-charge',
+        operationId: 'applyReapplyServiceCharge',
+        tags: ['Master data'],
+        summary:
+          'Re-apply the automatic service charge to existing jobs without an issued tax invoice (Admin, Service Head)',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceTypeHandlers.reapplyApply,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/service-types/model',
+        operationId: 'lookupModelServiceType',
+        tags: ['Master data'],
+        summary: 'The service type on file for a model (job card Service type field)',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'modelNo', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: [200, 401, 500],
+        handlers: serviceTypeHandlers.lookup,
       },
       {
         method: 'get' as const,

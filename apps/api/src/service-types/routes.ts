@@ -71,6 +71,39 @@ export function createServiceTypeHandlers(
         }
       },
     ],
+    reapplyPreview: [
+      requirePermission('service_types.review'),
+      async (_request, response, next) => {
+        try {
+          response.json(await service.reapplyPreview());
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    reapplyApply: [
+      requirePermission('service_types.review'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json(
+            await service.reapplyApply(auth.profileId, request.header('x-request-id') ?? undefined),
+          );
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    lookup: [
+      async (request, response, next) => {
+        try {
+          const modelNo = String(request.query.modelNo ?? '').trim();
+          response.json({ model: modelNo ? await service.lookup(modelNo) : null });
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
     notifications: [
       async (_request, response, next) => {
         try {

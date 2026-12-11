@@ -802,9 +802,73 @@
     );
   }
 
+  // ---- Notification bell (#383): what needs this person, portal-wide ----------------------------
+  let notifyTimer = null;
+  const NOTIFY_PAGES = { 'service-types': 'service-types' };
+  async function refreshNotificationBell() {
+    const wrap = $('#notifyWrap');
+    if (!wrap || !currentUser) return;
+    let data;
+    try {
+      data = await apiRequest('/api/notifications');
+    } catch {
+      return;
+    }
+    const items = data.items || [];
+    wrap.hidden = false;
+    const badge = $('#notifyBadge');
+    badge.textContent = data.count > 99 ? '99+' : String(data.count || 0);
+    badge.hidden = !data.count;
+    $('#notifyHeadCount').textContent = data.count ? data.count + ' to review' : '';
+    $('#notifyList').innerHTML = items.length
+      ? items
+          .map(
+            (n, i) =>
+              '<button type="button" class="nb-item" data-nb="' +
+              i +
+              '">' +
+              escapeHtml(n.title) +
+              '<small>' +
+              escapeHtml(n.detail || '') +
+              '</small></button>',
+          )
+          .join('')
+      : '<div class="nb-empty">Nothing needs you right now.</div>';
+    $('#notifyList')
+      .querySelectorAll('[data-nb]')
+      .forEach((b) =>
+        b.addEventListener('click', () => {
+          const item = items[Number(b.dataset.nb)];
+          $('#notifyPopover').hidden = true;
+          $('#notifyButton').setAttribute('aria-expanded', 'false');
+          if (item && NOTIFY_PAGES[item.link]) setWorkspaceMode(NOTIFY_PAGES[item.link]);
+        }),
+      );
+  }
+  function startNotificationBell() {
+    clearInterval(notifyTimer);
+    refreshNotificationBell();
+    notifyTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') refreshNotificationBell();
+    }, 60000);
+  }
+  document.addEventListener('click', (event) => {
+    const pop = $('#notifyPopover');
+    if (!pop) return;
+    if (event.target.closest('#notifyButton')) {
+      pop.hidden = !pop.hidden;
+      $('#notifyButton').setAttribute('aria-expanded', String(!pop.hidden));
+      if (!pop.hidden) refreshNotificationBell();
+    } else if (!event.target.closest('#notifyPopover')) {
+      pop.hidden = true;
+      $('#notifyButton').setAttribute('aria-expanded', 'false');
+    }
+  });
+
   function renderUser() {
     const name = currentUser?.name || 'Staff user';
     $('#userAvatar').textContent = name.charAt(0).toUpperCase();
+    startNotificationBell();
     $('#userName').textContent = name;
     $('#userEmail').textContent = currentUser?.email || '';
     $('#userRole').textContent = currentUser?.role || 'Staff';
@@ -862,6 +926,7 @@
     $('#rateCardNav').hidden = !hasPermission('rate_card.view');
     $('#activityLogNav').hidden = !hasPermission('audit.read');
     $('#rolesNav').hidden = !hasPermission('admin.users');
+    $('#serviceTypesNav').hidden = !hasPermission('service_types.review');
     $('#changelogNav').hidden = !hasPermission('admin.users');
     $('#mastersNav').hidden = !(
       hasPermission('stock.write') ||
@@ -1534,6 +1599,7 @@
         <div class="field"><label for="${prefix}MainGroup">Main group</label><input type="text" id="${prefix}MainGroup" maxlength="120"></div>
         <div class="field"><label for="${prefix}GroupName">Group</label><input type="text" id="${prefix}GroupName" maxlength="120"></div>
         <div class="field"><label for="${prefix}SubGroup">Sub group</label><input type="text" id="${prefix}SubGroup" maxlength="120"></div>
+        <div class="field" id="${prefix}ServiceTypeField"><label for="${prefix}ServiceType">Service type ${tipHtml(`Decides the automatic service charge from the Rate card, with the warranty status. It comes from the model master. For a new model choose it here: the job still saves, and Admin or Service Head verify it later.`)}</label><select id="${prefix}ServiceType"><option value="">Select&hellip;</option>${SERVICE_TYPE_OPTIONS.map((t) => `<option value="${t}">${t}</option>`).join('')}</select><small class="st-field-note" id="${prefix}ServiceTypeNote"></small></div>
         <div class="field"><label for="${prefix}SerialNo">Serial number</label><input type="text" id="${prefix}SerialNo" maxlength="120"></div>
         <div class="field"><label for="${prefix}PurchaseDate">Purchase date <span class="warranty-pill" id="${prefix}WarrantyDaysPill" hidden></span></label><input type="date" id="${prefix}PurchaseDate"></div>
         <input type="hidden" id="${prefix}ItemCode">
@@ -1627,57 +1693,220 @@
     return '';
   }
 
-  // The rate card's "MDA – Standard" service charge, read once and reused.
-  let mdaRatePromise = null;
-  let mdaRateLoadedAt = 0;
-  function loadMdaRate() {
-    // Re-read after a minute so a rate card change reaches open sessions.
-    if (mdaRatePromise && Date.now() - mdaRateLoadedAt > 60000) mdaRatePromise = null;
-    if (!mdaRatePromise) {
-      mdaRateLoadedAt = Date.now();
-      mdaRatePromise = apiRequest('/api/rate-card')
-        .then((data) => {
-          for (const section of data.sections || []) {
-            for (const activity of section.activities || []) {
-              const name = String(activity.name)
-                .replace(/[\u2012-\u2015\u2212]/g, '-')
-                .trim()
-                .toLowerCase();
-              if (name === 'mda - standard') return Number(activity.rate);
-            }
-          }
-          return null;
-        })
-        .catch(() => null);
-    }
-    return mdaRatePromise;
+  // ---- Service type and the automatic service charge (#383) --------------------------------
+  const SERVICE_TYPE_OPTIONS = ['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC'];
+  const serviceTypeState = {};
+  function stState(prefix) {
+    return (serviceTypeState[prefix] ||= { masterType: null, reason: '', last: '', seq: 0 });
   }
 
-  // Major appliances (MDA) bill the rate card charge, in or out of warranty, so
-  // the service charge is filled in and locked while the main group is MDA.
+  // The live Rate card, read once and reused (re-read after a minute).
+  let rateSectionsPromise = null;
+  let rateSectionsLoadedAt = 0;
+  function loadRateSections() {
+    if (rateSectionsPromise && Date.now() - rateSectionsLoadedAt > 60000) rateSectionsPromise = null;
+    if (!rateSectionsPromise) {
+      rateSectionsLoadedAt = Date.now();
+      rateSectionsPromise = apiRequest('/api/rate-card')
+        .then((data) => data.sections || [])
+        .catch(() => null);
+    }
+    return rateSectionsPromise;
+  }
+
+  // Same rule as the server (apps/api/src/job-cards/service-type.ts): type + warranty pick a Rate
+  // card line (rates are VAT-inclusive). No line means null and the typed charge stands.
+  function serviceChargeRateFor(sections, type, warranty) {
+    const squash = (n) =>
+      String(n)
+        .toLowerCase()
+        .replace(/[\s\u2010-\u2015\u2212-]+/g, '')
+        .trim();
+    const wanted = {
+      SDA: ['sda', 'sda'],
+      'MDA Standard': ['mdastandard', 'mdastandard'],
+      'MDA Built-in': ['mdastandard', 'mdabuiltin'],
+      'MDA Gas charging': ['mdagascharging', null],
+      AC: [null, null],
+    }[type];
+    if (!sections || !wanted || !warranty) return null;
+    const inW = warranty === 'In Warranty';
+    const name = wanted[inW ? 0 : 1];
+    if (!name) return null;
+    const text = (sec) => `${sec.key || ''} ${sec.label || ''}`.toLowerCase();
+    const nonW = (sec) => /non[-_ ]?warranty|customer paying/.test(text(sec));
+    const warr = (sec) => !/non[-_ ]?warranty|3rd party|customer paying/.test(text(sec)) && /warranty/.test(text(sec));
+    const find = (n, ok) => {
+      for (const sec of sections) {
+        if (!ok(sec)) continue;
+        for (const act of sec.activities || []) {
+          if (squash(act.name) === n) return Number.isFinite(Number(act.rate)) ? Number(act.rate) : null;
+        }
+      }
+      return null;
+    };
+    const found = find(name, inW ? warr : nonW);
+    if (found !== null || inW) return found;
+    if (type === 'MDA Standard' || type === 'MDA Built-in') return find(wanted[0], warr);
+    return null;
+  }
+
+  function jobWarranty(prefix) {
+    return (
+      normalizeWarrantyText($(`#${prefix}FinalWarrantyStatus`).value) ||
+      normalizeWarrantyText($(`#${prefix}WarrantyStatus`).value)
+    );
+  }
+
+  // The service charge follows the Service type and warranty, read from the Rate card, and is
+  // locked while a Rate card line applies. SDA/MDA/Gas out of warranty rules live in the server too.
   function refreshMdaServiceCharge(prefix) {
     const field = $(`#${prefix}ServiceCharge`);
     const note = $(`#${prefix}ServiceChargeNote`);
     if (!field) return;
     if (isOutcomeJob(prefix)) {
-      // BER, Rejected and Cancelled jobs use the outcome charge, not the MDA rate.
+      // BER, Rejected and Cancelled jobs use the outcome charge.
       note.hidden = true;
       refreshOutcomeCharge(prefix);
       return;
     }
-    const isMda = ($(`#${prefix}MainGroup`).value || '').trim().toUpperCase() === 'MDA';
-    note.hidden = !isMda;
-    if (!isMda) {
+    const type = $(`#${prefix}ServiceType`).value;
+    const warranty = jobWarranty(prefix);
+    if (!type || !warranty) {
+      note.hidden = true;
       field.readOnly = false;
       return;
     }
-    loadMdaRate().then((rate) => {
-      const stillMda = ($(`#${prefix}MainGroup`).value || '').trim().toUpperCase() === 'MDA';
-      if (!stillMda || rate === null) return;
+    loadRateSections().then((sections) => {
+      if ($(`#${prefix}ServiceType`).value !== type || jobWarranty(prefix) !== warranty) return;
+      const rate = serviceChargeRateFor(sections, type, warranty);
+      note.hidden = rate === null;
+      if (rate === null) {
+        field.readOnly = false;
+        return;
+      }
       field.value = rate;
       field.readOnly = true;
       recalcJobCardTotals(prefix);
     });
+  }
+
+  function setServiceTypeNote(prefix, text, tone) {
+    const el = $(`#${prefix}ServiceTypeNote`);
+    if (!el) return;
+    el.textContent = text || '';
+    el.dataset.tone = tone || '';
+  }
+
+  // Looks the model up in the model master and fills the type; a new model asks the user to choose.
+  function refreshServiceType(prefix, keepChosen) {
+    const select = $(`#${prefix}ServiceType`);
+    const st = stState(prefix);
+    const model = $(`#${prefix}ModelNo`).value.trim();
+    const token = ++st.seq;
+    if (!model) {
+      st.masterType = null;
+      setServiceTypeNote(prefix, 'Pick the model first, or choose the type here.', '');
+      refreshMdaServiceCharge(prefix);
+      return;
+    }
+    apiRequest('/api/service-types/model?modelNo=' + encodeURIComponent(model))
+      .then((data) => data.model)
+      .catch(() => null)
+      .then((found) => {
+        if (token !== st.seq) return;
+        st.masterType = found ? found.serviceType : null;
+        if (found) {
+          if (!keepChosen || !select.value) {
+            select.value = found.serviceType;
+            st.reason = '';
+          }
+          st.last = select.value;
+          setServiceTypeNote(
+            prefix,
+            select.value === found.serviceType
+              ? found.status === 'verified'
+                ? 'From model master' + (found.verifiedByName ? ' · verified by ' + found.verifiedByName : '')
+                : 'From model master · not verified yet'
+              : 'Changed for this job only · review requested',
+            select.value === found.serviceType ? 'ok' : 'warn',
+          );
+        } else {
+          if (!keepChosen || !select.value) {
+            const group = ($(`#${prefix}MainGroup`).value || '').trim().toUpperCase();
+            select.value = group === 'MDA' ? 'MDA Standard' : group === 'SDA' ? 'SDA' : '';
+          }
+          st.last = select.value;
+          setServiceTypeNote(
+            prefix,
+            'New model: choose the type. The job saves; Admin or Service Head verify it later.',
+            'warn',
+          );
+        }
+        refreshMdaServiceCharge(prefix);
+      });
+  }
+
+  // A small in-page prompt (the portal avoids browser dialogs): returns the reason, or null if cancelled.
+  function askServiceTypeChange(master, chosen) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'st-modal-back';
+      wrap.innerHTML =
+        '<div class="st-modal" role="dialog" aria-modal="true" aria-labelledby="stModalTitle">' +
+        '<h4 id="stModalTitle">Service type set earlier</h4>' +
+        '<p>This model was set to <strong>' + escapeHtml(master) + '</strong> earlier. You are choosing <strong>' +
+        escapeHtml(chosen) + '</strong>. This changes <strong>this job only</strong>; the model changes only when Admin or Service Head verify it.</p>' +
+        '<label for="stModalReason">Reason (required)</label>' +
+        '<input type="text" id="stModalReason" maxlength="300" autocomplete="off">' +
+        '<p class="st-modal-err" id="stModalErr" hidden>Please give a reason.</p>' +
+        '<div class="st-modal-actions"><button type="button" class="button button-outline" id="stModalCancel">Keep ' +
+        escapeHtml(master) + '</button><button type="button" class="button button-primary" id="stModalOk">Use ' + escapeHtml(chosen) + ' for this job</button></div></div>';
+      document.body.appendChild(wrap);
+      const input = wrap.querySelector('#stModalReason');
+      input.focus();
+      const done = (value) => {
+        wrap.remove();
+        resolve(value);
+      };
+      wrap.querySelector('#stModalCancel').addEventListener('click', () => done(null));
+      wrap.querySelector('#stModalOk').addEventListener('click', () => {
+        const reason = input.value.trim();
+        if (!reason) {
+          wrap.querySelector('#stModalErr').hidden = false;
+          return;
+        }
+        done(reason);
+      });
+      wrap.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') done(null);
+      });
+    });
+  }
+
+  function attachServiceType(prefix) {
+    const select = $(`#${prefix}ServiceType`);
+    const st = stState(prefix);
+    select.addEventListener('change', async () => {
+      const value = select.value;
+      if (st.masterType && value && value !== st.masterType) {
+        const reason = await askServiceTypeChange(st.masterType, value);
+        if (!reason) {
+          select.value = st.last;
+          return;
+        }
+        st.reason = reason;
+        setServiceTypeNote(prefix, 'Changed for this job only · review requested', 'warn');
+      } else {
+        st.reason = '';
+        if (st.masterType) setServiceTypeNote(prefix, 'From model master', 'ok');
+      }
+      st.last = select.value;
+      refreshMdaServiceCharge(prefix);
+    });
+    const model = $(`#${prefix}ModelNo`);
+    model.addEventListener('change', () => refreshServiceType(prefix, false));
+    model.addEventListener('blur', () => refreshServiceType(prefix, true));
   }
 
   // Read-only invoice and payment status on the job card; all entry is under Invoices.
@@ -1826,9 +2055,13 @@
         mainGroup: $(`#${prefix}MainGroup`),
         group: $(`#${prefix}GroupName`),
         subGroup: $(`#${prefix}SubGroup`),
-        onFilled: () => refreshBillingPreview(prefix),
+        onFilled: () => {
+          refreshServiceType(prefix, false);
+          refreshBillingPreview(prefix);
+        },
       });
       attachSalesLinking(prefix);
+      attachServiceType(prefix);
       $(`#${prefix}AddPartButton`).addEventListener('click', () => {
         jobCardPartsState[prefix].push({ partNo: '', description: '', qty: 1, unitPrice: 0 });
         renderJobCardParts(prefix);
@@ -2493,6 +2726,10 @@
     $(`#${prefix}GroupName`).value = content.groupName || '';
     $(`#${prefix}SubGroup`).value = content.subGroup || '';
     $(`#${prefix}SerialNo`).value = content.serialNo || '';
+    $(`#${prefix}ServiceType`).value = content.serviceType || '';
+    stState(prefix).reason = '';
+    stState(prefix).last = content.serviceType || '';
+    refreshServiceType(prefix, true);
     $(`#${prefix}PurchaseDate`).value = content.purchaseDate
       ? content.purchaseDate.slice(0, 10)
       : '';
@@ -2591,6 +2828,8 @@
       groupName: $(`#${prefix}GroupName`).value.trim() || undefined,
       subGroup: $(`#${prefix}SubGroup`).value.trim() || undefined,
       serialNo: $(`#${prefix}SerialNo`).value.trim() || undefined,
+      serviceType: $(`#${prefix}ServiceType`).value || undefined,
+      serviceTypeReason: stState(prefix).reason || undefined,
       purchaseDate: $(`#${prefix}PurchaseDate`).value || undefined,
       itemCode: $(`#${prefix}ItemCode`).value.trim() || undefined,
       itemInMaster: readItemInMaster($(`#${prefix}ModelNo`)),
@@ -25163,6 +25402,16 @@ ${bodyHtml}
       domains: [],
       load: (root) => renderRolesPage(root),
     },
+    'service-types': {
+      navId: 'serviceTypesNav',
+      workspaceId: 'serviceTypesWorkspace',
+      heading: 'Model service types',
+      description: 'Which service type each model bills, and the changes waiting for review.',
+      permission: 'service_types.review',
+      hideCurrencyNote: true,
+      domains: [],
+      load: (root) => renderServiceTypesPage(root),
+    },
     'activity-log': {
       navId: 'activityLogNav',
       workspaceId: 'activityLogWorkspace',
@@ -31121,6 +31370,233 @@ ${bodyHtml}
 
   // Changelog page (administrator only). Reads GET /api/changelog, which is built
   // from modification.md by scripts/build-changelog.mjs.
+  // Re-apply the automatic service charge to existing jobs: preview first, then apply (#383).
+  async function renderReapplyTab(root, st) {
+    root.innerHTML = '<p class="form-note">Reading the jobs&hellip;</p>';
+    let data;
+    try {
+      data = await apiRequest('/api/service-types/reapply-charge/preview');
+    } catch (error) {
+      root.innerHTML = '<p class="form-note pg-error">' + escapeHtml(error.message) + '</p>';
+      return;
+    }
+    const sm = data.summary;
+    const money = (n) => (n < 0 ? '-' : '') + Math.abs(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const signed = (n) => (n > 0 ? '+' : '') + money(n);
+    const rows = data.rows;
+    root.innerHTML =
+      '<div class="st-bar"><div class="rd-subtabs" role="tablist">' +
+      [['open', 'To review'], ['verified', 'Verified models'], ['resolved', 'History'], ['reapply', 'Re-apply charges']]
+        .map(([k, l]) => '<button type="button" role="tab" class="rd-subtab-btn' + (k === 'reapply' ? ' active' : '') + '" data-st-view="' + k + '">' + l + '</button>')
+        .join('') +
+      '</div></div>' +
+      '<p class="st-note" style="margin-top:0">Reads each job\'s service type and warranty, and compares the service charge with the Rate card (VAT-inclusive). Jobs with an issued tax invoice are listed but never changed. Jobs of a model with no service type, or with no Rate card line, are skipped.</p>' +
+      '<p><strong>' + sm.willChange + '</strong> jobs will change (' + signed(sm.willChangeDifference) + ' AED in total). <strong>' + sm.invoiceIssued + '</strong> have an issued invoice and stay as they are (' + signed(sm.invoiceIssuedDifference) + ' AED). ' + sm.unchanged + ' already match, ' + sm.unknownModel + ' skipped (no service type), ' + sm.noRateLine + ' skipped (no Rate card line).</p>' +
+      '<table class="st-table"><thead><tr><th>Job</th><th>Model</th><th>Type</th><th>Warranty</th><th>Now</th><th>New</th><th>Difference</th><th></th></tr></thead><tbody>' +
+      (rows.length
+        ? rows
+            .slice(0, 300)
+            .map(
+              (r) =>
+                '<tr><td>' + escapeHtml(r.reference) + '</td><td>' + escapeHtml(r.modelNo || '') + '</td><td>' + escapeHtml(r.serviceType) + '</td><td>' + escapeHtml(r.warranty) + '</td><td>' + money(r.oldCharge) + '</td><td>' + money(r.newCharge) + '</td><td>' + signed(r.difference) + '</td><td>' +
+                (r.status === 'invoice-issued' ? '<span class="rd-chip wr">Invoice ' + escapeHtml(r.invoiceNo || '') + ', not changed</span>' : '<span class="rd-chip ok">Will change</span>') +
+                '</td></tr>',
+            )
+            .join('')
+        : '<tr><td colspan="8" class="st-sub">Every job already matches the Rate card.</td></tr>') +
+      '</tbody></table>' +
+      (rows.length > 300 ? '<p class="st-sub">Showing the first 300 of ' + rows.length + '.</p>' : '') +
+      '<div class="st-actions" style="margin-top:12px;justify-content:flex-start"><button class="button button-primary" type="button" id="stApply"' + (sm.willChange ? '' : ' disabled') + '>Apply to ' + sm.willChange + ' jobs</button></div>' +
+      '<p class="form-note" id="stMsg" role="status"></p>';
+    root.querySelectorAll('[data-st-view]').forEach((b) =>
+      b.addEventListener('click', () => {
+        st.view = b.dataset.stView;
+        renderServiceTypesPage(root, st);
+      }),
+    );
+    const apply = root.querySelector('#stApply');
+    apply.addEventListener('click', async () => {
+      if (apply.dataset.armed !== '1') {
+        apply.dataset.armed = '1';
+        apply.textContent = 'Confirm: change ' + sm.willChange + ' jobs (' + signed(sm.willChangeDifference) + ' AED)';
+        return;
+      }
+      apply.disabled = true;
+      try {
+        const done = await apiRequest('/api/service-types/reapply-charge', { method: 'POST', body: '{}' });
+        root.querySelector('#stMsg').textContent = done.applied + ' jobs updated. The Billing ledger and Revenue Dashboard now use the new charges.';
+        apply.hidden = true;
+      } catch (error) {
+        root.querySelector('#stMsg').textContent = error.message;
+        apply.disabled = false;
+      }
+    });
+  }
+
+  // ---- Model service types (#383): Admin / Service Head review page --------------------------
+  async function renderServiceTypesPage(root, state) {
+    const st = state || { view: 'open' };
+    if (st.view === 'reapply') return renderReapplyTab(root, st);
+    root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
+    let data;
+    try {
+      data = await apiRequest('/api/service-type-reviews?view=' + st.view);
+    } catch (error) {
+      root.innerHTML = '<p class="form-note pg-error">' + escapeHtml(error.message) + '</p>';
+      return;
+    }
+    const reload = () => renderServiceTypesPage(root, st);
+    const when = (value) => (value ? formatDate(String(value).slice(0, 10)) : '');
+    const kindChip = (kind) =>
+      kind === 'conflict'
+        ? '<span class="rd-chip bad">Conflict</span>'
+        : kind === 'change'
+          ? '<span class="rd-chip wr">Change request</span>'
+          : '<span class="rd-chip">New model</span>';
+    const statusChip = (status) =>
+      status === 'verified'
+        ? '<span class="rd-chip ok">verified</span>'
+        : '<span class="rd-chip">' + escapeHtml(status || 'not in master') + '</span>';
+    const tabs = [
+      ['open', 'To review', data.openCount],
+      ['verified', 'Verified models', 0],
+      ['resolved', 'History', 0],
+      ['reapply', 'Re-apply charges', 0],
+    ];
+    let html =
+      '<div class="st-bar"><div class="rd-subtabs" role="tablist">' +
+      tabs
+        .map(
+          ([key, label, n]) =>
+            '<button type="button" role="tab" class="rd-subtab-btn' +
+            (st.view === key ? ' active' : '') +
+            '" data-st-view="' +
+            key +
+            '">' +
+            label +
+            (n ? '<span class="st-count">' + n + '</span>' : '') +
+            '</button>',
+        )
+        .join('') +
+      '</div><span class="st-sub">Verified by Admin or Service Head</span></div>';
+    if (st.view === 'verified') {
+      html +=
+        '<table class="st-table"><thead><tr><th>Model</th><th>Group</th><th>Service type</th><th>Verified</th></tr></thead><tbody>' +
+        (data.models.length
+          ? data.models
+              .map(
+                (m) =>
+                  '<tr><td><strong>' +
+                  escapeHtml(m.modelNo) +
+                  '</strong><div class="st-sub">' +
+                  escapeHtml(m.brand || '') +
+                  '</div></td><td>' +
+                  escapeHtml([m.mainGroup, m.groupName, m.subGroup].filter(Boolean).join(' / ')) +
+                  '</td><td>' +
+                  escapeHtml(m.serviceType) +
+                  '</td><td>' +
+                  escapeHtml(m.verifiedByName || '') +
+                  '<div class="st-sub">' +
+                  when(m.verifiedAt) +
+                  '</div></td></tr>',
+              )
+              .join('')
+          : '<tr><td colspan="4" class="st-sub">No verified models yet.</td></tr>') +
+        '</tbody></table>';
+    } else {
+      const open = st.view === 'open';
+      html +=
+        '<table class="st-table"><thead><tr><th>Model</th><th>Requested type</th><th>Master today</th><th>Entered by</th><th>' +
+        (open ? 'Reason' : 'Outcome') +
+        '</th>' +
+        (open ? '<th></th>' : '') +
+        '</tr></thead><tbody>' +
+        (data.requests.length
+          ? data.requests
+              .map((r) => {
+                const actions = !open
+                  ? ''
+                  : '<td><div class="st-actions" data-st-row="' +
+                    r.id +
+                    '">' +
+                    (r.kind === 'conflict'
+                      ? '<button class="button button-outline" type="button" data-st-act="reject">Keep first</button><button class="button button-primary" type="button" data-st-act="verify">Use new</button>'
+                      : '<button class="button button-primary" type="button" data-st-act="verify">Verify</button><select data-st-type aria-label="Service type">' +
+                        data.serviceTypes
+                          .map((t) => '<option>' + escapeHtml(t) + '</option>')
+                          .join('') +
+                        '</select><button class="button button-outline" type="button" data-st-act="change">Change</button><button class="button button-outline" type="button" data-st-act="reject">Reject</button>') +
+                    '</div></td>';
+                return (
+                  '<tr><td><strong>' +
+                  escapeHtml(r.modelNo) +
+                  '</strong><div class="st-sub">' +
+                  escapeHtml([r.brand, r.groupName].filter(Boolean).join(' · ')) +
+                  '</div></td><td>' +
+                  escapeHtml(r.requestedType) +
+                  '</td><td>' +
+                  (r.masterType
+                    ? escapeHtml(r.masterType) + ' ' + statusChip(r.masterStatus)
+                    : '<span class="st-sub">(not in master)</span>') +
+                  '</td><td>' +
+                  escapeHtml(r.requestedByName || '') +
+                  '<div class="st-sub">' +
+                  escapeHtml(r.jobReference || '') +
+                  ' · ' +
+                  when(r.createdAt) +
+                  '</div></td><td>' +
+                  (open
+                    ? kindChip(r.kind) +
+                      (r.reason ? '<div class="st-sub">' + escapeHtml(r.reason) + '</div>' : '')
+                    : escapeHtml(r.status) +
+                      '<div class="st-sub">' +
+                      escapeHtml(r.resolvedByName || '') +
+                      ' · ' +
+                      when(r.resolvedAt) +
+                      (r.resolutionNote ? ' · ' + escapeHtml(r.resolutionNote) : '') +
+                      '</div>') +
+                  '</td>' +
+                  actions +
+                  '</tr>'
+                );
+              })
+              .join('')
+          : '<tr><td colspan="6" class="st-sub">' +
+            (open ? 'Nothing to review.' : 'No resolved requests yet.') +
+            '</td></tr>') +
+        '</tbody></table>' +
+        '<p class="st-note">Jobs are never blocked: a job saved with a new or changed type keeps its own type and charge. The model changes only when Admin or Service Head verifies. The first entry stays; a different later entry is flagged as a conflict.</p>';
+    }
+    html += '<p class="form-note" id="stMsg" role="status"></p>';
+    root.innerHTML = html;
+    root.querySelectorAll('[data-st-view]').forEach((b) =>
+      b.addEventListener('click', () => {
+        st.view = b.dataset.stView;
+        reload();
+      }),
+    );
+    root.querySelectorAll('[data-st-act]').forEach((b) =>
+      b.addEventListener('click', async () => {
+        const rowEl = b.closest('[data-st-row]');
+        const action = b.dataset.stAct;
+        const body = { action };
+        if (action === 'change') body.serviceType = rowEl.querySelector('[data-st-type]').value;
+        b.disabled = true;
+        try {
+          await apiRequest('/api/service-type-reviews/' + rowEl.dataset.stRow + '/resolve', {
+            method: 'POST',
+            body: JSON.stringify(body),
+          });
+          if (typeof refreshNotificationBell === 'function') refreshNotificationBell();
+          reload();
+        } catch (error) {
+          root.querySelector('#stMsg').textContent = error.message;
+          b.disabled = false;
+        }
+      }),
+    );
+  }
+
   async function renderChangelogPage(root) {
     root.innerHTML = '<p class="form-note">Loading changelog&hellip;</p>';
     let payload;
@@ -39643,6 +40119,7 @@ ${bodyHtml}
   $('#reportsNav')?.addEventListener('click', () => setWorkspaceMode('reports'));
   $('#activityLogNav')?.addEventListener('click', () => setWorkspaceMode('activity-log'));
   $('#rolesNav')?.addEventListener('click', () => setWorkspaceMode('roles'));
+  $('#serviceTypesNav')?.addEventListener('click', () => setWorkspaceMode('service-types'));
   $('#changelogNav')?.addEventListener('click', () => setWorkspaceMode('changelog'));
   $('#mastersNav')?.addEventListener('click', () => setWorkspaceMode('masters'));
   $('#archiveNav')?.addEventListener('click', () => setWorkspaceMode('archive'));

@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 383,
+    "title": "Service type per model and automatic service charge on job cards",
+    "area": "Job cards",
+    "date": "2026-12-11",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job cards (Product section), notification bell (whole portal), Admin > Model service types, Billing.",
+    "changes": [
+      "What changed: (as approved on the \"Model service type, review bell and service charge\" mockup):",
+      "Heads-up: Before this, only MDA jobs filled the charge (always the warranty-list MDA line, even out of warranty) and SDA was typed. Now SDA fills automatically and MDA out of warranty takes the Non-Warranty line (125). Issued invoices are…",
+      "Behind the scenes: Migration 120, model_service_types and requests tables, permission service_types.review, endpoints /api/service-type-reviews, /api/service-types/model, /api/service-types/reapply-charge, /api/notifications. Tests: unit…"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 382,
     "title": "Budget Variance: tighter Variance and Budget versions tabs",
     "area": "Revenue",

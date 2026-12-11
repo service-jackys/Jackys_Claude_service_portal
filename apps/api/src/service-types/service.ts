@@ -4,6 +4,7 @@ import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
   countOpenServiceTypeRequests,
   findServiceTypeRequest,
+  findModelServiceType,
   isServiceType,
   listModelServiceTypes,
   listServiceTypeRequests,
@@ -12,6 +13,10 @@ import {
   type ServiceType,
 } from '../../../../packages/db/src/model-service-types.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { jobOutcomeStatuses } from '../../../../packages/contracts/src/index.js';
+import { createPricingConfigService } from '../pricing-config/service.js';
+import { normalizeWarranty } from '../job-cards/billing.js';
+import { serviceChargeRate, type RateCardSection } from '../job-cards/service-type.js';
 
 export class ServiceTypeServiceError extends Error {
   constructor(
@@ -140,7 +145,164 @@ export function createServiceTypeService(pool: Pool) {
     return { count: items.filter((i) => i.level === 'attention').length, items };
   }
 
-  return { list, resolve, notifications };
+  /** The type on file for a model, for the job card's Service type field. */
+  async function lookup(modelNo: string) {
+    const client = await pool.connect();
+    try {
+      const found = await findModelServiceType(client, modelNo);
+      return found
+        ? {
+            serviceType: found.serviceType,
+            status: found.status,
+            verifiedByName: found.verifiedByName,
+            verifiedAt: found.verifiedAt,
+          }
+        : null;
+    } finally {
+      client.release();
+    }
+  }
+
+  // ---- Re-apply the automatic service charge to existing jobs (Admin, with a preview first) ----
+  const pricing = createPricingConfigService(pool);
+  type Row = {
+    id: string;
+    reference: string;
+    modelNo: string | null;
+    serviceType: string;
+    warranty: string;
+    oldCharge: number;
+    newCharge: number;
+    difference: number;
+    status: 'will-change' | 'invoice-issued';
+    invoiceNo: string | null;
+  };
+
+  async function scan(client: Parameters<typeof findModelServiceType>[0]) {
+    const sections = ((await pricing.get('rate_card')).payload ?? []) as RateCardSection[];
+    const jobs = await client.query<{
+      id: string;
+      reference: string;
+      modelNo: string | null;
+      mainGroup: string | null;
+      warrantyStatus: string | null;
+      finalWarrantyStatus: string | null;
+      serviceType: string | null;
+      serviceCharge: string;
+      totalCost: string;
+      portalInvoiceNo: string | null;
+    }>(
+      `SELECT id::text, job_card_reference AS reference, model_no AS "modelNo", main_group AS "mainGroup",
+              warranty_status AS "warrantyStatus", final_warranty_status AS "finalWarrantyStatus",
+              service_type AS "serviceType", COALESCE(service_charge,0) AS "serviceCharge",
+              COALESCE(total_cost,0) AS "totalCost", portal_invoice_no AS "portalInvoiceNo"
+         FROM service_job_cards
+        WHERE job_final_status IS NULL OR job_final_status <> ALL($1::text[])
+        ORDER BY id`,
+      [[...jobOutcomeStatuses]],
+    );
+    const rows: Row[] = [];
+    let unknownModel = 0;
+    let noRateLine = 0;
+    let unchanged = 0;
+    for (const job of jobs.rows) {
+      const master = await findModelServiceType(client, job.modelNo);
+      const type = (job.serviceType ?? master?.serviceType ?? null) as ServiceType | null;
+      if (!type) {
+        unknownModel += 1;
+        continue;
+      }
+      const warranty =
+        normalizeWarranty(job.finalWarrantyStatus) ?? normalizeWarranty(job.warrantyStatus);
+      const rate = serviceChargeRate(sections, type, warranty);
+      if (rate === null || !warranty) {
+        noRateLine += 1;
+        continue;
+      }
+      const old = Number(job.serviceCharge);
+      if (Math.abs(old - rate) < 0.005) {
+        unchanged += 1;
+        continue;
+      }
+      rows.push({
+        id: job.id,
+        reference: job.reference,
+        modelNo: job.modelNo,
+        serviceType: type,
+        warranty,
+        oldCharge: old,
+        newCharge: rate,
+        difference: Math.round((rate - old) * 100) / 100,
+        status: job.portalInvoiceNo ? 'invoice-issued' : 'will-change',
+        invoiceNo: job.portalInvoiceNo,
+      });
+    }
+    const sum = (r: Row[]) => Math.round(r.reduce((t, x) => t + x.difference, 0) * 100) / 100;
+    const change = rows.filter((r) => r.status === 'will-change');
+    const issued = rows.filter((r) => r.status === 'invoice-issued');
+    return {
+      rows,
+      summary: {
+        willChange: change.length,
+        willChangeDifference: sum(change),
+        invoiceIssued: issued.length,
+        invoiceIssuedDifference: sum(issued),
+        unchanged,
+        unknownModel,
+        noRateLine,
+      },
+    };
+  }
+
+  async function reapplyPreview() {
+    const client = await pool.connect();
+    try {
+      return await scan(client);
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Writes the new charge (and grand total) on every job that has no issued tax invoice. */
+  async function reapplyApply(profileId: string, requestId: string = randomUUID()) {
+    return withTransaction(pool, async (client) => {
+      const result = await scan(client);
+      const change = result.rows.filter((r) => r.status === 'will-change');
+      for (const row of change) {
+        await client.query(
+          `UPDATE service_job_cards
+              SET service_charge = $2,
+                  grand_total = COALESCE(total_cost,0) + $2,
+                  amount_chargeable = CASE WHEN amount_chargeable IS NOT NULL
+                                           AND amount_chargeable = grand_total
+                                           THEN COALESCE(total_cost,0) + $2 ELSE amount_chargeable END,
+                  service_type = COALESCE(service_type, $3),
+                  updated_at = now()
+            WHERE id = $1::bigint AND portal_invoice_no IS NULL`,
+          [row.id, row.newCharge, row.serviceType],
+        );
+      }
+      await insertAuditEvent(client, {
+        actorProfileId: profileId,
+        action: 'service_type.reapply_charge',
+        targetType: 'service_job_card',
+        requestId,
+        metadata: {
+          changed: change.length,
+          difference: result.summary.willChangeDifference,
+          invoiceIssuedNotChanged: result.summary.invoiceIssued,
+          jobs: change.slice(0, 200).map((r) => ({
+            ref: r.reference,
+            from: r.oldCharge,
+            to: r.newCharge,
+          })),
+        },
+      });
+      return { ...result, applied: change.length };
+    });
+  }
+
+  return { list, resolve, notifications, lookup, reapplyPreview, reapplyApply };
 }
 
 export type ServiceTypeService = ReturnType<typeof createServiceTypeService>;

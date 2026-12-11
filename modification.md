@@ -5205,6 +5205,26 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #383 — Service type per model and automatic service charge on job cards
+
+- **Date:** 2026-12-11
+- **Status:** Code complete — pull, run the database migration (120), hard-refresh. Behaviour change in billing, see "Heads-up".
+- **Scope:** Service job cards (Product section), notification bell (whole portal), Admin > Model service types, Billing.
+
+**What changed** (as approved on the "Model service type, review bell and service charge" mockup):
+1. **Model service type master.** Each model has a type: SDA, MDA Standard, MDA Built-in, MDA Gas charging or AC. The job card Product section has a **Service type** field filled from the master ("From model master, verified by ..."). A new model asks the user to choose; the job still saves, the type is stored unverified and a review is raised.
+2. **Changing a known model's type** on a job shows a prompt ("set earlier ... changes this job only"), a reason is required, and a review request is raised. The model changes only when Admin or Service Head verify. The first entry stays; a different later entry is flagged as a conflict.
+3. **Automatic service charge** from the live Rate card (all rates VAT-inclusive) by type and warranty: SDA 50 / 60, MDA Standard 100 / 125, MDA Built-in 100 in warranty / 150 out, Gas charging 200 in warranty. AC and Gas out of warranty have no Rate card line, so the typed charge stands (nothing is guessed). The field is locked while a line applies. BER, Rejected and Cancelled jobs keep the outcome charge.
+4. **Notification bell** top right with a count badge and dropdown, portal-wide; Model service reviews feed it now, other modules (Tasks later) plug into the same list.
+5. **Admin > Model service types:** tabs To review, Verified models, History, Re-apply charges. Verify, Change, Reject; conflicts Keep first / Use new.
+6. **Re-apply charges** (Admin or Service Head): preview first (job, now, new, difference, total), then apply with a confirm. Jobs with an issued tax invoice are listed and never changed; models with no type or no Rate card line are skipped. Every run is written to the activity log.
+
+**Heads-up.** Before this, only MDA jobs filled the charge (always the warranty-list MDA line, even out of warranty) and SDA was typed. Now SDA fills automatically and MDA out of warranty takes the Non-Warranty line (125). Issued invoices are frozen; **credit notes for issued invoices are a separate item** (parked).
+
+**Behind the scenes.** Migration 120, model_service_types and requests tables, permission service_types.review, endpoints /api/service-type-reviews, /api/service-types/model, /api/service-types/reapply-charge, /api/notifications. Tests: unit (charge rules), integration (reviews, re-apply), e2e (bell, page, job card).
+
+---
+
 ## Modification #382 — Budget Variance: tighter Variance and Budget versions tabs
 
 - **Date:** 2026-12-10
