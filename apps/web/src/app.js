@@ -1191,6 +1191,132 @@
     },
   };
 
+  // A form whose blocks are direct children of one host (quotation, inspection): wrap each run of
+  // children, starting at the child that matches, in a titled step. Same elements move, so ids and
+  // listeners keep working; undo() puts them back in order.
+  function wfGroupChildren(host, specs) {
+    const kids = Array.from(host.children);
+    const starts = specs.map((s, i) => (i === 0 ? 0 : kids.findIndex((k) => s.start(k))));
+    if (starts.some((s, i) => s < 0 || (i > 0 && s <= starts[i - 1]))) return null;
+    const made = specs.map((spec, i) => {
+      const to = i + 1 < specs.length ? starts[i + 1] : kids.length;
+      const sec = document.createElement('section');
+      sec.className = 'jc-sec wf-gen';
+      sec.innerHTML =
+        '<header class="ds-head"><h5>' + escapeHtml(spec.title) + '</h5></header><div class="jc-sec-body"></div>';
+      const body = sec.querySelector('.jc-sec-body');
+      kids.slice(starts[i], to).forEach((k) => body.appendChild(k));
+      return { title: spec.title, el: sec, body };
+    });
+    made.forEach((m) => host.appendChild(m.el));
+    return {
+      sections: made,
+      undo() {
+        made.forEach((m) => {
+          Array.from(m.body.children).forEach((k) => host.appendChild(k));
+          m.el.remove();
+        });
+      },
+    };
+  }
+  const wfHasId = (id) => (k) => k.id === id || !!k.querySelector('#' + id);
+  const wfIsHeading = (text) => (k) => k.tagName === 'H5' && k.textContent.trim() === text;
+
+  function registerQuotationWorkflow(prefix, hostSelector, finalSelector, heading) {
+    WF_INSTANCES['quotation:' + prefix] = {
+      page: 'quotation',
+      build() {
+        const host = document.querySelector(hostSelector);
+        if (!host) return null;
+        const p = prefix;
+        const grouped = wfGroupChildren(host, [
+          { title: 'Customer and project' },
+          { title: 'Units', start: wfIsHeading('Units') },
+          { title: 'Charges', start: wfIsHeading('Charges for the whole quotation') },
+          { title: 'Sign-off', start: wfHasId(p + 'PreparedBy') },
+        ]);
+        if (!grouped) return null;
+        const rules = [
+          [
+            wfRule('ERP / ORION status', p + 'ErpStatus'),
+            wfRule('ERP invoice no.', p + 'ErpInvoiceNo', () => wfVal(p + 'ErpStatus') !== 'Invoiced' || wfVal(p + 'ErpInvoiceNo') !== ''),
+            wfRule('Customer type', p + 'CustomerType'),
+            wfRule('B2B Branch / School', p + 'B2bBranchSchool', () => wfVal(p + 'CustomerType') !== 'B2B' || wfVal(p + 'B2bBranchSchool') !== ''),
+          ],
+          [],
+          [],
+          [],
+        ];
+        return {
+          host,
+          steps: grouped.sections.map((s, i) => ({ key: 'q' + i, title: s.title, el: s.el, rules: rules[i] })),
+          finalButtons: [document.querySelector(finalSelector)],
+          draftKey: prefix === 'qtc' ? 'quotation' : '',
+          draftButton: prefix === 'qtc',
+          heading,
+          summaryHtml: () => {
+            const e = escapeHtml;
+            return (
+              '<div class="wf-sum-name">' + (e(wfVal(p + 'CustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e([wfVal(p + 'CustomerType'), wfVal(p + 'ProjectName')].filter(Boolean).join(' · ')) + '</div>' +
+              '<div style="margin-top:6px">ERP status <b>' + e(wfVal(p + 'ErpStatus') || '—') + '</b></div>' +
+              '<div>Units <b>' + host.querySelectorAll('#' + p + 'Units > *').length + '</b></div>'
+            );
+          },
+          onDestroy: () => grouped.undo(),
+        };
+      },
+    };
+  }
+  registerQuotationWorkflow('qtc', '#quotationCreateFields', '#submitQuotationCreateButton', () => 'New quotation');
+  registerQuotationWorkflow('qte', '#quotationEditFields', '#saveQuotationButton', () => 'Edit quotation');
+
+  function registerInspectionWorkflow(prefix, hostSelector, finalSelector, heading) {
+    WF_INSTANCES['inspection:' + prefix] = {
+      page: 'inspection',
+      build() {
+        const host = document.querySelector(hostSelector);
+        if (!host) return null;
+        const p = prefix;
+        const grouped = wfGroupChildren(host, [
+          { title: 'Customer and visit' },
+          { title: 'Findings', start: wfHasId(p + 'VisualFindings') },
+          { title: 'Products and parts', start: wfIsHeading('Products') },
+          { title: 'Sign-off', start: wfHasId(p + 'RefQuotationNo') },
+        ]);
+        if (!grouped) return null;
+        const rules = [
+          [
+            wfRule('Customer type', p + 'CustomerType'),
+            wfRule('B2B Branch / School', p + 'B2bBranchSchool', () => wfVal(p + 'CustomerType') !== 'B2B' || wfVal(p + 'B2bBranchSchool') !== ''),
+          ],
+          [],
+          [],
+          [],
+        ];
+        return {
+          host,
+          steps: grouped.sections.map((s, i) => ({ key: 'i' + i, title: s.title, el: s.el, rules: rules[i] })),
+          finalButtons: [document.querySelector(finalSelector)],
+          draftKey: prefix === 'iqc' ? 'inspection' : '',
+          draftButton: prefix === 'iqc',
+          heading,
+          summaryHtml: () => {
+            const e = escapeHtml;
+            return (
+              '<div class="wf-sum-name">' + (e(wfVal(p + 'CustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e([wfVal(p + 'CustomerType'), wfVal(p + 'SiteLocation')].filter(Boolean).join(' · ')) + '</div>' +
+              '<div style="margin-top:6px">Products <b>' + host.querySelectorAll('#' + p + 'ProductsBody > tr').length + '</b></div>'
+            );
+          },
+          onDestroy: () => grouped.undo(),
+        };
+      },
+    };
+  }
+  registerInspectionWorkflow('iqc', '#inspectionCreateFields', '#submitInspectionCreateButton', () => 'New inspection');
+  registerInspectionWorkflow('iqe', '#inspectionEditFields', '#saveInspectionButton', () => 'Edit inspection');
+
   // Draw a form again after its page was rebuilt (the Walk-in page is redrawn each time it opens).
   function wfAttachFresh(id) {
     if (!window.JdWorkflow) return;
@@ -4084,6 +4210,7 @@
     });
     quotationState[prefix] = state;
     renderQuotationEditor(prefix);
+    wfReopen('quotation:' + prefix);
   }
 
   function collectQuotationForm(prefix) {
@@ -4297,6 +4424,7 @@
     }));
     renderLineItemsTable(`${prefix}Products`, `${prefix}ProductsBody`, () => {}, true);
     renderLineItemsTable(`${prefix}FaultyParts`, `${prefix}FaultyPartsBody`, () => {});
+    wfReopen('inspection:' + prefix);
   }
 
   function collectInspectionForm(prefix) {
@@ -6964,6 +7092,7 @@ ${bodyHtml}
         body: JSON.stringify({ ...collectQuotationForm('qtc'), quotationStatus }),
       });
       $('#quotationCreatePanel').hidden = true;
+      wfClearDraft('quotation:qtc');
       await loadQuotations();
       await loadQuotationDetail(result.quotation.id);
       setMessage(

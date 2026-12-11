@@ -109,6 +109,54 @@ test('focus: progress, live summary and a read-only review step', async ({ page 
   await expect(wf.locator('.wf-review')).toContainText('Missing');
 });
 
+test('quotation and inspection: steps gate the save button', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await openPortal(page, { quotation: 'step-bar', inspection: 'side-rail' });
+  const show = (id: string) =>
+    page.evaluate((i) => {
+      const el = document.getElementById(i)!;
+      document.body.prepend(el);
+      let n: HTMLElement | null = el;
+      while (n) {
+        n.hidden = false;
+        n = n.parentElement;
+      }
+    }, id);
+  await show('quotationCreatePanel');
+  const q = page.locator('#quotationCreateFields .wf-bar');
+  await expect(q).toBeVisible();
+  await expect(q.locator('.wf-stp')).toHaveCount(4);
+  await expect(page.locator('#submitQuotationCreateButton')).toBeDisabled();
+  await page.locator('#qtcErpStatus').selectOption('Pending invoice');
+  await page.locator('#qtcCustomerType').selectOption('B2C');
+  await expect(page.locator('#submitQuotationCreateButton')).toBeEnabled();
+  await show('inspectionCreatePanel');
+  await expect(page.locator('#inspectionCreateFields .wf-side-rail')).toBeVisible();
+  await expect(page.locator('#submitInspectionCreateButton')).toBeDisabled();
+  await page.locator('#iqcCustomerType').selectOption('B2C');
+  await expect(page.locator('#submitInspectionCreateButton')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('walk-in focus and new request step bar: gated Save', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await openPortal(page, { 'walk-in': 'focus', 'new-request': 'step-bar' });
+  await page.evaluate(() => {
+    const el = document.getElementById('newComplaintForm')!;
+    document.body.prepend(el);
+    let n: HTMLElement | null = el;
+    while (n) {
+      n.hidden = false;
+      n = n.parentElement;
+    }
+  });
+  await expect(page.locator('#newComplaintForm .wf-bar')).toBeVisible();
+  await expect(page.locator('#submitNewComplaintButton')).toBeDisabled();
+  expect(errors).toEqual([]);
+});
+
 test('classic leaves the long page alone', async ({ page }) => {
   await openPortal(page, { 'job-card': 'classic' });
   await showJobCardCreate(page);

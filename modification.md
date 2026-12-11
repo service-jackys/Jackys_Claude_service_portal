@@ -5205,6 +5205,24 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #385 — Step layouts for long forms, switched per page by Admin
+
+- **Date:** 2026-12-11
+- **Status:** Code complete — pull, run the database migration (121), restart the API, hard-refresh.
+- **Scope:** Service job card (create, edit, from quotation), Walk-in job card, New request, Quotation (new and edit), Inspection quotation, Admin > Form layouts, notification bell.
+
+**What changed** (as approved on the "Admin form layouts" and "Job workflow" mockups):
+1. Long forms can now be shown as steps instead of one long page. Three looks: **A Step bar**, **B Side rail**, **D Focus** (with a live Job summary). **Classic** is the current long page.
+2. New Admin page **Form layouts**: one switch per form with a preview picture next to each option. Changes are written to the Activity log. Starting layouts: Job card B, Walk-in D, New request A, Quotation A, Inspection classic, D+I New job classic.
+3. Required fields are tagged "required" and turn amber while empty. The final Save/Create stays disabled until every step is green; a list under the form shows what is still missing and jumps to it.
+4. **Save draft** works at any time. It is kept on that device (not on the server) and offers Restore or Discard the next time the form opens.
+5. Short forms, Admin forms, calculators and login are left as they are. D+I New job is not wired yet (its buttons are redrawn by the page), so it stays Classic and its option is greyed out.
+6. **Bell fix.** The notification bell did not show for real logins because the endpoint had no signed-in check and returned an error. Fixed; the bell always shows and the badge appears only when there is something to review.
+
+**Tests:** new e2e (`form-workflow.spec.ts`, 7 tests), HTTP integration test (`form-layouts.test.ts`), unit test for the step logic.
+
+---
+
 ## Modification #384 — Service type is mandatory on every job
 
 - **Date:** 2026-12-11
