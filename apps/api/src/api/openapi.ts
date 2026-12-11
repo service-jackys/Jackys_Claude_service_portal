@@ -222,6 +222,14 @@ const requestBodies = {
       },
     },
   },
+  formLayout: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { $ref: '#/components/schemas/FormLayoutRequest' },
+      },
+    },
+  },
   categoryMapping: {
     required: true,
     content: {
@@ -1036,6 +1044,14 @@ export function createOpenApiDocument(routes: RouteDefinition[]) {
           additionalProperties: false,
           required: ['erpInvMandatory'],
           properties: { erpInvMandatory: { type: 'boolean' } },
+        },
+        FormLayoutRequest: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['layout'],
+          properties: {
+            layout: { type: 'string', enum: ['classic', 'step-bar', 'side-rail', 'focus'] },
+          },
         },
         ServiceTypeResolveRequest: {
           type: 'object',

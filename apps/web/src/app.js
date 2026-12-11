@@ -865,10 +865,512 @@
     }
   });
 
+  // ---- Step workflow for long forms (#385) -------------------------------------------------------
+  // The Admin picks classic / step bar / side rail / focus for each long form (Admin > Form layouts).
+  // form-workflow.js does the work; this table says which sections are the steps and what is required.
+  const FORM_LAYOUT_PAGES = [
+    { key: 'job-card', name: 'Service job card' },
+    { key: 'walk-in', name: 'Walk-in job card' },
+    { key: 'new-request', name: 'New request (complaint)' },
+    { key: 'quotation', name: 'Quotation (new and edit)' },
+    { key: 'inspection', name: 'Inspection quotation' },
+    { key: 'di-job', name: 'Delivery + Installation: New job' },
+  ];
+  let formLayouts = {};
+  const formWorkflows = {};
+  function wfVal(id) {
+    const node = document.getElementById(id);
+    if (!node) return '';
+    return node.type === 'checkbox' ? (node.checked ? '1' : '') : String(node.value || '').trim();
+  }
+  function wfRule(label, id, test) {
+    return { label, focus: id, test: test || (() => wfVal(id) !== '') };
+  }
+  // Each entry builds the steps for one form instance. instanceId -> { page, host, build, panel }.
+  const WF_INSTANCES = {};
+  function wfSectionSteps(host, titleOf, rulesFor, limit) {
+    let sections = Array.from(host.querySelectorAll('section.jc-sec'));
+    if (limit) sections = sections.slice(0, limit);
+    return sections.map((el, i) => {
+      const title = titleOf ? titleOf(el, i) : el.querySelector('h5')?.textContent.trim();
+      return { key: 'step' + i, title: title || 'Step ' + (i + 1), el, rules: rulesFor(i) };
+    });
+  }
+  function registerJobCardWorkflow(prefix, hostSelector, panelSelector, finalSelector) {
+    const create = prefix !== 'jce';
+    WF_INSTANCES['job-card:' + prefix] = {
+      page: 'job-card',
+      panel: () => document.querySelector(panelSelector),
+      build() {
+        const host = document.querySelector(hostSelector);
+        const p = prefix;
+        const rules = (i) => {
+          if (i === 0 && create) {
+            return [
+              wfRule('Customer name', `${p}CustomerName`),
+              wfRule('Customer type', `${p}CustomerType`),
+            ];
+          }
+          if (i === 1) {
+            const list = [];
+            if (create) {
+              list.push(
+                wfRule(
+                  'Item description or model no.',
+                  `${p}ItemDescription`,
+                  () => wfVal(`${p}ItemDescription`) !== '' || wfVal(`${p}ModelNo`) !== '',
+                ),
+              );
+            }
+            list.push(wfRule('Service type', `${p}ServiceType`));
+            return list;
+          }
+          if (i === 2 && create) {
+            return [
+              wfRule(
+                'Salesman',
+                `${p}Salesman`,
+                () => !salesmanRequired(p) || wfVal(`${p}Salesman`) !== '',
+              ),
+            ];
+          }
+          if (i === 3 && create) return [wfRule('Complaint', `${p}Complaint`)];
+          return [];
+        };
+        return {
+          host,
+          steps: wfSectionSteps(host, null, rules, create ? 4 : 0),
+          finalButtons: [document.querySelector(finalSelector)],
+          draftKey: create
+            ? () =>
+                prefix === 'jcc'
+                  ? 'jobcard-appt-' + (currentAppointmentId || 'x')
+                  : 'jobcard-quot-' + (currentQuotationId || 'x')
+            : '',
+          heading: () =>
+            create
+              ? 'New job card'
+              : ((currentJobCard && currentJobCard.jobCardReference) || '') + ((currentJobCard && currentJobCard.jobCardReference) ? ' \u00b7 ' : '') + 'edit job card',
+          summaryHtml: () => {
+            const e = escapeHtml;
+            const dash = (v) => (v ? e(v) : '');
+            const name = wfVal(`${p}CustomerName`);
+            const type = wfVal(`${p}CustomerType`);
+            const region = wfVal(`${p}Region`);
+            const model = wfVal(`${p}ModelNo`) || wfVal(`${p}ItemDescription`);
+            const groups = [wfVal(`${p}MainGroup`), wfVal(`${p}GroupName`), wfVal(`${p}SubGroup`)]
+              .filter(Boolean)
+              .join(' \u00b7 ');
+            const st = wfVal(`${p}ServiceType`);
+            const warranty = wfVal(`${p}FinalWarrantyStatus`) || wfVal(`${p}WarrantyStatus`);
+            const charge = wfVal(`${p}ServiceCharge`);
+            return (
+              '<div class="wf-sum-name">' + (dash(name) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e([type, region].filter(Boolean).join(' \u00b7 ')) + '</div>' +
+              '<div class="wf-sum-name" style="margin-top:6px">' + (dash(model) || '<span class="wf-sum-sub">Model not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e(groups) + '</div>' +
+              '<div>Service type ' + (st ? '<span class="wf-chip is-ok">' + e(st) + '</span>' : '<span class="wf-chip">to choose</span>') + '</div>' +
+              '<div>Warranty <b>' + e(warranty || '\u2014') + '</b></div>' +
+              '<hr class="wf-sum-hr">' +
+              '<div>Service charge</div>' +
+              '<div class="wf-sum-name" style="font-size:1.1rem">' + (charge ? e(charge) + ' AED' : '\u2014') + '</div>' +
+              (charge ? '' : '<div class="wf-sum-sub">fills when the type is chosen</div>')
+            );
+          },
+        };
+      },
+    };
+  }
+  registerJobCardWorkflow(
+    'jcc',
+    '#jobCardCreateFields',
+    '#jobCardCreatePanel',
+    '#submitJobCardCreateButton',
+  );
+  registerJobCardWorkflow(
+    'jcq',
+    '#quotationJobCardCreateFields',
+    '#quotationJobCardCreatePanel',
+    '#submitQuotationJobCardCreateButton',
+  );
+  registerJobCardWorkflow('jce', '#jobCardContentFields', '#jobCardContentFields', '#saveJobCardContentButton');
+
+  // A form with one flat field grid (no sections yet): cut it into titled sections at the given
+  // fields, in order. Nothing is rebuilt: the same field elements move, so their ids and listeners
+  // keep working. undo() puts every field back where it was.
+  function wfGroupGrid(grid, specs, extras) {
+    const kids = Array.from(grid.children);
+    const starts = specs.map((spec) =>
+      kids.findIndex((k) => k.id === spec.startId || k.querySelector('#' + spec.startId)),
+    );
+    const made = [];
+    const moved = [];
+    let anchor = grid;
+    specs.forEach((spec, i) => {
+      const from = i === 0 ? 0 : starts[i];
+      if (from < 0) return;
+      let to = kids.length;
+      for (let j = i + 1; j < specs.length; j++) {
+        if (starts[j] >= 0) {
+          to = starts[j];
+          break;
+        }
+      }
+      const sec = document.createElement('section');
+      sec.className = 'jc-sec wf-gen';
+      sec.innerHTML =
+        '<header class="ds-head"><h5>' + escapeHtml(spec.title) + '</h5></header><div class="jc-sec-body"><div class="field-grid"></div></div>';
+      const inner = sec.querySelector('.field-grid');
+      kids.slice(from, to).forEach((k) => inner.appendChild(k));
+      anchor.after(sec);
+      anchor = sec;
+      made.push({ title: spec.title, el: sec, body: sec.querySelector('.jc-sec-body') });
+    });
+    (extras || []).forEach((x) => {
+      const last = made[made.length - 1];
+      if (!x.el || !last) return;
+      moved.push({ el: x.el, parent: x.el.parentNode, next: x.el.nextSibling });
+      last.body.appendChild(x.el);
+    });
+    return {
+      sections: made,
+      undo() {
+        moved.reverse().forEach((m) => m.parent.insertBefore(m.el, m.next));
+        made.forEach((m) => {
+          Array.from(m.el.querySelector('.field-grid').children).forEach((k) => grid.appendChild(k));
+          m.el.remove();
+        });
+        // children were appended in section order, which is the original order
+      },
+    };
+  }
+
+  // Walk-in job card: the four cards it already has become the steps.
+  WF_INSTANCES['walk-in'] = {
+    page: 'walk-in',
+    build() {
+      const host = document.querySelector('#walkInForm');
+      if (!host) return null;
+      const titles = ['Customer', 'Sales and handling', 'Items brought in', 'Fault and condition'];
+      const cards = Array.from(host.querySelectorAll(':scope > section.detail-action-card'));
+      if (cards.length !== titles.length) return null;
+      const undo = [];
+      cards.forEach((card, i) => {
+        card.classList.add('jc-sec');
+        undo.push(() => card.classList.remove('jc-sec'));
+        const h = card.querySelector(':scope > h4');
+        if (h && !card.querySelector(':scope > .ds-head')) {
+          const head = document.createElement('header');
+          head.className = 'ds-head';
+          const h5 = document.createElement('h5');
+          h5.textContent = titles[i];
+          head.appendChild(h5);
+          h.hidden = true;
+          card.prepend(head);
+          undo.push(() => {
+            head.remove();
+            h.hidden = false;
+          });
+        }
+      });
+      const lines = () => Array.from(host.querySelectorAll('[data-wi-line]'));
+      const lineVal = (line, f) => (line.querySelector('[data-f="' + f + '"]')?.value || '').trim();
+      const rules = [
+        [
+          wfRule('Customer type', 'wiCustomerType'),
+          wfRule('Customer name', 'wiCustomerName'),
+          wfRule('Contact number', 'wiCustomerContact', () => {
+            const star = document.getElementById('wiContactStar');
+            return (star && star.hidden) || wfVal('wiCustomerContact') !== '';
+          }),
+          wfRule('B2B Branch / School', 'wiB2bBranchSchool', () => {
+            return wfVal('wiCustomerType') !== 'B2B' || wfVal('wiB2bBranchSchool') !== '';
+          }),
+        ],
+        [
+          wfRule('Salesman', 'wiSalesman', () => {
+            const star = document.getElementById('wiSalesmanStar');
+            return !star || star.hidden || wfVal('wiSalesman') !== '';
+          }),
+        ],
+        [
+          wfRule('Model, item code or description', 'wiModelNo', () =>
+            lines().every((l) => lineVal(l, 'model') !== '' || lineVal(l, 'desc') !== ''),
+          ),
+          wfRule('Service type', 'wiModelNo', () => lines().every((l) => lineVal(l, 'serviceType') !== '')),
+        ],
+        [
+          wfRule('Fault reported', 'wiComplaint', () => {
+            if (wfVal('wiComplaint') !== '') return true;
+            // each line, or each of its units, may carry its own fault instead
+            return lines().every((l) => {
+              if (lineVal(l, 'complaint') !== '') return true;
+              const units = Array.from(l.querySelectorAll('[data-u="complaint"]'));
+              return units.length > 0 && units.every((u) => String(u.value || '').trim() !== '');
+            });
+          }),
+        ],
+      ];
+      return {
+        host,
+        steps: cards.map((el, i) => ({ key: 'wi' + i, title: titles[i], el, rules: rules[i] })),
+        finalButtons: [document.getElementById('wiSubmit')],
+        onDestroy: () => undo.forEach((fn) => fn()),
+        draftKey: 'walk-in',
+        heading: () => 'Walk-in job card',
+        summaryHtml: () => {
+          const e = escapeHtml;
+          const first = lines()[0];
+          const model = first ? lineVal(first, 'model') || lineVal(first, 'desc') : '';
+          const st = first ? lineVal(first, 'serviceType') : '';
+          return (
+            '<div class="wf-sum-name">' + (e(wfVal('wiCustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + e([wfVal('wiCustomerType'), wfVal('wiRegion')].filter(Boolean).join(' · ')) + '</div>' +
+            '<div class="wf-sum-name" style="margin-top:6px">' + (e(model) || '<span class="wf-sum-sub">Model not entered</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + lines().length + (lines().length === 1 ? ' model line' : ' model lines') + '</div>' +
+            '<div>Service type ' + (st ? '<span class="wf-chip is-ok">' + e(st) + '</span>' : '<span class="wf-chip">to choose</span>') + '</div>'
+          );
+        },
+      };
+    },
+  };
+
+  // New request (complaint): one flat grid, cut into four steps at the fields below.
+  WF_INSTANCES['new-request'] = {
+    page: 'new-request',
+    build() {
+      const host = document.querySelector('#newComplaintForm');
+      const grid = host && host.querySelector(':scope > .field-grid');
+      if (!grid) return null;
+      const grouped = wfGroupGrid(
+        grid,
+        [
+          { title: 'Booking', startId: 'newComplaintSource' },
+          { title: 'Customer', startId: 'newComplaintCustomerType' },
+          { title: 'Product', startId: 'newComplaintBrand' },
+          { title: 'Fault and items', startId: 'newComplaintDescription' },
+        ],
+        [{ el: document.getElementById('visitExtraWrap') }],
+      );
+      if (grouped.sections.length !== 4) {
+        grouped.undo();
+        return null;
+      }
+      const rules = [
+        [
+          wfRule('Complaint source', 'newComplaintSource'),
+          wfRule('Salesman', 'newComplaintSalesman', () => wfVal('newComplaintSource') !== 'Salesman' || wfVal('newComplaintSalesman') !== ''),
+          wfRule('Appointment date', 'newComplaintAppointmentDate'),
+        ],
+        [
+          wfRule('Customer type', 'newComplaintCustomerType'),
+          wfRule('Customer name', 'newComplaintCustomerName'),
+          wfRule('Contact number', 'newComplaintContactNumber', () => wfVal('newComplaintCustomerType') === 'B2B' || wfVal('newComplaintContactNumber') !== ''),
+        ],
+        [],
+        [wfRule('Describe the issue', 'newComplaintDescription')],
+      ];
+      return {
+        host,
+        steps: grouped.sections.map((sec, i) => ({ key: 'nr' + i, title: sec.title, el: sec.el, rules: rules[i] })),
+        finalButtons: [document.getElementById('submitNewComplaintButton')],
+        draftKey: '',
+        draftButton: false,
+        heading: () => 'New request',
+        summaryHtml: () => {
+          const e = escapeHtml;
+          return (
+            '<div class="wf-sum-name">' + (e(wfVal('newComplaintCustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + e([wfVal('newComplaintCustomerType'), wfVal('newComplaintRegion')].filter(Boolean).join(' · ')) + '</div>' +
+            '<div class="wf-sum-name" style="margin-top:6px">' + (e(wfVal('newComplaintModel') || wfVal('newComplaintBrand')) || '<span class="wf-sum-sub">Product not entered</span>') + '</div>' +
+            '<div>Appointment <b>' + e(wfVal('newComplaintAppointmentDate') || '—') + '</b></div>'
+          );
+        },
+        onDestroy: () => grouped.undo(),
+      };
+    },
+  };
+
+  // A form whose blocks are direct children of one host (quotation, inspection): wrap each run of
+  // children, starting at the child that matches, in a titled step. Same elements move, so ids and
+  // listeners keep working; undo() puts them back in order.
+  function wfGroupChildren(host, specs) {
+    const kids = Array.from(host.children);
+    const starts = specs.map((s, i) => (i === 0 ? 0 : kids.findIndex((k) => s.start(k))));
+    if (starts.some((s, i) => s < 0 || (i > 0 && s <= starts[i - 1]))) return null;
+    const made = specs.map((spec, i) => {
+      const to = i + 1 < specs.length ? starts[i + 1] : kids.length;
+      const sec = document.createElement('section');
+      sec.className = 'jc-sec wf-gen';
+      sec.innerHTML =
+        '<header class="ds-head"><h5>' + escapeHtml(spec.title) + '</h5></header><div class="jc-sec-body"></div>';
+      const body = sec.querySelector('.jc-sec-body');
+      kids.slice(starts[i], to).forEach((k) => body.appendChild(k));
+      return { title: spec.title, el: sec, body };
+    });
+    made.forEach((m) => host.appendChild(m.el));
+    return {
+      sections: made,
+      undo() {
+        made.forEach((m) => {
+          Array.from(m.body.children).forEach((k) => host.appendChild(k));
+          m.el.remove();
+        });
+      },
+    };
+  }
+  const wfHasId = (id) => (k) => k.id === id || !!k.querySelector('#' + id);
+  const wfIsHeading = (text) => (k) => k.tagName === 'H5' && k.textContent.trim() === text;
+
+  function registerQuotationWorkflow(prefix, hostSelector, finalSelector, heading) {
+    WF_INSTANCES['quotation:' + prefix] = {
+      page: 'quotation',
+      build() {
+        const host = document.querySelector(hostSelector);
+        if (!host) return null;
+        const p = prefix;
+        const grouped = wfGroupChildren(host, [
+          { title: 'Customer and project' },
+          { title: 'Units', start: wfIsHeading('Units') },
+          { title: 'Charges', start: wfIsHeading('Charges for the whole quotation') },
+          { title: 'Sign-off', start: wfHasId(p + 'PreparedBy') },
+        ]);
+        if (!grouped) return null;
+        const rules = [
+          [
+            wfRule('ERP / ORION status', p + 'ErpStatus'),
+            wfRule('ERP invoice no.', p + 'ErpInvoiceNo', () => wfVal(p + 'ErpStatus') !== 'Invoiced' || wfVal(p + 'ErpInvoiceNo') !== ''),
+            wfRule('Customer type', p + 'CustomerType'),
+            wfRule('B2B Branch / School', p + 'B2bBranchSchool', () => wfVal(p + 'CustomerType') !== 'B2B' || wfVal(p + 'B2bBranchSchool') !== ''),
+          ],
+          [],
+          [],
+          [],
+        ];
+        return {
+          host,
+          steps: grouped.sections.map((s, i) => ({ key: 'q' + i, title: s.title, el: s.el, rules: rules[i] })),
+          finalButtons: [document.querySelector(finalSelector)],
+          draftKey: prefix === 'qtc' ? 'quotation' : '',
+          draftButton: prefix === 'qtc',
+          heading,
+          summaryHtml: () => {
+            const e = escapeHtml;
+            return (
+              '<div class="wf-sum-name">' + (e(wfVal(p + 'CustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e([wfVal(p + 'CustomerType'), wfVal(p + 'ProjectName')].filter(Boolean).join(' · ')) + '</div>' +
+              '<div style="margin-top:6px">ERP status <b>' + e(wfVal(p + 'ErpStatus') || '—') + '</b></div>' +
+              '<div>Units <b>' + host.querySelectorAll('#' + p + 'Units > *').length + '</b></div>'
+            );
+          },
+          onDestroy: () => grouped.undo(),
+        };
+      },
+    };
+  }
+  registerQuotationWorkflow('qtc', '#quotationCreateFields', '#submitQuotationCreateButton', () => 'New quotation');
+  registerQuotationWorkflow('qte', '#quotationEditFields', '#saveQuotationButton', () => 'Edit quotation');
+
+  function registerInspectionWorkflow(prefix, hostSelector, finalSelector, heading) {
+    WF_INSTANCES['inspection:' + prefix] = {
+      page: 'inspection',
+      build() {
+        const host = document.querySelector(hostSelector);
+        if (!host) return null;
+        const p = prefix;
+        const grouped = wfGroupChildren(host, [
+          { title: 'Customer and visit' },
+          { title: 'Findings', start: wfHasId(p + 'VisualFindings') },
+          { title: 'Products and parts', start: wfIsHeading('Products') },
+          { title: 'Sign-off', start: wfHasId(p + 'RefQuotationNo') },
+        ]);
+        if (!grouped) return null;
+        const rules = [
+          [
+            wfRule('Customer type', p + 'CustomerType'),
+            wfRule('B2B Branch / School', p + 'B2bBranchSchool', () => wfVal(p + 'CustomerType') !== 'B2B' || wfVal(p + 'B2bBranchSchool') !== ''),
+          ],
+          [],
+          [],
+          [],
+        ];
+        return {
+          host,
+          steps: grouped.sections.map((s, i) => ({ key: 'i' + i, title: s.title, el: s.el, rules: rules[i] })),
+          finalButtons: [document.querySelector(finalSelector)],
+          draftKey: prefix === 'iqc' ? 'inspection' : '',
+          draftButton: prefix === 'iqc',
+          heading,
+          summaryHtml: () => {
+            const e = escapeHtml;
+            return (
+              '<div class="wf-sum-name">' + (e(wfVal(p + 'CustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e([wfVal(p + 'CustomerType'), wfVal(p + 'SiteLocation')].filter(Boolean).join(' · ')) + '</div>' +
+              '<div style="margin-top:6px">Products <b>' + host.querySelectorAll('#' + p + 'ProductsBody > tr').length + '</b></div>'
+            );
+          },
+          onDestroy: () => grouped.undo(),
+        };
+      },
+    };
+  }
+  registerInspectionWorkflow('iqc', '#inspectionCreateFields', '#submitInspectionCreateButton', () => 'New inspection');
+  registerInspectionWorkflow('iqe', '#inspectionEditFields', '#saveInspectionButton', () => 'Edit inspection');
+
+  // Draw a form again after its page was rebuilt (the Walk-in page is redrawn each time it opens).
+  function wfAttachFresh(id) {
+    if (!window.JdWorkflow) return;
+    const inst = WF_INSTANCES[id];
+    if (!inst) return;
+    try {
+      formWorkflows[id]?.destroy();
+    } catch {
+      /* the old page is gone */
+    }
+    delete formWorkflows[id];
+    const layout = formLayouts[inst.page] || 'classic';
+    if (layout === 'classic') return;
+    const config = inst.build();
+    if (!config || !config.host || !config.steps.length) return;
+    const ctl = window.JdWorkflow.attach({ ...config, layout });
+    if (ctl) formWorkflows[id] = ctl;
+  }
+
+  function applyFormLayouts() {
+    if (!window.JdWorkflow) return;
+    Object.entries(WF_INSTANCES).forEach(([id, inst]) => {
+      const layout = formLayouts[inst.page] || 'classic';
+      const existing = formWorkflows[id];
+      if (existing && existing.layout === layout) return;
+      if (existing) {
+        existing.destroy();
+        delete formWorkflows[id];
+      }
+      if (layout === 'classic') return;
+      wfAttachFresh(id);
+    });
+  }
+  function wfReopen(id) {
+    formWorkflows[id]?.reopen();
+  }
+  function wfClearDraft(id) {
+    formWorkflows[id]?.clearDraft();
+  }
+  async function loadFormLayouts() {
+    try {
+      const data = await apiRequest('/api/form-layouts');
+      formLayouts = Object.fromEntries((data.layouts || []).map((l) => [l.pageKey, l.layout]));
+    } catch {
+      formLayouts = {};
+    }
+    applyFormLayouts();
+  }
+
   function renderUser() {
     const name = currentUser?.name || 'Staff user';
     $('#userAvatar').textContent = name.charAt(0).toUpperCase();
     startNotificationBell();
+    loadFormLayouts();
     $('#userName').textContent = name;
     $('#userEmail').textContent = currentUser?.email || '';
     $('#userRole').textContent = currentUser?.role || 'Staff';
@@ -927,6 +1429,7 @@
     $('#activityLogNav').hidden = !hasPermission('audit.read');
     $('#rolesNav').hidden = !hasPermission('admin.users');
     $('#serviceTypesNav').hidden = !hasPermission('service_types.review');
+    $('#formLayoutsNav').hidden = !hasPermission('admin.users');
     $('#changelogNav').hidden = !hasPermission('admin.users');
     $('#mastersNav').hidden = !(
       hasPermission('stock.write') ||
@@ -2813,6 +3316,7 @@
     }));
     renderJobCardParts(prefix);
     calcJobCardTimeConsumed(prefix);
+    wfReopen('job-card:' + prefix);
   }
 
   function collectJobCardForm(prefix) {
@@ -3706,6 +4210,7 @@
     });
     quotationState[prefix] = state;
     renderQuotationEditor(prefix);
+    wfReopen('quotation:' + prefix);
   }
 
   function collectQuotationForm(prefix) {
@@ -3919,6 +4424,7 @@
     }));
     renderLineItemsTable(`${prefix}Products`, `${prefix}ProductsBody`, () => {}, true);
     renderLineItemsTable(`${prefix}FaultyParts`, `${prefix}FaultyPartsBody`, () => {});
+    wfReopen('inspection:' + prefix);
   }
 
   function collectInspectionForm(prefix) {
@@ -6586,6 +7092,7 @@ ${bodyHtml}
         body: JSON.stringify({ ...collectQuotationForm('qtc'), quotationStatus }),
       });
       $('#quotationCreatePanel').hidden = true;
+      wfClearDraft('quotation:qtc');
       await loadQuotations();
       await loadQuotationDetail(result.quotation.id);
       setMessage(
@@ -10226,6 +10733,7 @@ ${bodyHtml}
         '/api/appointments/' + encodeURIComponent(currentAppointmentId) + '/job-card',
         { method: 'POST', body: JSON.stringify(collectJobCardForm('jcc')) },
       );
+      wfClearDraft('job-card:jcc');
       $('#jobCardCreatePanel').hidden = true;
       await loadAppointments();
       setWorkspaceMode('job-cards');
@@ -10325,6 +10833,7 @@ ${bodyHtml}
           (quotationJobUnitKey ? '?unit=' + encodeURIComponent(quotationJobUnitKey) : ''),
         { method: 'POST', body: JSON.stringify(collectJobCardForm('jcq')) },
       );
+      wfClearDraft('job-card:jcq');
       $('#quotationJobCardCreatePanel').hidden = true;
       setWorkspaceMode('job-cards');
       await loadJobCardDetail(result.jobCard.id);
@@ -18664,6 +19173,7 @@ ${bodyHtml}
 
   async function renderWalkInPage(root) {
     root.innerHTML = walkInIntakeHtml();
+    wfAttachFresh('walk-in');
     const form = root.querySelector('#walkInForm');
     const done = root.querySelector('[data-wi-done]');
     setAskAiProvider('walk-in', () => {
@@ -19347,6 +19857,7 @@ ${bodyHtml}
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        wfClearDraft('walk-in');
         showVisitDone(result);
       } catch (error) {
         setBusy(button, false);
@@ -19470,6 +19981,7 @@ ${bodyHtml}
         requestKey = newKey();
         setBusy(button, false);
         summarise();
+        wfReopen('walk-in');
         linesHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }
@@ -25454,6 +25966,16 @@ ${bodyHtml}
       hideCurrencyNote: true,
       domains: [],
       load: (root) => renderServiceTypesPage(root),
+    },
+    'form-layouts': {
+      navId: 'formLayoutsNav',
+      workspaceId: 'formLayoutsWorkspace',
+      heading: 'Form layouts',
+      description: 'How each long form looks, one switch per form.',
+      permission: 'admin.users',
+      hideCurrencyNote: true,
+      domains: [],
+      load: (root) => renderFormLayoutsPage(root),
     },
     'activity-log': {
       navId: 'activityLogNav',
@@ -31477,6 +31999,143 @@ ${bodyHtml}
   }
 
   // ---- Model service types (#383): Admin / Service Head review page --------------------------
+  // ---- Admin > Form layouts (#385) ---------------------------------------------------------------
+  const FORM_LAYOUT_OPTIONS = [
+    ['classic', 'Classic', 'current long page'],
+    ['step-bar', 'A · Step bar', 'steps across the top'],
+    ['side-rail', 'B · Side rail', 'rail, ring, missing list'],
+    ['focus', 'D · Focus', 'progress bar + live summary'],
+  ];
+  const FORM_LAYOUT_META = {
+    'job-card': ['New, edit and from quotation · 7 sections, 45 fields', 'side-rail'],
+    'walk-in': ['Counter intake · customer, items and units, fault, review', 'focus'],
+    'new-request': ['Complaint inbox · 25 fields, 13 required', 'step-bar'],
+    quotation: ['29 fields plus units and charges', 'step-bar'],
+    inspection: ['23 fields · customer, products, faulty parts', 'step-bar'],
+    'di-job': ['Job, customer and sales, salesman groups, items', 'side-rail'],
+  };
+  function formLayoutThumb(kind) {
+    const bar = (css) => '<i style="' + css + '"></i>';
+    if (kind === 'classic') {
+      let out = '';
+      for (let i = 0; i < 6; i++) out += bar('left:10px;right:22px;top:' + (8 + i * 13) + 'px;height:9px;background:#dfe5ee');
+      return out + bar('right:6px;top:8px;width:6px;height:40px;background:#b9c4d4');
+    }
+    const colors = ['#1f9d55', '#5b44c4', '#e0a100', '#e0a100', '#c4ceda', '#e0a100', '#e0a100'];
+    if (kind === 'step-bar') {
+      return (
+        colors.map((c, i) => bar('left:' + (12 + i * 20) + 'px;top:8px;width:12px;height:12px;border-radius:50%;background:' + c)).join('') +
+        bar('left:10px;top:30px;right:10px;height:38px;background:#fff;border:1px solid #d9e3ee') +
+        bar('left:16px;top:36px;width:50px;height:6px;background:#dfe5ee') +
+        bar('left:16px;top:48px;width:50px;height:6px;background:#dfe5ee') +
+        bar('right:10px;bottom:6px;width:36px;height:12px;background:#5b44c4;border-radius:4px')
+      );
+    }
+    if (kind === 'side-rail') {
+      return (
+        colors.map((c, i) => bar('left:8px;top:' + (8 + i * 11) + 'px;width:8px;height:8px;border-radius:50%;background:' + c) + bar('left:20px;top:' + (9 + i * 11) + 'px;width:24px;height:5px;background:#dfe5ee')).join('') +
+        bar('left:54px;top:8px;right:8px;height:56px;background:#fff;border:1px solid #d9e3ee') +
+        bar('left:60px;top:16px;width:40px;height:6px;background:#dfe5ee') +
+        bar('left:54px;top:70px;right:8px;height:14px;background:#fff4dc;border:1px solid #e5c766')
+      );
+    }
+    return (
+      bar('left:10px;top:8px;right:10px;height:5px;background:#e3e8ef') +
+      bar('left:10px;top:8px;width:34px;height:5px;background:#1f9d55') +
+      bar('left:10px;top:20px;width:92px;height:60px;background:#fff;border:1px solid #d9e3ee') +
+      bar('left:16px;top:28px;width:50px;height:6px;background:#dfe5ee') +
+      bar('left:16px;top:40px;width:50px;height:6px;background:#dfe5ee') +
+      bar('left:108px;top:20px;width:34px;height:60px;background:#fbfcfe;border:1px solid #d9e3ee') +
+      bar('left:112px;top:26px;width:24px;height:4px;background:#c9d3e0') +
+      bar('left:112px;top:34px;width:20px;height:4px;background:#c9d3e0')
+    );
+  }
+  function askFormLayoutSwitch(pageName, fromLabel, toKind, toLabel) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'st-modal-back';
+      wrap.innerHTML =
+        '<div class="st-modal" role="dialog" aria-modal="true" aria-labelledby="flModalTitle">' +
+        '<h4 id="flModalTitle">Switch ' + escapeHtml(pageName) + ' to ' + escapeHtml(toLabel) + '?</h4>' +
+        '<p>From the next time people open this form they will see the new look. Open job cards, drafts and saved data are not changed. You can switch back at any time.</p>' +
+        '<div style="display:flex;gap:14px;align-items:center;margin:8px 0"><div class="fl-th" style="width:150px">' + formLayoutThumb(toKind) + '</div>' +
+        '<div class="form-note">Now: <b>' + escapeHtml(fromLabel) + '</b><br>After: <b>' + escapeHtml(toLabel) + '</b></div></div>' +
+        '<div class="st-modal-actions"><button type="button" class="button button-outline" id="flModalCancel">Cancel</button>' +
+        '<button type="button" class="button button-primary" id="flModalOk">Switch now</button></div></div>';
+      document.body.appendChild(wrap);
+      const done = (value) => {
+        wrap.remove();
+        resolve(value);
+      };
+      wrap.querySelector('#flModalCancel').addEventListener('click', () => done(false));
+      wrap.querySelector('#flModalOk').addEventListener('click', () => done(true));
+      wrap.addEventListener('click', (event) => {
+        if (event.target === wrap) done(false);
+      });
+      wrap.querySelector('#flModalOk').focus();
+    });
+  }
+  async function renderFormLayoutsPage(root) {
+    root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
+    let data;
+    try {
+      data = await apiRequest('/api/form-layouts');
+    } catch (error) {
+      root.innerHTML = '<p class="form-note pg-error">' + escapeHtml(error.message) + '</p>';
+      return;
+    }
+    const byKey = Object.fromEntries((data.layouts || []).map((l) => [l.pageKey, l]));
+    const label = (kind) => (FORM_LAYOUT_OPTIONS.find((o) => o[0] === kind) || [])[1] || kind;
+    root.innerHTML =
+      '<p class="form-note">One switch per form. The change applies the next time someone opens the form; saved data and drafts are never touched. Changes are written to the Activity log.</p>' +
+      '<div class="fl-list">' +
+      FORM_LAYOUT_PAGES.map((page) => {
+        const row = byKey[page.key] || { layout: 'classic' };
+        const meta = FORM_LAYOUT_META[page.key] || ['', ''];
+        const buildReady = Object.values(WF_INSTANCES).some((i) => i.page === page.key);
+        return (
+          '<div class="fl-row" data-page="' + page.key + '"><div><div class="fl-name">' + escapeHtml(page.name) + '</div><div class="fl-meta">' +
+          escapeHtml(meta[0]) +
+          (row.updatedByName ? '<br>Last changed by ' + escapeHtml(row.updatedByName) + (row.updatedAt ? ', ' + formatDate(String(row.updatedAt).slice(0, 10)) : '') : '') +
+          (buildReady ? '' : '<br><b>Look not available for this form yet.</b>') +
+          '</div></div><div class="fl-opts">' +
+          FORM_LAYOUT_OPTIONS.map(([kind, name, note]) => {
+            const on = row.layout === kind;
+            const disabled = kind !== 'classic' && !buildReady;
+            return (
+              '<button type="button" class="fl-opt' + (on ? ' is-on' : '') + '" data-kind="' + kind + '"' + (disabled ? ' disabled style="opacity:.4;cursor:not-allowed"' : '') + ' aria-pressed="' + on + '">' +
+              '<div class="fl-th">' + formLayoutThumb(kind) + '</div><span><i class="fl-radio"></i>' + escapeHtml(name) + '</span><small>' + escapeHtml(note) +
+              (kind === meta[1] ? '<span class="fl-sug">suggested</span>' : '') + '</small></button>'
+            );
+          }).join('') +
+          '</div></div>'
+        );
+      }).join('') +
+      '</div>';
+    root.querySelectorAll('.fl-opt').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const rowEl = button.closest('.fl-row');
+        const key = rowEl.dataset.page;
+        const kind = button.dataset.kind;
+        const current = (byKey[key] || { layout: 'classic' }).layout;
+        if (kind === current) return;
+        const page = FORM_LAYOUT_PAGES.find((x) => x.key === key);
+        const ok = await askFormLayoutSwitch(page.name, label(current), kind, label(kind));
+        if (!ok) return;
+        try {
+          await apiRequest('/api/form-layouts/' + encodeURIComponent(key), {
+            method: 'PUT',
+            body: JSON.stringify({ layout: kind }),
+          });
+          await loadFormLayouts();
+          renderFormLayoutsPage(root);
+        } catch (error) {
+          setMessage('#workspaceMessage', error.message);
+        }
+      });
+    });
+  }
+
   async function renderServiceTypesPage(root, state) {
     const st = state || { view: 'open' };
     if (st.view === 'reapply') return renderReapplyTab(root, st);
@@ -40162,6 +40821,7 @@ ${bodyHtml}
   $('#reportsNav')?.addEventListener('click', () => setWorkspaceMode('reports'));
   $('#activityLogNav')?.addEventListener('click', () => setWorkspaceMode('activity-log'));
   $('#rolesNav')?.addEventListener('click', () => setWorkspaceMode('roles'));
+  $('#formLayoutsNav')?.addEventListener('click', () => setWorkspaceMode('form-layouts'));
   $('#serviceTypesNav')?.addEventListener('click', () => setWorkspaceMode('service-types'));
   $('#changelogNav')?.addEventListener('click', () => setWorkspaceMode('changelog'));
   $('#mastersNav')?.addEventListener('click', () => setWorkspaceMode('masters'));

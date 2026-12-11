@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 385,
+    "title": "Step layouts for long forms, switched per page by Admin",
+    "area": "Permissions",
+    "date": "2026-12-11",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job card (create, edit, from quotation), Walk-in job card, New request, Quotation (new and edit), Inspection quotation, Admin > Form layouts, notification bell.",
+    "changes": [
+      "What changed: (as approved on the \"Admin form layouts\" and \"Job workflow\" mockups):",
+      "Tests:: new e2e (form-workflow.spec.ts, 7 tests), HTTP integration test (form-layouts.test.ts), unit test for the step logic."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 384,
     "title": "Service type is mandatory on every job",
     "area": "General",
