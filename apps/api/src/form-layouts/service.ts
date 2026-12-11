@@ -44,7 +44,6 @@ export function createFormLayoutService(pool: Pool) {
             actorProfileId: profileId,
             action: 'form_layout.changed',
             targetType: 'form_layout',
-            targetId: pageKey,
             metadata: { page: pageKey, from: previous, to: layout },
             requestId,
           });

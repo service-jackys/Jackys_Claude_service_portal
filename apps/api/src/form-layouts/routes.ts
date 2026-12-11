@@ -6,10 +6,12 @@ import { FormLayoutServiceError, type FormLayoutService } from './service.js';
 export function createFormLayoutHandlers(
   service: FormLayoutService,
   requirePermission: (permission: string) => RequestHandler,
+  requireSignedIn: () => RequestHandler,
 ): Record<string, RequestHandler[]> {
   return {
     // Every signed-in person needs the layouts to draw the forms, so no extra permission.
     list: [
+      requireSignedIn(),
       async (_request, response, next) => {
         try {
           response.json(await service.list());

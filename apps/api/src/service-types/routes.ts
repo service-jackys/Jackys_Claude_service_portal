@@ -21,6 +21,7 @@ function fail(
 export function createServiceTypeHandlers(
   service: ServiceTypeService,
   requirePermission: (permission: string) => RequestHandler,
+  requireSignedIn: () => RequestHandler,
 ): Record<string, RequestHandler[]> {
   return {
     list: [
@@ -105,6 +106,7 @@ export function createServiceTypeHandlers(
       },
     ],
     notifications: [
+      requireSignedIn(),
       async (_request, response, next) => {
         try {
           const auth = response.locals.auth as ApplicationAuth;

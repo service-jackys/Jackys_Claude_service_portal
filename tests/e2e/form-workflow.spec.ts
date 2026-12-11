@@ -133,6 +133,8 @@ test('Admin Form layouts: preview next to each option and the switch is confirme
     },
     (b) => sent.push(b),
   );
+  if ((await page.locator('#navGroup-admin').getAttribute('aria-expanded')) !== 'true')
+    await page.locator('#navGroup-admin').click();
   await page.locator('#formLayoutsNav').click();
   await expect(page.locator('#formLayoutsWorkspace')).toBeVisible();
   const row = page.locator('.fl-row[data-page="job-card"]');

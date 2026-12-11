@@ -446,7 +446,11 @@ export function createRouteCatalog(
         ],
       };
   const serviceTypeHandlers = pool
-    ? createServiceTypeHandlers(createServiceTypeService(pool), requirePermission)
+    ? createServiceTypeHandlers(
+        createServiceTypeService(pool),
+        requirePermission,
+        createApplicationAuth(pool, localAuth).requireSignedIn,
+      )
     : {
         list: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
@@ -474,7 +478,11 @@ export function createRouteCatalog(
         ],
       };
   const formLayoutHandlers = pool
-    ? createFormLayoutHandlers(createFormLayoutService(pool), requirePermission)
+    ? createFormLayoutHandlers(
+        createFormLayoutService(pool),
+        requirePermission,
+        createApplicationAuth(pool, localAuth).requireSignedIn,
+      )
     : {
         list: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
