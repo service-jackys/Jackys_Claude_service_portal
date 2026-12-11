@@ -101,7 +101,7 @@ test(
       const body = (await read.json()) as { layouts: { pageKey: string; layout: string }[] };
       assert.deepEqual(
         body.layouts.map((l) => l.pageKey),
-        ['job-card', 'walk-in', 'new-request', 'quotation', 'inspection', 'di-job'],
+        ['job-card', 'job-card-view', 'walk-in', 'new-request', 'quotation', 'inspection', 'di-job'],
       );
 
       // Only an administrator switches one, and only to a known look.

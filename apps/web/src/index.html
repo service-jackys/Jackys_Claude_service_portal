@@ -13457,12 +13457,59 @@
         padding: 14px 14px 10px;
       }
       /* required fields: the red tag and the amber empty box from the mockup */
+      .wf .field.wf-req {
+        position: relative;
+      }
+      /* sits in the corner of the field, so it never changes the height of the label row */
       .wf .wf-reqtag {
-        display: block;
+        position: absolute;
+        top: 0;
+        right: 0;
         color: #d92d20;
-        font-size: 0.72rem;
+        font-size: 0.64rem;
         font-weight: 700;
-        margin: 1px 0 3px;
+        line-height: 1.4;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      /* a card used as a step (walk-in, D+I, job card detail): drop the card padding so the header
+         band spans the whole step, then pad the fields inside it like the other steps */
+      .wf section.detail-action-card.jc-sec,
+      .wf section.jc-sec.detail-action-card {
+        padding: 0 0 6px !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+        background: transparent !important;
+      }
+      .wf section.detail-action-card.jc-sec > :not(.ds-head) {
+        margin-left: 14px !important;
+        margin-right: 14px !important;
+        width: auto;
+        max-width: none;
+      }
+      .wf section.detail-action-card.jc-sec > .ds-head {
+        margin: 0 !important;
+      }
+      .wf section.detail-action-card.jc-sec > .ds-head ~ :not([hidden]):not(h4) {
+        margin-top: 10px;
+      }
+      .wf section.detail-action-card.jc-sec > h4[hidden] + :not([hidden]),
+      .wf section.detail-action-card.jc-sec > .ds-head + h4[hidden] + * {
+        margin-top: 14px !important;
+      }
+      .wf .field-grid {
+        align-items: start;
+      }
+      /* read-only steps replace the long page in the Job card tab */
+      #jobCardDetail[data-jc-steps='1'] #jobCardDetailGrid {
+        display: none;
+      }
+      #jobCardDetail[data-jc-view='view'][data-jc-steps='1'] #jobCardActions {
+        display: block;
+        margin-top: 0;
+        border-top: 0;
+        padding-top: 0;
       }
       .wf .field.wf-empty input:not([type='checkbox']),
       .wf .field.wf-empty select,
@@ -20357,7 +20404,7 @@
                       aria-label="Roles and permissions"
                       title="Roles and permissions"
                     >
-                      <svg class="nav-icon" aria-hidden="true"><use href="#icon-key"></use></svg>
+                      <svg class="nav-icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg>
                       <span class="nav-label">Roles &amp; permissions</span>
                       <span class="nav-arrow" aria-hidden="true">→</span>
                     </button>
@@ -20369,7 +20416,7 @@
                       aria-label="Model service types"
                       title="Model service types"
                     >
-                      <svg class="nav-icon" aria-hidden="true"><use href="#icon-key"></use></svg>
+                      <svg class="nav-icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg>
                       <span class="nav-label">Model service types</span>
                       <span class="nav-arrow" aria-hidden="true">&rarr;</span>
                     </button>
@@ -20381,7 +20428,7 @@
                       aria-label="Form layouts"
                       title="Form layouts"
                     >
-                      <svg class="nav-icon" aria-hidden="true"><use href="#icon-key"></use></svg>
+                      <svg class="nav-icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg>
                       <span class="nav-label">Form layouts</span>
                       <span class="nav-arrow" aria-hidden="true">&rarr;</span>
                     </button>

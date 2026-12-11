@@ -252,6 +252,22 @@ test('Delivered job opens the same steps read-only for someone who cannot edit',
   expect(errors).toEqual([]);
 });
 
+test('Job card tab can use a step layout, chosen by Admin', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await openPortal(page, { 'job-card': 'side-rail', 'job-card-view': 'step-bar' } as never);
+  await page.locator('#jobCardsNav').dispatchEvent('click');
+  await page.locator('#jobCardsBody [data-job-card-id="9"]').click();
+  await expect(page.locator('#jobCardContentFields .wf-bar')).toBeVisible();
+  await expect(page.locator('#jobCardDetailGrid')).toBeHidden();
+  await expect(page.locator('#jceCustomerName')).toBeDisabled();
+  // the Edit tab keeps the job card layout and is editable
+  await page.locator('#jobCardViewTabs [data-jc-view="edit"]').click();
+  await expect(page.locator('#jobCardContentFields .wf-side-rail')).toBeVisible();
+  await expect(page.locator('#jceCustomerName')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
 test('classic leaves the long page alone', async ({ page }) => {
   await openPortal(page, { 'job-card': 'classic' });
   await showJobCardCreate(page);

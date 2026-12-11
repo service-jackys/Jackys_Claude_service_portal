@@ -870,6 +870,7 @@
   // form-workflow.js does the work; this table says which sections are the steps and what is required.
   const FORM_LAYOUT_PAGES = [
     { key: 'job-card', name: 'Service job card' },
+    { key: 'job-card-view', name: 'Service job card: view tab' },
     { key: 'walk-in', name: 'Walk-in job card' },
     { key: 'new-request', name: 'New request (complaint)' },
     { key: 'quotation', name: 'Quotation (new and edit)' },
@@ -878,6 +879,7 @@
   ];
   let formLayouts = {};
   const formWorkflows = {};
+  const wfLayoutOverride = {};
   function wfVal(id) {
     const node = document.getElementById(id);
     if (!node) return '';
@@ -950,7 +952,7 @@
           heading: () =>
             create
               ? 'New job card'
-              : ((currentJobCard && currentJobCard.jobCardReference) || '') + ((currentJobCard && currentJobCard.jobCardReference) ? ' \u00b7 ' : '') + 'edit job card',
+              : ((currentJobCard && currentJobCard.jobCardReference) || '') + ((currentJobCard && currentJobCard.jobCardReference) ? ' \u00b7 ' : '') + ($('#jobCardDetail')?.dataset.jcView === 'view' ? 'job card' : 'edit job card'),
           summaryHtml: () => {
             const e = escapeHtml;
             const dash = (v) => (v ? e(v) : '');
@@ -1432,7 +1434,7 @@
       /* the old page is gone */
     }
     delete formWorkflows[id];
-    const layout = formLayouts[inst.page] || 'classic';
+    const layout = wfLayoutOverride[id] || formLayouts[inst.page] || 'classic';
     if (layout === 'classic') return;
     const config = inst.build();
     if (!config || !config.host || !config.steps.length) return;
@@ -1443,7 +1445,7 @@
   function applyFormLayouts() {
     if (!window.JdWorkflow) return;
     Object.entries(WF_INSTANCES).forEach(([id, inst]) => {
-      const layout = formLayouts[inst.page] || 'classic';
+      const layout = wfLayoutOverride[id] || formLayouts[inst.page] || 'classic';
       const existing = formWorkflows[id];
       if (existing && existing.layout === layout) return;
       if (existing) {
@@ -10230,43 +10232,70 @@ ${bodyHtml}
     return currentUser?.role === 'admin' || currentUser?.permissions?.includes('*');
   }
 
+  // The Job card tab can show the long page (classic) or the read-only steps, as Admin chooses on
+  // Admin > Form layouts ("Service job card: view tab"). The Edit tab always uses the job card layout.
+  let jobCardEditable = false;
+  let jobCardStepTab = false;
+  let jceSig = '';
+  function syncJobCardSteps() {
+    const detail = $('#jobCardDetail');
+    const view = detail.dataset.jcView || 'view';
+    const viewLayout = formLayouts['job-card-view'] || 'classic';
+    const stepsOnView = view === 'view' && viewLayout !== 'classic' && Boolean(window.JdWorkflow);
+    const readOnlyMode = stepsOnView || (view === 'edit' && !jobCardEditable);
+    detail.dataset.jcSteps = stepsOnView ? '1' : '';
+    const showForm = jobCardEditable || stepsOnView || jobCardStepTab;
+    $('#jobCardActions').hidden = !showForm;
+    $('#jobCardContentAction').hidden = !showForm;
+    $('#jobCardContentFields')
+      .querySelectorAll('input, select, textarea, button')
+      .forEach((c) => {
+        if (readOnlyMode) {
+          if (!c.disabled) {
+            c.disabled = true;
+            c.dataset.wfRo = '1';
+          }
+        } else if (c.dataset.wfRo) {
+          c.disabled = false;
+          delete c.dataset.wfRo;
+        }
+      });
+    const footer = $('#jobCardContentForm .form-footer');
+    if (footer) footer.style.display = readOnlyMode ? 'none' : '';
+    const sig = [stepsOnView ? viewLayout : '', readOnlyMode ? 'ro' : 'rw'].join('|');
+    if (sig !== jceSig) {
+      jceSig = sig;
+      wfLayoutOverride['job-card:jce'] = stepsOnView ? viewLayout : '';
+      if (showForm) wfAttachFresh('job-card:jce');
+    }
+  }
+
   function renderJobCardActions(jobCard) {
     const editable =
       hasPermission('service_job_card.write') && (!isJobCardLocked(jobCard) || isAdminUser());
-    // A Delivered job that cannot be edited by this user still shows the same steps, read-only,
-    // when Admin has switched the job card form to a step layout.
-    const stepsReadOnly =
+    const viewLayout = formLayouts['job-card-view'] || 'classic';
+    jobCardEditable = editable;
+    // A Delivered job that this user cannot edit gets a read-only "Step view" tab when the job card
+    // form is on a step layout and the Job card tab itself is still the long page.
+    jobCardStepTab =
       !editable &&
       isJobCardLocked(jobCard) &&
       (formLayouts['job-card'] || 'classic') !== 'classic' &&
+      viewLayout === 'classic' &&
       Boolean(window.JdWorkflow);
-    $('#jobCardActions').hidden = !editable && !stepsReadOnly;
-    $('#jobCardContentAction').hidden = !editable && !stepsReadOnly;
-    if (editable || stepsReadOnly) fillJobCardForm('jce', jobCard);
-    const contentFields = $('#jobCardContentFields');
-    contentFields.querySelectorAll('input, select, textarea, button').forEach((c) => {
-      if (stepsReadOnly) {
-        if (!c.disabled) {
-          c.disabled = true;
-          c.dataset.wfRo = '1';
-        }
-      } else if (c.dataset.wfRo) {
-        c.disabled = false;
-        delete c.dataset.wfRo;
-      }
-    });
-    const contentFooter = $('#jobCardContentForm .form-footer');
-    if (contentFooter) contentFooter.style.display = stepsReadOnly ? 'none' : '';
-    // Delivered jobs open read-only; every other editable job opens in Edit.
+    if (editable || jobCardStepTab || viewLayout !== 'classic') fillJobCardForm('jce', jobCard);
     const editTab = $('#jobCardViewTabs [data-jc-view="edit"]');
-    editTab.hidden = !editable && !stepsReadOnly;
-    editTab.textContent = stepsReadOnly ? 'Step view' : 'Edit job';
-    if (stepsReadOnly) wfReopen('job-card:jce');
+    editTab.hidden = !editable && !jobCardStepTab;
+    editTab.textContent = jobCardStepTab ? 'Step view' : 'Edit job';
+    // Delivered jobs open read-only; every other editable job opens in Edit.
     setJobCardView(editable && jobCard.finalStatus !== 'Delivered' ? 'edit' : 'view');
+    jceSig = '';
+    syncJobCardSteps();
   }
 
   function setJobCardView(view) {
     $('#jobCardDetail').dataset.jcView = view;
+    queueMicrotask(syncJobCardSteps);
     $('#jobCardViewTabs')
       .querySelectorAll('.ws-tab')
       .forEach((tab) => {
@@ -32138,6 +32167,7 @@ ${bodyHtml}
   ];
   const FORM_LAYOUT_META = {
     'job-card': ['New, edit and from quotation · 7 sections, 45 fields', 'side-rail'],
+    'job-card-view': ['Read-only "Job card" tab of an opened job. Classic keeps the full page.', 'side-rail'],
     'walk-in': ['Counter intake · customer, items and units, fault, review', 'focus'],
     'new-request': ['Complaint inbox · 25 fields, 13 required', 'step-bar'],
     quotation: ['29 fields plus units and charges', 'step-bar'],
@@ -32222,7 +32252,8 @@ ${bodyHtml}
       FORM_LAYOUT_PAGES.map((page) => {
         const row = byKey[page.key] || { layout: 'classic' };
         const meta = FORM_LAYOUT_META[page.key] || ['', ''];
-        const buildReady = Object.values(WF_INSTANCES).some((i) => i.page === page.key);
+        const buildReady =
+          page.key === 'job-card-view' || Object.values(WF_INSTANCES).some((i) => i.page === page.key);
         return (
           '<div class="fl-row" data-page="' + page.key + '"><div><div class="fl-name">' + escapeHtml(page.name) + '</div><div class="fl-meta">' +
           escapeHtml(meta[0]) +

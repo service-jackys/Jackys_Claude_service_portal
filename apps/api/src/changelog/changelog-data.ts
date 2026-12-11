@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 387,
+    "title": "Step layouts: alignment fixes, Job card tab as steps (Admin choice), Admin icons",
+    "area": "Permissions",
+    "date": "2026-12-11",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "every form on a step layout (job card, walk-in, new request, quotation, inspection, D+I New job), Service job card view tab, Admin menu.",
+    "changes": [
+      "What changed:",
+      "Tests:: form-workflow e2e (11), delivery-installation, walk-in-visit; form-layouts integration updated for the new row."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 386,
     "title": "Step layout for Delivery + Installation New job, read-only step view for Delivered job cards",
     "area": "Job cards",
