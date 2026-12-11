@@ -69,7 +69,7 @@ test('side rail: steps turn green, Create is held until the required fields are 
   await expect(wf.locator('.wf-miss')).toContainText('Still missing before you can save');
   await page.locator('#jccCustomerName').fill('Al Noor School');
   await page.locator('#jccCustomerType').selectOption('B2B');
-  await expect(wf.locator('.wf-item').first().locator('.wf-item-text small')).toHaveText('Done');
+  await expect(wf.locator('.wf-item').first().locator('.wf-item-state')).toHaveText('done');
   // jump from the missing list to the product step
   await wf.locator('.wf-jump', { hasText: 'Service type' }).click();
   await expect(page.locator('#jccServiceType')).toBeVisible();
@@ -100,11 +100,11 @@ test('focus: progress, live summary and a read-only review step', async ({ page 
   await openPortal(page, { 'job-card': 'focus' });
   await showJobCardCreate(page);
   const wf = page.locator('#jobCardCreateFields .wf-focus');
-  await expect(wf.locator('.wf-summary')).toContainText('Summary');
+  await expect(wf.locator('.wf-summary')).toContainText('JOB SUMMARY');
   await page.locator('#jccCustomerName').fill('Rima');
   await page.locator('#jccCustomerName').press('Enter');
   await expect(page.locator('#jccItemDescription')).toBeVisible();
-  await wf.locator('.wf-chip', { hasText: 'Review' }).click();
+  await wf.locator('.wf-dotbtn[data-go]').last().click();
   await expect(wf.locator('.wf-review')).toContainText('Rima');
   await expect(wf.locator('.wf-review')).toContainText('Missing');
 });

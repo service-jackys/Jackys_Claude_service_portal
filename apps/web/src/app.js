@@ -947,16 +947,34 @@
                   ? 'jobcard-appt-' + (currentAppointmentId || 'x')
                   : 'jobcard-quot-' + (currentQuotationId || 'x')
             : '',
+          heading: () =>
+            create
+              ? 'New job card'
+              : ((currentJobCard && currentJobCard.jobCardReference) || '') + ((currentJobCard && currentJobCard.jobCardReference) ? ' \u00b7 ' : '') + 'edit job card',
           summaryHtml: () => {
-            const line = (label, value) =>
-              value ? '<div><span class="muted">' + label + '</span> ' + escapeHtml(value) + '</div>' : '';
-            const sc = wfVal(`${p}ServiceCharge`);
+            const e = escapeHtml;
+            const dash = (v) => (v ? e(v) : '');
+            const name = wfVal(`${p}CustomerName`);
+            const type = wfVal(`${p}CustomerType`);
+            const region = wfVal(`${p}Region`);
+            const model = wfVal(`${p}ModelNo`) || wfVal(`${p}ItemDescription`);
+            const groups = [wfVal(`${p}MainGroup`), wfVal(`${p}GroupName`), wfVal(`${p}SubGroup`)]
+              .filter(Boolean)
+              .join(' \u00b7 ');
+            const st = wfVal(`${p}ServiceType`);
+            const warranty = wfVal(`${p}FinalWarrantyStatus`) || wfVal(`${p}WarrantyStatus`);
+            const charge = wfVal(`${p}ServiceCharge`);
             return (
-              line('Customer', wfVal(`${p}CustomerName`)) +
-              line('Model', wfVal(`${p}ModelNo`) || wfVal(`${p}ItemDescription`)) +
-              line('Service type', wfVal(`${p}ServiceType`)) +
-              line('Warranty', wfVal(`${p}WarrantyStatus`)) +
-              line('Automatic service charge', sc ? sc + ' AED' : '')
+              '<div class="wf-sum-name">' + (dash(name) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e([type, region].filter(Boolean).join(' \u00b7 ')) + '</div>' +
+              '<div class="wf-sum-name" style="margin-top:6px">' + (dash(model) || '<span class="wf-sum-sub">Model not entered</span>') + '</div>' +
+              '<div class="wf-sum-sub">' + e(groups) + '</div>' +
+              '<div>Service type ' + (st ? '<span class="wf-chip is-ok">' + e(st) + '</span>' : '<span class="wf-chip">to choose</span>') + '</div>' +
+              '<div>Warranty <b>' + e(warranty || '\u2014') + '</b></div>' +
+              '<hr class="wf-sum-hr">' +
+              '<div>Service charge</div>' +
+              '<div class="wf-sum-name" style="font-size:1.1rem">' + (charge ? e(charge) + ' AED' : '\u2014') + '</div>' +
+              (charge ? '' : '<div class="wf-sum-sub">fills when the type is chosen</div>')
             );
           },
         };
@@ -977,6 +995,221 @@
   );
   registerJobCardWorkflow('jce', '#jobCardContentFields', '#jobCardContentFields', '#saveJobCardContentButton');
 
+  // A form with one flat field grid (no sections yet): cut it into titled sections at the given
+  // fields, in order. Nothing is rebuilt: the same field elements move, so their ids and listeners
+  // keep working. undo() puts every field back where it was.
+  function wfGroupGrid(grid, specs, extras) {
+    const kids = Array.from(grid.children);
+    const starts = specs.map((spec) =>
+      kids.findIndex((k) => k.id === spec.startId || k.querySelector('#' + spec.startId)),
+    );
+    const made = [];
+    const moved = [];
+    let anchor = grid;
+    specs.forEach((spec, i) => {
+      const from = i === 0 ? 0 : starts[i];
+      if (from < 0) return;
+      let to = kids.length;
+      for (let j = i + 1; j < specs.length; j++) {
+        if (starts[j] >= 0) {
+          to = starts[j];
+          break;
+        }
+      }
+      const sec = document.createElement('section');
+      sec.className = 'jc-sec wf-gen';
+      sec.innerHTML =
+        '<header class="ds-head"><h5>' + escapeHtml(spec.title) + '</h5></header><div class="jc-sec-body"><div class="field-grid"></div></div>';
+      const inner = sec.querySelector('.field-grid');
+      kids.slice(from, to).forEach((k) => inner.appendChild(k));
+      anchor.after(sec);
+      anchor = sec;
+      made.push({ title: spec.title, el: sec, body: sec.querySelector('.jc-sec-body') });
+    });
+    (extras || []).forEach((x) => {
+      const last = made[made.length - 1];
+      if (!x.el || !last) return;
+      moved.push({ el: x.el, parent: x.el.parentNode, next: x.el.nextSibling });
+      last.body.appendChild(x.el);
+    });
+    return {
+      sections: made,
+      undo() {
+        moved.reverse().forEach((m) => m.parent.insertBefore(m.el, m.next));
+        made.forEach((m) => {
+          Array.from(m.el.querySelector('.field-grid').children).forEach((k) => grid.appendChild(k));
+          m.el.remove();
+        });
+        // children were appended in section order, which is the original order
+      },
+    };
+  }
+
+  // Walk-in job card: the four cards it already has become the steps.
+  WF_INSTANCES['walk-in'] = {
+    page: 'walk-in',
+    build() {
+      const host = document.querySelector('#walkInForm');
+      if (!host) return null;
+      const titles = ['Customer', 'Sales and handling', 'Items brought in', 'Fault and condition'];
+      const cards = Array.from(host.querySelectorAll(':scope > section.detail-action-card'));
+      if (cards.length !== titles.length) return null;
+      const undo = [];
+      cards.forEach((card, i) => {
+        card.classList.add('jc-sec');
+        undo.push(() => card.classList.remove('jc-sec'));
+        const h = card.querySelector(':scope > h4');
+        if (h && !card.querySelector(':scope > .ds-head')) {
+          const head = document.createElement('header');
+          head.className = 'ds-head';
+          const h5 = document.createElement('h5');
+          h5.textContent = titles[i];
+          head.appendChild(h5);
+          h.hidden = true;
+          card.prepend(head);
+          undo.push(() => {
+            head.remove();
+            h.hidden = false;
+          });
+        }
+      });
+      const lines = () => Array.from(host.querySelectorAll('[data-wi-line]'));
+      const lineVal = (line, f) => (line.querySelector('[data-f="' + f + '"]')?.value || '').trim();
+      const rules = [
+        [
+          wfRule('Customer type', 'wiCustomerType'),
+          wfRule('Customer name', 'wiCustomerName'),
+          wfRule('Contact number', 'wiCustomerContact', () => {
+            const star = document.getElementById('wiContactStar');
+            return (star && star.hidden) || wfVal('wiCustomerContact') !== '';
+          }),
+          wfRule('B2B Branch / School', 'wiB2bBranchSchool', () => {
+            return wfVal('wiCustomerType') !== 'B2B' || wfVal('wiB2bBranchSchool') !== '';
+          }),
+        ],
+        [
+          wfRule('Salesman', 'wiSalesman', () => {
+            const star = document.getElementById('wiSalesmanStar');
+            return !star || star.hidden || wfVal('wiSalesman') !== '';
+          }),
+        ],
+        [
+          wfRule('Model, item code or description', 'wiModelNo', () =>
+            lines().every((l) => lineVal(l, 'model') !== '' || lineVal(l, 'desc') !== ''),
+          ),
+          wfRule('Service type', 'wiModelNo', () => lines().every((l) => lineVal(l, 'serviceType') !== '')),
+        ],
+        [
+          wfRule('Fault reported', 'wiComplaint', () => {
+            if (wfVal('wiComplaint') !== '') return true;
+            // each line, or each of its units, may carry its own fault instead
+            return lines().every((l) => {
+              if (lineVal(l, 'complaint') !== '') return true;
+              const units = Array.from(l.querySelectorAll('[data-u="complaint"]'));
+              return units.length > 0 && units.every((u) => String(u.value || '').trim() !== '');
+            });
+          }),
+        ],
+      ];
+      return {
+        host,
+        steps: cards.map((el, i) => ({ key: 'wi' + i, title: titles[i], el, rules: rules[i] })),
+        finalButtons: [document.getElementById('wiSubmit')],
+        onDestroy: () => undo.forEach((fn) => fn()),
+        draftKey: 'walk-in',
+        heading: () => 'Walk-in job card',
+        summaryHtml: () => {
+          const e = escapeHtml;
+          const first = lines()[0];
+          const model = first ? lineVal(first, 'model') || lineVal(first, 'desc') : '';
+          const st = first ? lineVal(first, 'serviceType') : '';
+          return (
+            '<div class="wf-sum-name">' + (e(wfVal('wiCustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + e([wfVal('wiCustomerType'), wfVal('wiRegion')].filter(Boolean).join(' · ')) + '</div>' +
+            '<div class="wf-sum-name" style="margin-top:6px">' + (e(model) || '<span class="wf-sum-sub">Model not entered</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + lines().length + (lines().length === 1 ? ' model line' : ' model lines') + '</div>' +
+            '<div>Service type ' + (st ? '<span class="wf-chip is-ok">' + e(st) + '</span>' : '<span class="wf-chip">to choose</span>') + '</div>'
+          );
+        },
+      };
+    },
+  };
+
+  // New request (complaint): one flat grid, cut into four steps at the fields below.
+  WF_INSTANCES['new-request'] = {
+    page: 'new-request',
+    build() {
+      const host = document.querySelector('#newComplaintForm');
+      const grid = host && host.querySelector(':scope > .field-grid');
+      if (!grid) return null;
+      const grouped = wfGroupGrid(
+        grid,
+        [
+          { title: 'Booking', startId: 'newComplaintSource' },
+          { title: 'Customer', startId: 'newComplaintCustomerType' },
+          { title: 'Product', startId: 'newComplaintBrand' },
+          { title: 'Fault and items', startId: 'newComplaintDescription' },
+        ],
+        [{ el: document.getElementById('visitExtraWrap') }],
+      );
+      if (grouped.sections.length !== 4) {
+        grouped.undo();
+        return null;
+      }
+      const rules = [
+        [
+          wfRule('Complaint source', 'newComplaintSource'),
+          wfRule('Salesman', 'newComplaintSalesman', () => wfVal('newComplaintSource') !== 'Salesman' || wfVal('newComplaintSalesman') !== ''),
+          wfRule('Appointment date', 'newComplaintAppointmentDate'),
+        ],
+        [
+          wfRule('Customer type', 'newComplaintCustomerType'),
+          wfRule('Customer name', 'newComplaintCustomerName'),
+          wfRule('Contact number', 'newComplaintContactNumber', () => wfVal('newComplaintCustomerType') === 'B2B' || wfVal('newComplaintContactNumber') !== ''),
+        ],
+        [],
+        [wfRule('Describe the issue', 'newComplaintDescription')],
+      ];
+      return {
+        host,
+        steps: grouped.sections.map((sec, i) => ({ key: 'nr' + i, title: sec.title, el: sec.el, rules: rules[i] })),
+        finalButtons: [document.getElementById('submitNewComplaintButton')],
+        draftKey: '',
+        draftButton: false,
+        heading: () => 'New request',
+        summaryHtml: () => {
+          const e = escapeHtml;
+          return (
+            '<div class="wf-sum-name">' + (e(wfVal('newComplaintCustomerName')) || '<span class="wf-sum-sub">Customer not entered</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + e([wfVal('newComplaintCustomerType'), wfVal('newComplaintRegion')].filter(Boolean).join(' · ')) + '</div>' +
+            '<div class="wf-sum-name" style="margin-top:6px">' + (e(wfVal('newComplaintModel') || wfVal('newComplaintBrand')) || '<span class="wf-sum-sub">Product not entered</span>') + '</div>' +
+            '<div>Appointment <b>' + e(wfVal('newComplaintAppointmentDate') || '—') + '</b></div>'
+          );
+        },
+        onDestroy: () => grouped.undo(),
+      };
+    },
+  };
+
+  // Draw a form again after its page was rebuilt (the Walk-in page is redrawn each time it opens).
+  function wfAttachFresh(id) {
+    if (!window.JdWorkflow) return;
+    const inst = WF_INSTANCES[id];
+    if (!inst) return;
+    try {
+      formWorkflows[id]?.destroy();
+    } catch {
+      /* the old page is gone */
+    }
+    delete formWorkflows[id];
+    const layout = formLayouts[inst.page] || 'classic';
+    if (layout === 'classic') return;
+    const config = inst.build();
+    if (!config || !config.host || !config.steps.length) return;
+    const ctl = window.JdWorkflow.attach({ ...config, layout });
+    if (ctl) formWorkflows[id] = ctl;
+  }
+
   function applyFormLayouts() {
     if (!window.JdWorkflow) return;
     Object.entries(WF_INSTANCES).forEach(([id, inst]) => {
@@ -988,10 +1221,7 @@
         delete formWorkflows[id];
       }
       if (layout === 'classic') return;
-      const config = inst.build();
-      if (!config || !config.host || !config.steps.length) return;
-      const ctl = window.JdWorkflow.attach({ ...config, layout });
-      if (ctl) formWorkflows[id] = ctl;
+      wfAttachFresh(id);
     });
   }
   function wfReopen(id) {
@@ -18814,6 +19044,7 @@ ${bodyHtml}
 
   async function renderWalkInPage(root) {
     root.innerHTML = walkInIntakeHtml();
+    wfAttachFresh('walk-in');
     const form = root.querySelector('#walkInForm');
     const done = root.querySelector('[data-wi-done]');
     setAskAiProvider('walk-in', () => {
@@ -19497,6 +19728,7 @@ ${bodyHtml}
           method: 'POST',
           body: JSON.stringify(payload),
         });
+        wfClearDraft('walk-in');
         showVisitDone(result);
       } catch (error) {
         setBusy(button, false);
@@ -19620,6 +19852,7 @@ ${bodyHtml}
         requestKey = newKey();
         setBusy(button, false);
         summarise();
+        wfReopen('walk-in');
         linesHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     }

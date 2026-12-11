@@ -210,11 +210,14 @@
   /* attach(options) -> controller
    *   layout        'step-bar' | 'side-rail' | 'focus'
    *   host          element that contains the step elements (chrome is added around them)
-   *   steps         [{ key, title, el, rules, hint }]  el is an existing element
+   *   steps         [{ key, title, el, rules }]  el is an existing element
+   *   heading       string or () => string, shown at the top of the step bar ("JBC-2026-00127 . new job card")
    *   finalButtons  [element]  held off until every step is green
-   *   draftKey      string     where Save draft keeps the values on this device ('' = no drafts)
-   *   summaryHtml   () => html  extra block in the focus summary card (optional)
+   *   draftKey      string | () => string   where Save draft keeps the values on this device ('' = none)
+   *   draftButton   false when the form already has its own draft button
+   *   summaryHtml   () => html  the JOB SUMMARY card of the focus layout
    *   active        () => boolean  false while the form is not on screen (stops the refresh)
+   *   onDestroy     () => void
    */
   function attach(options) {
     var layout = options.layout;
@@ -225,7 +228,6 @@
         title: s.title,
         el: s.el,
         rules: s.rules || [],
-        hint: s.hint || '',
         hasValue: function () {
           return controls(s.el).some(function (c) {
             return c.type === 'checkbox' ? c.checked : isFilled(c.value);
@@ -241,40 +243,58 @@
     }
     var current = 0;
     var destroyed = false;
+    var savedAt = null;
     var wrap = el('div', 'wf wf-' + layout);
     var chrome = el('div', 'wf-chrome');
     var stage = el('div', 'wf-stage');
     var footer = el('div', 'wf-footer');
     var draftBanner = el('div', 'wf-draft-banner');
     draftBanner.hidden = true;
+    var missBox = null;
+    var summaryEl = null;
+    var main = null;
 
-    // Move the existing step elements into the stage; put the wrapper where they were.
     var first = steps[0].el;
     first.parentNode.insertBefore(wrap, first);
-    wrap.appendChild(draftBanner);
-    wrap.appendChild(chrome);
-    wrap.appendChild(stage);
-    wrap.appendChild(footer);
     steps.forEach(function (s, i) {
       s.el.classList.add('wf-step');
       s.el.dataset.wfIndex = String(i);
+      var h = s.el.querySelector(':scope > .ds-head h5, :scope > h4, :scope > h5');
+      s.head = h;
+      s.headText = h ? h.textContent : '';
       stage.appendChild(s.el);
     });
-    // Anything else that lived between the sections (hidden wrappers) stays with its section.
-
     var reviewEl = null;
     if (layout === 'focus') {
-      reviewEl = el('section', 'wf-step wf-review');
+      reviewEl = el('section', 'wf-step wf-review jc-sec');
       reviewEl.dataset.wfIndex = String(steps.length);
       stage.appendChild(reviewEl);
     }
     var totalViews = steps.length + (reviewEl ? 1 : 0);
 
-    var summaryEl = null;
-    if (layout === 'focus') {
+    if (layout === 'side-rail') {
+      main = el('div', 'wf-main');
+      missBox = el('div', 'wf-miss');
+      main.appendChild(draftBanner);
+      main.appendChild(stage);
+      main.appendChild(missBox);
+      main.appendChild(footer);
+      wrap.appendChild(chrome);
+      wrap.appendChild(main);
+    } else if (layout === 'focus') {
       summaryEl = el('aside', 'wf-summary');
-      wrap.insertBefore(summaryEl, footer);
-      wrap.classList.add('wf-has-summary');
+      var body = el('div', 'wf-body');
+      body.appendChild(stage);
+      body.appendChild(summaryEl);
+      wrap.appendChild(draftBanner);
+      wrap.appendChild(chrome);
+      wrap.appendChild(body);
+      wrap.appendChild(footer);
+    } else {
+      wrap.appendChild(draftBanner);
+      wrap.appendChild(chrome);
+      wrap.appendChild(stage);
+      wrap.appendChild(footer);
     }
 
     function readOnly() {
@@ -284,194 +304,232 @@
         return c.disabled || c.readOnly;
       });
     }
-
-    function stateClass(kind, i) {
-      if (i === current) return 'is-current';
-      return 'is-' + kind;
+    function dot(st, i, big) {
+      var cls = i === current ? 'is-current' : 'is-' + st.kind;
+      var inner = st.kind === 'done' && i !== current ? '✓' : String(i + 1);
+      return '<span class="wf-dot ' + cls + (big ? '' : ' wf-dot-sm') + '">' + inner + '</span>';
     }
-
-    function rail(p, ro) {
-      var items = steps
-        .map(function (s, i) {
-          var st = p.states[i];
-          var sub = ro
-            ? 'View'
-            : st.kind === 'done'
-              ? 'Done'
-              : st.kind === 'optional'
-                ? 'Optional'
-                : leftText(st.missing.length);
-          return (
-            '<button type="button" class="wf-item ' +
-            stateClass(st.kind, i) +
-            '" data-go="' +
-            i +
-            '"><span class="wf-dot">' +
-            (st.kind === 'done' && i !== current ? '✓' : i + 1) +
-            '</span><span class="wf-item-text"><b>' +
-            esc(s.title) +
-            '</b><small>' +
-            esc(sub) +
-            '</small></span></button>'
-          );
-        })
-        .join('');
-      return items;
+    function status(st, ro) {
+      if (ro) return '';
+      if (st.kind === 'done') return 'done';
+      if (st.kind === 'optional') return 'optional';
+      return st.missing.length + ' required left';
+    }
+    function nextTitle() {
+      if (current + 1 < steps.length) return steps[current + 1].title;
+      return reviewEl && current + 1 === steps.length ? 'Review' : '';
+    }
+    function headingText() {
+      var h = typeof options.heading === 'function' ? options.heading() : options.heading;
+      return h || '';
+    }
+    function startedCount(p) {
+      return steps.filter(function (s, i) {
+        return p.states[i].kind === 'done' || s.hasValue();
+      }).length;
     }
 
     function renderChrome(p, ro) {
-      var html = '';
-      var title = steps[Math.min(current, steps.length - 1)].title;
       var onReview = reviewEl && current === steps.length;
-      var stepText = onReview
-        ? 'Review before you save'
-        : 'Step ' + (current + 1) + ' of ' + steps.length + ' · ' + title;
+      var html = '';
       if (layout === 'step-bar') {
         html =
-          '<div class="wf-bar" role="tablist">' +
+          '<div class="wf-head"><b>' +
+          esc(headingText()) +
+          '</b><span>' +
+          p.doneCount +
+          ' of ' +
+          p.total +
+          ' steps done' +
+          (ro ? '' : ' · ' + p.missing.length + ' required fields left') +
+          '</span></div><div class="wf-bar" role="tablist">' +
           steps
             .map(function (s, i) {
               var st = p.states[i];
-              var sub = ro
-                ? ''
-                : st.kind === 'todo'
-                  ? '<small>' + esc(leftText(st.missing.length)) + '</small>'
-                  : st.kind === 'optional'
-                    ? '<small>Optional</small>'
-                    : '<small>Done</small>';
               return (
-                (i ? '<span class="wf-line ' + (p.states[i - 1].kind === 'done' ? 'is-done' : '') + '"></span>' : '') +
-                '<button type="button" role="tab" class="wf-item ' +
-                stateClass(st.kind, i) +
+                (i
+                  ? '<span class="wf-line' + (p.states[i - 1].kind === 'done' ? ' is-done' : '') + '"></span>'
+                  : '') +
+                '<button type="button" role="tab" class="wf-stp ' +
+                (i === current ? 'is-current' : 'is-' + st.kind) +
                 '" data-go="' +
                 i +
-                '"><span class="wf-dot">' +
-                (st.kind === 'done' && i !== current ? '✓' : i + 1) +
-                '</span><span class="wf-item-text"><b>' +
+                '">' +
+                dot(st, i, true) +
+                '<b>' +
                 esc(s.title) +
-                '</b>' +
-                sub +
+                '</b><small>' +
+                esc(status(st, ro)) +
+                '</small></button>'
+              );
+            })
+            .join('') +
+          '</div><div class="wf-mobile-step">Step ' +
+          (current + 1) +
+          ' of ' +
+          steps.length +
+          ' · ' +
+          esc(steps[Math.min(current, steps.length - 1)].title) +
+          '</div><div class="wf-mini"><i style="width:' +
+          Math.round(((current + 1) / steps.length) * 100) +
+          '%"></i></div>';
+      } else if (layout === 'side-rail') {
+        var started = startedCount(p);
+        var pct = Math.round((started / steps.length) * 100);
+        html =
+          '<div class="wf-rail-head"><div class="wf-ring" style="--wf-pct:' +
+          pct +
+          '"><span>' +
+          pct +
+          '%</span></div><div><b>' +
+          started +
+          ' of ' +
+          steps.length +
+          ' started</b><small>' +
+          (ro ? 'Read only' : p.missing.length + ' required left') +
+          '</small></div></div><div class="wf-list">' +
+          steps
+            .map(function (s, i) {
+              var st = p.states[i];
+              var left =
+                st.kind === 'todo' ? st.missing.length + ' left' : st.kind === 'done' ? 'done' : 'optional';
+              return (
+                '<button type="button" class="wf-item ' +
+                (i === current ? 'is-current' : 'is-' + st.kind) +
+                '" data-go="' +
+                i +
+                '">' +
+                dot(st, i, true) +
+                '<span class="wf-item-title">' +
+                esc(s.title) +
+                '</span><span class="wf-item-state">' +
+                esc(ro ? '' : left) +
                 '</span></button>'
               );
             })
             .join('') +
-          '</div><div class="wf-mobile-step">' +
-          esc(stepText) +
-          '</div>';
-      } else if (layout === 'side-rail') {
-        var pct = p.percent;
-        var ring =
-          '<div class="wf-ring" style="--wf-pct:' +
-          pct +
-          '"><span>' +
-          p.doneCount +
-          '/' +
-          p.total +
-          '</span></div>';
-        var missingBox = '';
-        if (!ro) {
-          missingBox = p.allDone
-            ? '<div class="wf-miss is-ok"><b>Everything required is filled.</b><span>You can save now.</span></div>'
-            : '<div class="wf-miss"><b>Still missing before you can save</b><ul>' +
-              p.missing
-                .slice(0, 6)
-                .map(function (m) {
-                  return (
-                    '<li><button type="button" class="wf-jump" data-go="' +
-                    m.step +
-                    '" data-focus="' +
-                    esc(m.focus || '') +
-                    '">' +
-                    esc(m.label) +
-                    ' <small>' +
-                    esc(m.title) +
-                    '</small></button></li>'
-                  );
-                })
-                .join('') +
-              (p.missing.length > 6 ? '<li class="wf-more">+ ' + (p.missing.length - 6) + ' more</li>' : '') +
-              '</ul></div>';
-        }
-        html =
-          '<div class="wf-rail-head">' +
-          ring +
-          '<div><b>' +
-          (ro ? 'Read only' : 'Progress') +
-          '</b><small>' +
-          (ro ? 'This record is locked' : p.doneCount + ' of ' + p.total + ' steps done') +
-          '</small></div></div><div class="wf-list">' +
-          rail(p, ro) +
-          '</div>' +
-          missingBox +
-          '<div class="wf-mobile-step">' +
-          esc(stepText) +
+          '<button type="button" class="wf-item is-review' +
+          (p.allDone ? ' is-ready' : '') +
+          '" data-act="review"><span class="wf-dot is-review">✓</span><span class="wf-item-title">Review &amp; save</span><span class="wf-item-state">' +
+          (ro ? '' : p.allDone ? 'ready' : 'locked') +
+          '</span></button></div><div class="wf-mobile-step">Step ' +
+          (current + 1) +
+          ' of ' +
+          steps.length +
+          ' · ' +
+          esc(steps[Math.min(current, steps.length - 1)].title) +
           '</div>';
       } else {
+        var title = onReview ? 'Review' : steps[current].title;
         html =
-          '<div class="wf-progress"><div class="wf-progress-top"><b>' +
-          esc(stepText) +
+          '<div class="wf-progress-top"><b>' +
+          (onReview ? 'Review before you save' : 'Step ' + (current + 1) + ' of ' + steps.length + ' · ' + esc(title)) +
           '</b><span>' +
+          (nextTitle() ? 'Next: ' + esc(nextTitle()) : '') +
+          '</span></div><div class="wf-track"><i style="width:' +
           p.percent +
-          '% done</span></div><div class="wf-track"><i style="width:' +
-          p.percent +
-          '%"></i></div><div class="wf-chips">' +
+          '%"></i></div><div class="wf-dots">' +
           steps
             .map(function (s, i) {
               return (
-                '<button type="button" class="wf-chip ' +
-                stateClass(p.states[i].kind, i) +
-                '" data-go="' +
+                '<button type="button" class="wf-dotbtn" data-go="' +
                 i +
-                '">' +
+                '" title="' +
                 esc(s.title) +
+                '">' +
+                dot(p.states[i], i, false) +
                 '</button>'
               );
             })
             .join('') +
-          (reviewEl
-            ? '<button type="button" class="wf-chip ' +
-              (onReview ? 'is-current' : '') +
-              '" data-go="' +
-              steps.length +
-              '">Review</button>'
-            : '') +
-          '</div></div>';
+          '<button type="button" class="wf-dotbtn" data-go="' +
+          steps.length +
+          '" title="Review"><span class="wf-dot wf-dot-sm is-review' +
+          (onReview ? ' is-current' : '') +
+          '">✓</span></button></div>';
       }
       chrome.innerHTML = html;
     }
 
+    function renderMiss(p, ro) {
+      if (!missBox) return;
+      if (ro) {
+        missBox.hidden = true;
+        return;
+      }
+      missBox.hidden = false;
+      missBox.className = 'wf-miss' + (p.allDone ? ' is-ok' : '');
+      if (p.allDone) {
+        missBox.innerHTML = '<b>Everything required is filled.</b> You can save now.';
+        return;
+      }
+      var groups = [];
+      p.missing.forEach(function (m) {
+        var g = groups.filter(function (x) {
+          return x.step === m.step;
+        })[0];
+        if (!g) groups.push((g = { step: m.step, title: m.title, items: [] }));
+        g.items.push(m);
+      });
+      missBox.innerHTML =
+        '<b>Still missing before you can save (' +
+        p.missing.length +
+        ')</b><div class="wf-miss-list">' +
+        groups
+          .map(function (g) {
+            return (
+              esc(g.title) +
+              ': ' +
+              g.items
+                .map(function (m) {
+                  return (
+                    '<button type="button" class="wf-jump" data-go="' +
+                    g.step +
+                    '" data-focus="' +
+                    esc(m.focus || '') +
+                    '">' +
+                    esc(m.label) +
+                    '</button>'
+                  );
+                })
+                .join(', ')
+            );
+          })
+          .join(' · ') +
+        '</div>';
+    }
+
     function renderSummary(p, ro) {
       if (!summaryEl) return;
-      var rows = steps
-        .map(function (s, i) {
-          var st = p.states[i];
-          var mark = st.kind === 'done' ? '✓' : st.kind === 'optional' ? '–' : '!';
-          return (
-            '<li class="is-' +
-            st.kind +
-            '"><span class="wf-sum-mark">' +
-            mark +
-            '</span><button type="button" data-go="' +
-            i +
-            '">' +
-            esc(s.title) +
-            '</button><small>' +
-            esc(ro ? '' : st.kind === 'todo' ? leftText(st.missing.length) : st.kind === 'done' ? 'Done' : 'Optional') +
-            '</small></li>'
-          );
-        })
-        .join('');
-      var extra = '';
+      var custom = '';
       try {
-        extra = options.summaryHtml ? options.summaryHtml() || '' : '';
+        custom = options.summaryHtml ? options.summaryHtml() || '' : '';
       } catch (e) {
-        extra = '';
+        custom = '';
+      }
+      if (custom) {
+        summaryEl.innerHTML = '<div class="wf-sum-title">JOB SUMMARY</div>' + custom;
+        return;
       }
       summaryEl.innerHTML =
-        '<h5>Summary</h5><ul class="wf-sum-list">' +
-        rows +
-        '</ul>' +
-        (extra ? '<div class="wf-sum-extra">' + extra + '</div>' : '');
+        '<div class="wf-sum-title">SUMMARY</div><ul class="wf-sum-list">' +
+        steps
+          .map(function (s, i) {
+            var st = p.states[i];
+            return (
+              '<li class="is-' +
+              st.kind +
+              '"><button type="button" data-go="' +
+              i +
+              '">' +
+              esc(s.title) +
+              '</button><small>' +
+              esc(ro ? '' : status(st, ro)) +
+              '</small></li>'
+            );
+          })
+          .join('') +
+        '</ul>';
     }
 
     function renderReview(p) {
@@ -520,28 +578,70 @@
         })
         .join('');
       reviewEl.innerHTML =
-        '<header class="ds-head"><h5>Review</h5></header><div class="jc-sec-body wf-review-body">' +
+        '<header class="ds-head"><h5>REVIEW</h5></header><div class="jc-sec-body wf-review-body">' +
         blocks +
         '</div>';
     }
 
     function renderFooter(p, ro) {
       var last = current >= totalViews - 1;
-      var draft = dk() && !ro;
-      footer.innerHTML =
-        '<button type="button" class="button button-outline" data-act="back"' +
+      var draft = dk() && !ro && options.draftButton !== false;
+      var back =
+        '<button type="button" class="wf-btn" data-act="back"' +
         (current === 0 ? ' disabled' : '') +
-        '>Back</button><span class="wf-foot-gap"></span>' +
-        (draft ? '<button type="button" class="button button-outline" data-act="draft">Save draft</button>' : '') +
-        (last
-          ? ro
-            ? ''
-            : '<span class="wf-foot-note">' +
-              (p.allDone ? 'All steps are green. Use the save button below.' : esc(leftText(p.missing.length)) + ' before you can save') +
-              '</span>'
-          : '<button type="button" class="button button-primary" data-act="next">Next</button>');
+        '>← Back</button>';
+      var saveBtn = draft ? '<button type="button" class="wf-btn" data-act="draft">Save draft</button>' : '';
+      var saved = savedAt ? '<span class="wf-foot-note">Saved ' + esc(savedAt) + '</span>' : '';
+      var nxt = nextTitle();
+      var nextBtn = last
+        ? ''
+        : '<button type="button" class="wf-btn wf-btn-pri" data-act="next">' +
+          (layout === 'step-bar' && nxt ? 'Next: ' + esc(nxt) + ' →' : 'Next →') +
+          '</button>';
+      var hint =
+        layout === 'focus' && !last ? '<span class="wf-foot-note">Press Enter to go next</span>' : '';
+      var lastNote =
+        last && !ro
+          ? '<span class="wf-foot-note">' +
+            (p.allDone ? 'All steps are green. Use the save button below.' : esc(leftText(p.missing.length)) + ' before you can save') +
+            '</span>'
+          : '';
+      if (layout === 'side-rail') {
+        footer.innerHTML = '<span class="wf-foot-gap"></span>' + saveBtn + saved + back + nextBtn + lastNote;
+      } else {
+        footer.innerHTML = back + saveBtn + saved + hint + '<span class="wf-foot-gap"></span>' + lastNote + nextBtn;
+      }
     }
 
+    // Every required field says so, and an empty one is amber, so nobody has to hunt for them.
+    function markRequired(p) {
+      steps.forEach(function (s, i) {
+        s.rules.forEach(function (rule) {
+          var node = rule.focus && doc.getElementById(rule.focus);
+          var field = node && node.closest('.field');
+          if (!field) return;
+          var failing = p.states[i].missing.indexOf(rule) !== -1;
+          field.classList.toggle('wf-req', true);
+          field.classList.toggle('wf-empty', failing);
+          if (!field.querySelector('.wf-reqtag')) {
+            var label = field.querySelector('label');
+            if (label) label.insertAdjacentHTML('afterend', '<span class="wf-reqtag">* required</span>');
+          }
+        });
+      });
+    }
+    function numberHeads() {
+      steps.forEach(function (s, i) {
+        if (!s.head) return;
+        s.head.textContent = layout === 'focus' ? s.title.toUpperCase() : i + 1 + ' · ' + s.title.toUpperCase();
+      });
+    }
+
+    function showCurrent() {
+      Array.prototype.slice.call(stage.children).forEach(function (v) {
+        v.hidden = Number(v.dataset.wfIndex) !== current;
+      });
+    }
     function holdFinalButtons(p, ro) {
       (options.finalButtons || []).forEach(function (b) {
         if (!b) return;
@@ -562,14 +662,6 @@
       });
     }
 
-    function showCurrent() {
-      var views = Array.prototype.slice.call(stage.children);
-      views.forEach(function (v) {
-        var index = Number(v.dataset.wfIndex);
-        v.hidden = index !== current;
-      });
-    }
-
     var lastSig = '';
     function refresh(force) {
       if (destroyed) return;
@@ -579,19 +671,24 @@
       var sig = JSON.stringify([
         current,
         ro,
+        savedAt,
         p.states.map(function (s) {
           return s.kind + s.missing.length;
         }),
         steps.map(function (s) {
           return controls(s.el).map(shownValue).join('|');
         }),
+        options.summaryHtml ? 1 : 0,
       ]);
       holdFinalButtons(p, ro);
       if (!force && sig === lastSig) return;
       lastSig = sig;
       wrap.classList.toggle('is-readonly', ro);
       showCurrent();
+      numberHeads();
+      markRequired(p);
       renderChrome(p, ro);
+      renderMiss(p, ro);
       renderSummary(p, ro);
       if (reviewEl && current === steps.length) renderReview(p);
       renderFooter(p, ro);
@@ -611,8 +708,7 @@
           /* element may be hidden */
         }
       }
-      var top = wrap.getBoundingClientRect().top;
-      if (top < 0) wrap.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if (wrap.getBoundingClientRect().top < 0) wrap.scrollIntoView({ block: 'start', behavior: 'smooth' });
     }
 
     function collectDraft() {
@@ -643,14 +739,12 @@
         draftBanner.hidden = true;
         return;
       }
-      var when = new Date(d.savedAt);
       draftBanner.hidden = false;
       draftBanner.innerHTML =
         '<span>A draft saved on this device at <b>' +
-        esc(when.toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) +
-        '</b> is available.</span><button type="button" class="button button-outline" data-act="restore">Restore draft</button><button type="button" class="wf-link" data-act="discard">Discard</button>';
+        esc(new Date(d.savedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) +
+        '</b> is available.</span><button type="button" class="wf-btn" data-act="restore">Restore draft</button><button type="button" class="wf-link" data-act="discard">Discard</button>';
     }
-
     function notice(text) {
       var n = el('div', 'wf-toast', esc(text));
       wrap.appendChild(n);
@@ -670,10 +764,22 @@
       var act = t.dataset.act;
       if (act === 'next') goTo(current + 1);
       else if (act === 'back') goTo(current - 1);
-      else if (act === 'draft') {
+      else if (act === 'review') {
+        var p = progress(steps);
+        if (p.allDone) {
+          var b = (options.finalButtons || [])[0];
+          if (b && b.focus) {
+            b.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            b.focus();
+          }
+        } else goTo(p.missing[0].step, p.missing[0].focus);
+      } else if (act === 'draft') {
         var ok = writeDraft(dk(), { savedAt: Date.now(), data: collectDraft() });
+        savedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         notice(ok ? 'Draft saved on this device.' : 'This browser would not keep the draft.');
         showDraftBanner();
+        lastSig = '';
+        refresh(true);
       } else if (act === 'restore') {
         var d = readDraft(dk());
         if (d && d.data) applyDraft(d.data);
@@ -688,7 +794,6 @@
     }
     wrap.addEventListener('click', onClick);
 
-    // Enter on a field moves to the next step (focus layout) instead of submitting half a form.
     function onKey(event) {
       if (event.key !== 'Enter' || event.target.tagName === 'TEXTAREA') return;
       if (event.target.tagName === 'BUTTON' || readOnly()) return;
@@ -699,7 +804,6 @@
     }
     wrap.addEventListener('keydown', onKey);
 
-    // A submit that slips past a disabled button (Enter in a field) is stopped and sent to the gap.
     var form = host.closest('form');
     function onSubmit(event) {
       if (readOnly()) return;
@@ -724,8 +828,16 @@
     host.addEventListener('input', queue);
     host.addEventListener('change', queue);
     // Values the portal sets from code (model lookup, branch lookup) do not raise input events.
+    var gone = 0;
     var timer = win.setInterval(function () {
-      if (!doc.body.contains(wrap)) return;
+      if (!doc.body.contains(wrap)) {
+        if (++gone > 10) {
+          destroyed = true;
+          win.clearInterval(timer);
+        }
+        return;
+      }
+      gone = 0;
       refresh();
     }, 700);
 
@@ -745,10 +857,12 @@
       clearDraft: function () {
         if (dk()) removeDraft(dk());
         draftBanner.hidden = true;
+        savedAt = null;
       },
       reopen: function () {
         current = 0;
         lastSig = '';
+        savedAt = null;
         showDraftBanner();
         refresh(true);
       },
@@ -773,14 +887,21 @@
             delete b.dataset.wfWasDisabled;
           }
         });
-        // Put the steps back where they were and show them all again.
         steps.forEach(function (s) {
           s.el.hidden = false;
           s.el.classList.remove('wf-step');
           delete s.el.dataset.wfIndex;
-          wrap.parentNode.insertBefore(s.el, wrap);
+          if (s.head) s.head.textContent = s.headText;
+          s.el.querySelectorAll('.wf-reqtag').forEach(function (n) {
+            n.remove();
+          });
+          s.el.querySelectorAll('.wf-req').forEach(function (n) {
+            n.classList.remove('wf-req', 'wf-empty');
+          });
+          if (wrap.parentNode) wrap.parentNode.insertBefore(s.el, wrap);
         });
         wrap.remove();
+        if (typeof options.onDestroy === 'function') options.onDestroy();
       },
     };
   }
