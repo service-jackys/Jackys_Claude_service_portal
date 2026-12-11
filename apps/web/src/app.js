@@ -1317,6 +1317,110 @@
   registerInspectionWorkflow('iqc', '#inspectionCreateFields', '#submitInspectionCreateButton', () => 'New inspection');
   registerInspectionWorkflow('iqe', '#inspectionEditFields', '#saveInspectionButton', () => 'Edit inspection');
 
+
+  // Delivery + Installation "New job": the page keeps its state inside its own closure, so it hands the
+  // pieces the rules need to this module right before the form is drawn (see drawJob).
+  let diWfCtx = null;
+  WF_INSTANCES['di-job'] = {
+    page: 'di-job',
+    build() {
+      const ctx = diWfCtx;
+      const form = document.getElementById('diForm');
+      if (!ctx || !form) return null;
+      const cards = Array.from(form.querySelectorAll(':scope > section.detail-action-card'));
+      // Job, Customer and sales, Salesman groups, Items, Notes (Salesman groups and Items are alternatives)
+      if (cards.length < 5) return null;
+      const [job, cust, groups, solo, notes] = cards;
+      const undo = [];
+      const price = form.querySelector(':scope > [data-di-price]');
+      const itemsWrap = document.createElement('section');
+      itemsWrap.className = 'detail-action-card wf-gen';
+      cust.after(itemsWrap);
+      [groups, solo, price].forEach((n) => {
+        if (n) itemsWrap.appendChild(n);
+      });
+      undo.push(() => {
+        [groups, solo, price].forEach((n) => {
+          if (n) notes.before(n);
+        });
+        itemsWrap.remove();
+      });
+      const titled = [
+        [job, 'Job'],
+        [cust, 'Customer and sales'],
+        [itemsWrap, 'Items'],
+        [notes, 'Notes'],
+      ];
+      titled.forEach(([card, title]) => {
+        card.classList.add('jc-sec');
+        undo.push(() => card.classList.remove('jc-sec'));
+        if (card.querySelector(':scope > .ds-head')) return;
+        const head = document.createElement('header');
+        head.className = 'ds-head';
+        const h5 = document.createElement('h5');
+        h5.textContent = title;
+        head.appendChild(h5);
+        const h = card.querySelector(':scope > h4');
+        if (h) h.hidden = true;
+        card.prepend(head);
+        undo.push(() => {
+          head.remove();
+          if (h) h.hidden = false;
+        });
+      });
+      const rules = [
+        [
+          wfRule('Service date', 'diServiceDate'),
+          wfRule('ERP delivery note', 'diDeliveryNote'),
+          wfRule('ERP Inv No.', 'diErpInv', () => !ctx.state.options?.erpInvMandatory || wfVal('diErpInv') !== ''),
+        ],
+        [
+          wfRule('Customer', 'diCustType', () => {
+            const f = ctx.state.form;
+            if (f.clubbed && !ctx.soloCustomer()) return true;
+            return f.customerType === 'B2C'
+              ? wfVal('diB2cName') !== '' && wfVal('diB2cPhone') !== ''
+              : Boolean(ctx.state.custCode);
+          }),
+          wfRule('Salesman', 'diSalesman', () => ctx.state.form.clubbed || wfVal('diSalesman') !== ''),
+        ],
+        [
+          wfRule('At least one item', 'diItemSearch', () => ctx.state.lines.length > 0 && ctx.state.lines.every((l) => Number(l.qty) > 0)),
+          wfRule('Every salesman group complete', 'diGroups', () => {
+            if (!ctx.state.form.clubbed) return true;
+            return ctx.state.groups.every(
+              (g, gi) =>
+                g.salesman &&
+                ctx.state.lines.some((l) => l.gid === gi) &&
+                (ctx.soloCustomer() || (g.customerType === 'B2C' ? String(g.b2cName || '').trim() : g.custCode)),
+            );
+          }),
+        ],
+        [],
+      ];
+      return {
+        host: form,
+        steps: titled.map(([card, title], i) => ({ key: 'di' + i, title, el: card, rules: rules[i] })),
+        finalButtons: () => Array.from(document.querySelectorAll('#diForm [data-di-complete]')),
+        draftKey: '',
+        draftButton: false,
+        heading: () => (ctx.state.job ? ctx.state.job.reference : 'New job'),
+        summaryHtml: () => {
+          const e = escapeHtml;
+          const f = ctx.state.form;
+          const cust = f.customerType === 'B2C' ? wfVal('diB2cName') : wfVal('diCustLookup');
+          return (
+            '<div class="wf-sum-name">' + (e(cust) || '<span class="wf-sum-sub">Customer not chosen</span>') + '</div>' +
+            '<div class="wf-sum-sub">' + e([f.customerType, wfVal('diRegion')].filter(Boolean).join(' \u00b7 ')) + '</div>' +
+            '<div style="margin-top:6px">Items <b>' + ctx.state.lines.length + '</b></div>' +
+            '<div>Delivery note <b>' + e(wfVal('diDeliveryNote') || '\u2014') + '</b></div>'
+          );
+        },
+        onDestroy: () => undo.reverse().forEach((fn) => fn()),
+      };
+    },
+  };
+
   // Draw a form again after its page was rebuilt (the Walk-in page is redrawn each time it opens).
   function wfAttachFresh(id) {
     if (!window.JdWorkflow) return;
@@ -10129,11 +10233,35 @@ ${bodyHtml}
   function renderJobCardActions(jobCard) {
     const editable =
       hasPermission('service_job_card.write') && (!isJobCardLocked(jobCard) || isAdminUser());
-    $('#jobCardActions').hidden = !editable;
-    $('#jobCardContentAction').hidden = !editable;
-    if (editable) fillJobCardForm('jce', jobCard);
+    // A Delivered job that cannot be edited by this user still shows the same steps, read-only,
+    // when Admin has switched the job card form to a step layout.
+    const stepsReadOnly =
+      !editable &&
+      isJobCardLocked(jobCard) &&
+      (formLayouts['job-card'] || 'classic') !== 'classic' &&
+      Boolean(window.JdWorkflow);
+    $('#jobCardActions').hidden = !editable && !stepsReadOnly;
+    $('#jobCardContentAction').hidden = !editable && !stepsReadOnly;
+    if (editable || stepsReadOnly) fillJobCardForm('jce', jobCard);
+    const contentFields = $('#jobCardContentFields');
+    contentFields.querySelectorAll('input, select, textarea, button').forEach((c) => {
+      if (stepsReadOnly) {
+        if (!c.disabled) {
+          c.disabled = true;
+          c.dataset.wfRo = '1';
+        }
+      } else if (c.dataset.wfRo) {
+        c.disabled = false;
+        delete c.dataset.wfRo;
+      }
+    });
+    const contentFooter = $('#jobCardContentForm .form-footer');
+    if (contentFooter) contentFooter.style.display = stepsReadOnly ? 'none' : '';
     // Delivered jobs open read-only; every other editable job opens in Edit.
-    $('#jobCardViewTabs [data-jc-view="edit"]').hidden = !editable;
+    const editTab = $('#jobCardViewTabs [data-jc-view="edit"]');
+    editTab.hidden = !editable && !stepsReadOnly;
+    editTab.textContent = stepsReadOnly ? 'Step view' : 'Edit job';
+    if (stepsReadOnly) wfReopen('job-card:jce');
     setJobCardView(editable && jobCard.finalStatus !== 'Delivered' ? 'edit' : 'view');
   }
 
@@ -28217,6 +28345,8 @@ ${bodyHtml}
       wireJob();
       wirePrefill();
       schedulePrice();
+      diWfCtx = { state, soloCustomer };
+      wfAttachFresh('di-job');
     }
 
     function readFields() {

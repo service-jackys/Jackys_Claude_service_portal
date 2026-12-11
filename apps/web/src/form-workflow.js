@@ -212,7 +212,7 @@
    *   host          element that contains the step elements (chrome is added around them)
    *   steps         [{ key, title, el, rules }]  el is an existing element
    *   heading       string or () => string, shown at the top of the step bar ("JBC-2026-00127 . new job card")
-   *   finalButtons  [element]  held off until every step is green
+   *   finalButtons  [element] | () => [element]  held off until every step is green (a function when the page redraws its buttons)
    *   draftKey      string | () => string   where Save draft keeps the values on this device ('' = none)
    *   draftButton   false when the form already has its own draft button
    *   summaryHtml   () => html  the JOB SUMMARY card of the focus layout
@@ -642,8 +642,19 @@
         v.hidden = Number(v.dataset.wfIndex) !== current;
       });
     }
+    function finals() {
+      var f = options.finalButtons;
+      if (typeof f === 'function') {
+        try {
+          f = f();
+        } catch (e) {
+          f = [];
+        }
+      }
+      return f || [];
+    }
     function holdFinalButtons(p, ro) {
-      (options.finalButtons || []).forEach(function (b) {
+      finals().forEach(function (b) {
         if (!b) return;
         var hold = !ro && !p.allDone;
         if (hold) {
@@ -767,7 +778,7 @@
       else if (act === 'review') {
         var p = progress(steps);
         if (p.allDone) {
-          var b = (options.finalButtons || [])[0];
+          var b = finals()[0];
           if (b && b.focus) {
             b.scrollIntoView({ block: 'center', behavior: 'smooth' });
             b.focus();
@@ -879,7 +890,7 @@
         host.removeEventListener('input', queue);
         host.removeEventListener('change', queue);
         if (form) form.removeEventListener('submit', onSubmit, true);
-        (options.finalButtons || []).forEach(function (b) {
+        finals().forEach(function (b) {
           if (b && b.dataset.wfHeld) {
             b.disabled = b.dataset.wfWasDisabled === '1';
             b.title = '';
