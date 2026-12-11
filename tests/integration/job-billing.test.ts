@@ -338,7 +338,7 @@ test(
         search: mdaCard.jobCardReference,
       });
       assert.equal(channelOnly.total, 1);
-      // Other product groups keep the typed service charge.
+      // Modification #383: small appliances (SDA) bill the rate card SDA line too (in warranty here).
       const sdaCard = await makeCard({});
       const sda = await jobCardService.updateContent(
         sdaCard.id,
@@ -346,7 +346,20 @@ test(
         profileId,
         'billing-sda',
       );
-      assert.equal(Number(sda.serviceCharge), 33);
+      const sdaRate = (
+        (rateCard.payload as { activities: { name: string; rate: number }[] }[])[0]?.activities ??
+        []
+      ).find((a) => a.name === 'SDA')?.rate;
+      assert.equal(Number(sda.serviceCharge), sdaRate, 'SDA bills the Warranty Repairs SDA line');
+      // Other product groups (no service type) keep the typed service charge.
+      const otherCard = await makeCard({});
+      const other = await jobCardService.updateContent(
+        otherCard.id,
+        { mainGroup: 'TV', serviceCharge: 33 },
+        profileId,
+        'billing-other',
+      );
+      assert.equal(Number(other.serviceCharge), 33);
     } finally {
       for (const id of jobCardIds) {
         await pool.query(

@@ -59,11 +59,24 @@ import { recordManualApprovalForJob } from '../warranty-approvals/service.js';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import { listActiveBillingRules } from '../../../../packages/db/src/billing-rules.js';
 import {
+  findModelServiceType,
+  hasOpenRequest,
+  insertModelServiceType,
+  insertServiceTypeRequest,
+  isServiceType,
+  modelKeyOf,
+  setJobCardServiceType,
+  type ServiceType,
+} from '../../../../packages/db/src/model-service-types.js';
+import {
+  fallbackServiceType,
+  serviceChargeRate,
+  type RateCardSection,
+} from './service-type.js';
+import {
   billedAmount,
   deliveryBlockReason,
   gateInvoiceNo,
-  isMdaGroup,
-  mdaStandardRate,
   normalizeWarranty,
   resolveBilling,
 } from './billing.js';
@@ -590,6 +603,8 @@ function normaliseStatusAlias<T extends { jobFinalStatus?: string }>(
 
 /** What the job's closing outcome bills: the rate card's OOW inspection charge and the
  *  warranty the job is finally billed under. */
+type ChargeInput = { sections: RateCardSection[] | null; masterType: ServiceType | null };
+
 type OutcomeRates = {
   oowInspection: number | null;
   effectiveWarranty: 'In Warranty' | 'Out Warranty' | null;
@@ -598,7 +613,7 @@ type OutcomeRates = {
 function mergeContent(
   defaults: ServiceJobCardContent,
   overrides: ServiceJobCardCreateInput | ServiceJobCardUpdateInput,
-  mdaRate: number | null = null,
+  charge: ChargeInput | null = null,
   createdAt: string | null = null,
   outcomeRates: OutcomeRates | null = null,
 ): ServiceJobCardContent {
@@ -615,11 +630,18 @@ function mergeContent(
   } as ServiceJobCardContent;
   if (!merged.finalStatus) merged.finalStatusReason = null;
   const parts = merged.parts ?? [];
-  // Major appliances (MDA) are always charged the rate card's "MDA – Standard"
-  // service charge, in warranty and out of warranty, whatever the billing rule
-  // or channel. It replaces any typed service charge.
-  let serviceCharge =
-    isMdaGroup(merged.mainGroup) && mdaRate !== null ? mdaRate : (merged.serviceCharge ?? 0);
+  // Modification #383: the service charge follows the job's service type (this save's choice, else
+  // the model's type on file, else the stock main group) and the warranty status, read from the live
+  // Rate card (VAT-inclusive). It replaces any typed charge. With no Rate card line for the type and
+  // warranty, the typed charge stands (never guessed).
+  const warranty =
+    outcomeRates?.effectiveWarranty ?? normalizeWarranty(merged.warrantyStatus ?? null);
+  const effectiveType =
+    (merged.serviceType as ServiceType | null | undefined) ??
+    charge?.masterType ??
+    fallbackServiceType(merged.mainGroup);
+  const autoRate = serviceChargeRate(charge?.sections, effectiveType, warranty);
+  let serviceCharge = autoRate !== null ? autoRate : (merged.serviceCharge ?? 0);
   const isOutcome = (jobOutcomeStatuses as readonly string[]).includes(merged.jobFinalStatus);
   const wasOutcome = (jobOutcomeStatuses as readonly string[]).includes(defaults.jobFinalStatus);
   if (isOutcome && outcomeRates) {
@@ -635,10 +657,7 @@ function mergeContent(
     merged.amountChargeable = serviceCharge;
   } else if (wasOutcome && !isOutcome) {
     // Back to repair work: the outcome charge no longer applies.
-    if (
-      overrides.serviceCharge === undefined &&
-      !(isMdaGroup(merged.mainGroup) && mdaRate !== null)
-    ) {
+    if (overrides.serviceCharge === undefined && autoRate === null) {
       serviceCharge = 0;
     }
     if (overrides.amountChargeable === undefined) merged.amountChargeable = null;
@@ -679,9 +698,18 @@ export function createServiceJobCardService(pool: Pool) {
     return null;
   }
 
-  async function mdaRate(): Promise<number | null> {
+  /** The live Rate card lines and the model's service type on file, for the automatic charge. */
+  async function chargeInput(
+    client: PoolClient,
+    ...modelNos: (string | null | undefined)[]
+  ): Promise<ChargeInput> {
     const rateCard = await pricing.get('rate_card');
-    return mdaStandardRate(rateCard.payload as Parameters<typeof mdaStandardRate>[0]);
+    const model = modelNos.find((m) => (m ?? '').trim());
+    const master = await findModelServiceType(client, model);
+    return {
+      sections: (rateCard.payload ?? []) as RateCardSection[],
+      masterType: master?.serviceType ?? null,
+    };
   }
 
   async function prefill(appointmentId: string) {
@@ -783,6 +811,64 @@ export function createServiceJobCardService(pool: Pool) {
       );
     }
     return unitKey;
+  }
+
+  /**
+   * Modification #383: stores the service type this job was saved with and keeps the model table.
+   * - a type chosen for a model not in the table is saved as unverified and a review request is raised;
+   * - a type that differs from the model's type on file applies to THIS job only; a review request
+   *   (change, or conflict when the type on file is itself unverified) is raised for Admin / Service Head;
+   * - with no choice made, the job keeps the model's type, else the stock main group's default.
+   * The job is never blocked.
+   */
+  async function recordServiceType(
+    client: PoolClient,
+    saved: ServiceJobCardRecord,
+    requested: { serviceType?: string | null; serviceTypeReason?: string | null },
+    profileId: string,
+  ): Promise<void> {
+    const chosen = isServiceType(requested.serviceType) ? requested.serviceType : null;
+    const master = await findModelServiceType(client, saved.modelNo);
+    if (chosen && saved.modelNo?.trim()) {
+      if (!master) {
+        await insertModelServiceType(client, {
+          modelNo: saved.modelNo,
+          brand: saved.brand,
+          mainGroup: saved.mainGroup,
+          groupName: saved.groupName,
+          subGroup: saved.subGroup,
+          serviceType: chosen,
+          status: 'unverified',
+          enteredBy: profileId,
+        });
+        await insertServiceTypeRequest(client, {
+          modelNo: saved.modelNo,
+          kind: 'new',
+          requestedType: chosen,
+          masterType: null,
+          jobCardId: saved.id,
+          jobReference: saved.jobCardReference,
+          reason: requested.serviceTypeReason ?? null,
+          requestedBy: profileId,
+        });
+      } else if (master.serviceType !== chosen) {
+        if (!(await hasOpenRequest(client, modelKeyOf(saved.modelNo), chosen, saved.id))) {
+          await insertServiceTypeRequest(client, {
+            modelNo: saved.modelNo,
+            kind: master.status === 'unverified' ? 'conflict' : 'change',
+            requestedType: chosen,
+            masterType: master.serviceType,
+            jobCardId: saved.id,
+            jobReference: saved.jobCardReference,
+            reason: requested.serviceTypeReason ?? null,
+            requestedBy: profileId,
+          });
+        }
+      }
+    }
+    const used: ServiceType | null =
+      chosen ?? master?.serviceType ?? fallbackServiceType(saved.mainGroup);
+    await setJobCardServiceType(client, saved.id, used);
   }
 
   /** Resolves and stores the warranty/billing fields for a job card, then enforces the delivery gate. */
@@ -905,10 +991,11 @@ export function createServiceJobCardService(pool: Pool) {
       }
       const unitKey = await checkQuotationJobCardTarget(client, quotation, requestedUnitKey, true);
 
+      const quotationDefaults = defaultsFromQuotation(quotation, unitKey);
       const content = mergeContent(
-        defaultsFromQuotation(quotation, unitKey),
+        quotationDefaults,
         overrides,
-        await mdaRate(),
+        await chargeInput(client, overrides.modelNo, quotationDefaults.modelNo),
         new Date().toISOString(),
       );
       const quotationApproval = await findLatestApprovalForQuotation(client, quotationId);
@@ -940,6 +1027,7 @@ export function createServiceJobCardService(pool: Pool) {
         }
         throw error;
       }
+      await recordServiceType(client, jobCard, overrides, profileId);
       jobCard = await applyBilling(
         client,
         null,
@@ -1032,7 +1120,7 @@ export function createServiceJobCardService(pool: Pool) {
       const content = mergeContent(
         enriched.content,
         overrides,
-        await mdaRate(),
+        await chargeInput(client, overrides.modelNo, enriched.content.modelNo),
         new Date().toISOString(),
       );
 
@@ -1056,6 +1144,7 @@ export function createServiceJobCardService(pool: Pool) {
         }
         throw error;
       }
+      await recordServiceType(client, jobCard, overrides, profileId);
       jobCard = await applyBilling(
         client,
         null,
@@ -1189,7 +1278,7 @@ export function createServiceJobCardService(pool: Pool) {
         conditionNotes: null,
       },
       data,
-      await mdaRate(),
+      await chargeInput(client, data.modelNo),
       intakeAt.toISOString(),
     );
     if (content.customerType === 'B2C' && content.salesman && !content.salesChannel) {
@@ -1206,6 +1295,7 @@ export function createServiceJobCardService(pool: Pool) {
       content,
       intakeAt,
     });
+    await recordServiceType(client, jobCard, data, profileId);
     jobCard = await applyBilling(
       client,
       null,
@@ -1515,7 +1605,11 @@ export function createServiceJobCardService(pool: Pool) {
           conditionNotes: current.conditionNotes,
         },
         overrides,
-        await mdaRate(),
+        await chargeInput(
+          client,
+          (overrides as { modelNo?: string | null }).modelNo,
+          current.modelNo,
+        ),
         null,
         {
           oowInspection: await oowInspectionRate(),
@@ -1618,6 +1712,7 @@ export function createServiceJobCardService(pool: Pool) {
       let jobCard = await updateServiceJobCardContent(client, id, content, profileId);
       if (!jobCard)
         throw new ServiceJobCardError('not-found', 'The service job card was not found.');
+      await recordServiceType(client, jobCard, overrides, profileId);
       jobCard = await applyBilling(
         client,
         current,

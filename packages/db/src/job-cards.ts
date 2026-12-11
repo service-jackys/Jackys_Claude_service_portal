@@ -107,6 +107,7 @@ export type ServiceJobCardRecord = {
   legacyReference: string | null;
   itemCode: string | null;
   mainGroup: string | null;
+  serviceType: string | null;
   groupName: string | null;
   subGroup: string | null;
   itemInMaster: boolean | null;
@@ -173,6 +174,7 @@ export type ServiceJobCardContent = {
   legacyReference: string | null;
   itemCode: string | null;
   mainGroup: string | null;
+  serviceType?: string | null;
   groupName: string | null;
   subGroup: string | null;
   itemInMaster: boolean | null;
@@ -268,6 +270,7 @@ const columns = `
   service_job_cards.legacy_reference AS "legacyReference",
   service_job_cards.item_code AS "itemCode",
   service_job_cards.main_group AS "mainGroup",
+  service_job_cards.service_type AS "serviceType",
   service_job_cards.group_name AS "groupName",
   service_job_cards.sub_group AS "subGroup",
   service_job_cards.item_in_master AS "itemInMaster",
