@@ -1005,13 +1005,15 @@ test.describe('warranty and billing', () => {
       set('jccPaymentBy', 'Sales channel');
       set('jccPaymentBy', 'Customer');
       set('jccServiceCharge', '7');
-      set('jccMainGroup', 'MDA');
+      set('jccServiceType', 'MDA Standard');
+      document.getElementById('jccServiceType')!.dispatchEvent(new Event('change'));
       await wait();
       const mda = {
         value: read('jccServiceCharge').value,
         locked: read('jccServiceCharge').readOnly,
       };
-      set('jccMainGroup', 'SDA');
+      set('jccServiceType', 'SDA');
+      document.getElementById('jccServiceType')!.dispatchEvent(new Event('change'));
       await wait();
       return {
         mda,
