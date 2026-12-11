@@ -25,6 +25,8 @@ import { createTechnicianService } from '../technicians/service.js';
 import { createSalesmanHandlers } from '../salesmen/routes.js';
 import { createSalesmanService } from '../salesmen/service.js';
 import { createCategoryMappingHandlers } from '../category-mappings/routes.js';
+import { createServiceTypeHandlers } from '../service-types/routes.js';
+import { createServiceTypeService } from '../service-types/service.js';
 import { createCategoryMappingService } from '../category-mappings/service.js';
 import { createDiJobHandlers } from '../dandi-jobs/routes.js';
 import { createDiJobService } from '../dandi-jobs/jobs-service.js';
@@ -124,6 +126,7 @@ export type RouteDefinition = {
     | 'salesman'
     | 'salesChannel'
     | 'categoryMapping'
+    | 'serviceTypeResolve'
     | 'diJob'
     | 'diPriceNote'
     | 'diSettings'
@@ -435,6 +438,22 @@ export function createRouteCatalog(
             providerUnavailable(response),
         ],
         update: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+      };
+  const serviceTypeHandlers = pool
+    ? createServiceTypeHandlers(createServiceTypeService(pool), requirePermission)
+    : {
+        list: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        resolve: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        notifications: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
@@ -2032,6 +2051,40 @@ export function createRouteCatalog(
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: [200, 400, 401, 403, 404, 500],
         handlers: salesChannelHandlers.update,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/service-type-reviews',
+        operationId: 'listServiceTypeReviews',
+        tags: ['Master data'],
+        summary:
+          'Model service type review requests (open, resolved) or the verified models (Admin, Service Head)',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'view', in: 'query', required: false, schema: { type: 'string' } }],
+        responses: [200, 401, 403, 500],
+        handlers: serviceTypeHandlers.list,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/service-type-reviews/{id}/resolve',
+        operationId: 'resolveServiceTypeReview',
+        tags: ['Master data'],
+        summary: 'Verify, change or reject a model service type request (Admin, Service Head)',
+        security: 'bearerAuth' as const,
+        requestBody: 'serviceTypeResolve' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: serviceTypeHandlers.resolve,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/notifications',
+        operationId: 'listNotifications',
+        tags: ['Notifications'],
+        summary: 'What needs the signed-in person (the bell): count and items',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 500],
+        handlers: serviceTypeHandlers.notifications,
       },
       {
         method: 'get' as const,

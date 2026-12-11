@@ -453,6 +453,9 @@ const jobCardContentFields = {
   // by hand because it is not in the ERP stock master.
   itemCode: optionalText(120),
   mainGroup: optionalText(120),
+  // Modification #383: the model's service type picks the automatic service charge (this job only).
+  serviceType: z.enum(['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC']).nullable().optional(),
+  serviceTypeReason: optionalText(300),
   groupName: optionalText(120),
   subGroup: optionalText(120),
   itemInMaster: z.boolean().optional(),
@@ -569,6 +572,8 @@ const walkInLineSchema = z
     brand: optionalText(120),
     itemCode: optionalText(120),
     mainGroup: optionalText(120),
+    serviceType: z.enum(['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC']).nullable().optional(),
+    serviceTypeReason: optionalText(300),
     groupName: optionalText(120),
     subGroup: optionalText(120),
     itemInMaster: z.boolean().optional(),

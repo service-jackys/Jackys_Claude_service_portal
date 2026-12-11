@@ -214,6 +214,14 @@ const requestBodies = {
       },
     },
   },
+  serviceTypeResolve: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { $ref: '#/components/schemas/ServiceTypeResolveRequest' },
+      },
+    },
+  },
   categoryMapping: {
     required: true,
     content: {
@@ -1028,6 +1036,20 @@ export function createOpenApiDocument(routes: RouteDefinition[]) {
           additionalProperties: false,
           required: ['erpInvMandatory'],
           properties: { erpInvMandatory: { type: 'boolean' } },
+        },
+        ServiceTypeResolveRequest: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['action'],
+          properties: {
+            action: { type: 'string', enum: ['verify', 'change', 'reject'] },
+            serviceType: {
+              type: 'string',
+              enum: ['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC'],
+              nullable: true,
+            },
+            note: { type: 'string', maxLength: 500, nullable: true },
+          },
         },
         CategoryMappingRequest: {
           type: 'object',
