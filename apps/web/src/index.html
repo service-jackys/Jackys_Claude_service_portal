@@ -13275,6 +13275,76 @@
         flex-wrap: wrap;
         margin: 4px 0;
       }
+      /* Job list scrolls inside its own panel (#391): header and the first two columns stay in
+         view. Font sizes are the table's own. */
+      .jc-scroll {
+        max-height: calc(100vh - 15rem);
+        min-height: 22rem;
+        overflow: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        scrollbar-gutter: stable;
+        scrollbar-width: thin;
+        scrollbar-color: #9db3cc #eef3f8;
+      }
+      .jc-scroll::-webkit-scrollbar {
+        width: 12px;
+        height: 12px;
+      }
+      .jc-scroll::-webkit-scrollbar-track {
+        background: #eef3f8;
+      }
+      .jc-scroll::-webkit-scrollbar-thumb {
+        background: #9db3cc;
+        border-radius: 8px;
+        border: 2px solid #eef3f8;
+      }
+      .jc-scroll .job-card-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        min-width: 1100px;
+      }
+      .jc-scroll .job-card-table th,
+      .jc-scroll .job-card-table td {
+        padding-left: 0.55rem;
+        padding-right: 0.55rem;
+      }
+      .jc-scroll .job-card-table th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: #f6f9fc;
+      }
+      .jc-scroll .job-card-table td {
+        background: var(--surface, #fff);
+      }
+      .jc-scroll .job-card-table tbody tr:hover td {
+        background: #f7fbff;
+      }
+      .jc-scroll .job-card-table .jc-sel {
+        width: 2.6rem;
+        min-width: 2.6rem;
+        max-width: 2.6rem;
+        padding-left: 0.3rem;
+        padding-right: 0.3rem;
+      }
+      .jc-scroll .job-card-table th:nth-child(-n + 2),
+      .jc-scroll .job-card-table td:nth-child(-n + 2) {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+      }
+      .jc-scroll .job-card-table th:nth-child(2),
+      .jc-scroll .job-card-table td:nth-child(2) {
+        left: 2.6rem;
+        box-shadow: 1px 0 0 var(--line);
+      }
+      .jc-scroll .job-card-table th:nth-child(-n + 2) {
+        z-index: 4;
+      }
+      .job-card-table td:nth-child(4) {
+        max-width: 16rem;
+      }
       /* Modification #383: notification bell and service type prompt */
       .nb-wrap {
         position: relative;
@@ -18510,9 +18580,6 @@
         background: #fde8e7;
         color: #a3201a;
       }
-      #dashVisitDraftGroup {
-        border-top: 4px solid var(--accent-warranty);
-      }
       .dashboard-tile.tile-warn {
         border-color: #e6b730;
         background: #fffbea;
@@ -21491,7 +21558,14 @@
                           style="--group-accent: var(--accent-warranty)"
                           hidden
                         >
-                          <h4>Awaiting schedule jobs</h4>
+                          <h4>
+                            <span class="dashboard-group-icon" aria-hidden="true"
+                              ><svg viewBox="0 0 24 24">
+                                <path d="M5 5h14v15H5z M5 9h14 M8 3v4 M16 3v4" />
+                                <circle cx="15" cy="15" r="2.6" />
+                                <path d="M15 13.8v1.3l.9.5" /></svg></span
+                            >Awaiting schedule jobs
+                          </h4>
                           <div class="dashboard-tiles" id="dashVisitDraftTiles"></div>
                         </div>
                         <div
@@ -21695,7 +21769,7 @@
                     </button>
                   </span>
                 </div>
-                <div class="table-wrap">
+                <div class="table-wrap jc-scroll" tabindex="0" aria-label="Service job cards list">
                   <table class="job-card-table">
                     <caption class="visually-hidden">
                       Service job cards

@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 391,
+    "title": "Job list scrolls inside its panel; Awaiting schedule jobs card matches the others",
+    "area": "Scheduler",
+    "date": "2026-12-14",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job cards list, Dashboard.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": "pull and hard-refresh.",
+    "migrations": [],
+    "files": "apps/web/src/index.html, modification.md."
+  },
+  {
     "id": 390,
     "title": "Job card and quotation link; walk-in \"Waiting for collection\"",
     "area": "Job cards",
