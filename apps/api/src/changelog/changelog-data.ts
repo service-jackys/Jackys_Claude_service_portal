@@ -42,7 +42,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
     "needsYou": "pull and hard-refresh.",
     "migrations": [],
-    "files": "apps/web/src/index.html, modification.md."
+    "files": "apps/web/src/index.html, apps/web/src/app.js, tests/e2e/job-list-sort.spec.ts, modification.md."
   },
   {
     "id": 390,
