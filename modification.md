@@ -5205,6 +5205,30 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #390 — Job card and quotation link; walk-in "Waiting for collection"
+
+- **Date:** 2026-12-14
+- **Status:** Code complete — pull, run migration 123, restart the API, hard-refresh.
+- **Scope:** Service job cards, Quotations, job card list. Requested by Gelloyd.
+
+**What changed:**
+1. **Quotation from a job card (job first).** An Out Warranty job card gets a Quotation panel with "Create quotation". The new quotation opens prefilled from the job (customer, contact, model, serial, complaint). When it is saved it is linked to the job card. One quotation per job card, one job card per quotation.
+2. **Warranty rule.** A quotation is only for Out Warranty jobs. For an In Warranty job the user is asked "Change to Out Warranty?" and the service charge is then taken from the Rate card. Only Admin or Service Head can confirm; others are told to ask them. The change is audited.
+3. **Chips.** The job list and the job card show: "Waiting for PO approval" (quotation Pending and job Customer approval pending), a glowing "Quotation approved" (record how the customer approved, then set WIP), "Quotation rejected" (nothing moves; set BER or Rejected yourself). Click the reference to open the quotation. The quotation page shows the linked job card.
+4. **Waiting for customer collection (walk-in jobs only).** A walk-in job at Repair Completed and not Delivered shows "Waiting for collection" with days waiting, a new status filter and a "Customer contacted" column. New follow-up box: "Customer contacted on" (with "Contacted today") and who recorded it.
+5. **Status remark** on the job card (what is awaited, for example the LPO), with a tooltip on Job status: "Waiting for the customer's approval (PO, quote or other). Check the remarks for what is awaited."
+6. The job list search also finds the linked quotation reference.
+
+**Not changed:** existing jobs, quotations, billing, TAT and revenue figures. Quotation-sourced and scheduled jobs behave as before. Old walk-in jobs that are Repair Completed and not Delivered now show the new label.
+
+**Database:** migration 123 adds table job_card_quotation_links and columns customer_contacted_on / by, status_remark, repair_completed_at (stamped by a trigger, backfilled).
+
+**Tests:** tests/integration/job-quotation-link.test.ts; tests/e2e/job-quotation-link.spec.ts.
+
+**Files.** packages/db/migrations/123_job_quotation_link.sql, packages/db/src/job-cards.ts, apps/api/src/job-cards/{service,routes}.ts, apps/api/src/api/route-catalog.ts, apps/web/src/app.js, index.html, tests, modification.md.
+
+**Needs you:** pull, run migration 123, restart the API, hard-refresh.
+
 ## Modification #389 — Model service types: no review for the group default; Approve wording
 
 - **Date:** 2026-12-14

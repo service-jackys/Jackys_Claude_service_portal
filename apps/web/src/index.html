@@ -13205,6 +13205,76 @@
       #serviceTypesWorkspace .st-clean-table {
         margin-top: 0.5rem;
       }
+      /* Modification #390: job card and quotation link chips */
+      .jq-chip {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 1px 9px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        white-space: nowrap;
+        background: #eef1f6;
+        color: #45556b;
+        border: 1px solid #dbe5f1;
+        margin: 1px 2px 1px 0;
+        cursor: default;
+      }
+      .jq-chip.warn {
+        background: #fff3cf;
+        color: #7a5a00;
+        border-color: #f0dc9b;
+      }
+      .jq-chip.bad {
+        background: #fde8e8;
+        color: #a12626;
+        border-color: #f3c4c4;
+      }
+      .jq-chip.ok {
+        background: #e3f5ea;
+        color: #14683a;
+        border-color: #c5e8d1;
+      }
+      .jq-chip.ref {
+        background: #f1ecff;
+        color: #5b3fc4;
+        border-color: #d9cffb;
+        cursor: pointer;
+      }
+      .jq-chip.glow {
+        background: #e3f5ea;
+        color: #14683a;
+        border-color: #7fd0a0;
+        animation: jq-glow 1.8s ease-in-out infinite;
+      }
+      @keyframes jq-glow {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(31, 170, 92, 0);
+        }
+        50% {
+          box-shadow: 0 0 0 5px rgba(31, 170, 92, 0.28);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .jq-chip.glow {
+          animation: none;
+          box-shadow: 0 0 0 3px rgba(31, 170, 92, 0.28);
+        }
+      }
+      .jq-panel {
+        border: 1px solid #dbe5f1;
+        border-radius: 12px;
+        padding: 12px;
+        margin: 10px 0;
+        background: #fbfdff;
+      }
+      .jq-panel .jq-row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 4px 0;
+      }
       /* Modification #383: notification bell and service type prompt */
       .nb-wrap {
         position: relative;
@@ -21581,6 +21651,7 @@
                     <option>Rejected</option>
                     <option>Cancelled</option>
                     <option>Repair Completed</option>
+                    <option value="Waiting for collection">Waiting for collection (walk-in)</option>
                     <option value="Awaiting final status">Awaiting final status</option>
                     <option value="Closure approval pending">Closure approval pending</option>
                     <option>Delivered</option></select
@@ -21645,6 +21716,8 @@
                         <th>Schedule</th>
                         <th>Status</th>
                         <th>Final status</th>
+                        <th>Customer contacted</th>
+                        <th>Quotation</th>
                         <th>
                           TAT<span class="tooltip tooltip-right" tabindex="0"
                             ><span class="tooltip-icon" aria-hidden="true">i</span
@@ -21750,6 +21823,8 @@
                     </button>
                   </div>
                   <div class="next-step" id="jobCardNextStep" hidden></div>
+                  <div class="jq-panel" id="jobCardQuotationPanel" hidden></div>
+                  <div class="jq-panel" id="jobCardFollowUpPanel" hidden></div>
                   <div class="next-step is-warn" id="jobCardClosureApproval" hidden></div>
                   <div class="detail-grid" id="jobCardDetailGrid"></div>
                   <div class="detail-actions" id="jobCardActions" hidden>

@@ -2265,7 +2265,7 @@
         <div class="jc-sec-body">
       <div class="field-grid">
         <div class="field"><label for="${prefix}DeliveryDate">Delivery date ${tipHtml('Captured automatically on the day the job is saved as Delivered. Enter a date here only to record a different delivery day.')}</label><input type="date" id="${prefix}DeliveryDate"></div>
-        <div class="field"><label for="${prefix}JobFinalStatus">Job status ${tipHtml('Where the job is right now. Customer approval pending waits for the customer to approve out-of-warranty work, then WIP. Use BER when the item cannot be repaired economically. Repair Completed when the work is finished.')}</label><select id="${prefix}JobFinalStatus">${jobFinalStatusOptions.map((status) => `<option value="${status}">${status}</option>`).join('')}</select></div>
+        <div class="field"><label for="${prefix}JobFinalStatus">Job status ${tipHtml('Where the job is right now. Customer approval pending waits for the customer to approve out-of-warranty work, then WIP. Customer approval pending means waiting for the customer\'s approval (PO, quote or other): check the remarks for what is awaited. Use BER when the item cannot be repaired economically. Repair Completed when the work is finished.')}</label><select id="${prefix}JobFinalStatus">${jobFinalStatusOptions.map((status) => `<option value="${status}">${status}</option>`).join('')}</select></div>
         <div class="field"><label for="${prefix}FinalStatus">Final status ${tipHtml('Delivered once the customer has the unit back. It can be chosen when the job status is Repair Completed, BER, Rejected or Cancelled. Leave it blank while the job is open. A BER, Rejected or Cancelled job asks for a reason. Delivered locks the card; only an admin can edit it after that.')}</label><select id="${prefix}FinalStatus"><option value="">Open (not delivered)</option>${finalStatusOptions.map((status) => `<option value="${status}">${status}</option>`).join('')}</select></div>
         <div class="field" id="${prefix}StickerField"${prefix === 'jce' ? '' : ' hidden'}><label class="check-label" for="${prefix}StickerAttached"><input type="checkbox" id="${prefix}StickerAttached"> Sticker attached ${tipHtml('Tick when the printed unit sticker (Print unit sticker) is stuck on the unit. It is required before the job card can be marked Delivered. Job cards imported from the old sheet are exempt.')}</label></div>
         <div class="field" id="${prefix}FinalStatusReasonField" hidden><label for="${prefix}FinalStatusReason">Reason ${tipHtml('Why this BER, Rejected or Cancelled job is being delivered back.')}</label><select id="${prefix}FinalStatusReason"><option value="">Select a reason</option>${finalStatusReasonOptions.map((reason) => `<option value="${reason}">${reason}</option>`).join('')}</select><p class="field-hint is-warn" id="${prefix}FinalStatusWarning"></p></div>
@@ -6702,6 +6702,48 @@ ${bodyHtml}
     });
   }, 60000);
 
+  // Modification #390: walk-in collection label, customer contacted date and the quotation chips.
+  function collectionChip(jobCard) {
+    if (jobCard.collectionDays == null) return '';
+    const days = jobCard.collectionDays;
+    return `<span class="jq-chip warn" title="Repair completed, not yet collected by the customer">Waiting for collection · ${days} ${days === 1 ? 'day' : 'days'}</span>`;
+  }
+  function contactedCell(jobCard) {
+    if (jobCard.sourceType !== 'Walk-in') return '';
+    if (jobCard.customerContactedOn) {
+      return `${escapeHtml(formatDate(jobCard.customerContactedOn))}${jobCard.customerContactedBy ? '<br><small>' + escapeHtml(jobCard.customerContactedBy) + '</small>' : ''}`;
+    }
+    return jobCard.collectionDays != null ? '<small>Not contacted yet</small>' : '';
+  }
+  /** The quotation this job card is tied to: made from one (quotation first) or raised for it (job first). */
+  function jobQuotationInfo(jobCard) {
+    const reference = jobCard.linkedQuotationReference || jobCard.quotationReference;
+    if (!reference) return null;
+    return {
+      reference,
+      status: jobCard.linkedQuotationReference ? jobCard.linkedQuotationStatus : jobCard.sourceQuotationStatus,
+      quotationId: jobCard.linkedQuotationId || jobCard.quotationId || '',
+      jobFirst: Boolean(jobCard.linkedQuotationReference),
+    };
+  }
+  function quotationChips(jobCard) {
+    const info = jobQuotationInfo(jobCard);
+    if (!info) return '';
+    const waiting = jobCard.jobFinalStatus === 'Customer approval pending';
+    const ref = `<span class="jq-chip ref" data-jq-quotation="${escapeHtml(info.quotationId)}" title="Open the quotation">${escapeHtml(info.reference)}</span>`;
+    let state = '';
+    if (info.status === 'Approved' && waiting) {
+      state = '<span class="jq-chip glow" title="The quotation is approved. Record how the customer approved to move the job to WIP.">Quotation approved</span>';
+    } else if (info.status === 'Rejected' && jobCard.jobFinalStatus !== 'BER' && jobCard.jobFinalStatus !== 'Rejected') {
+      state = '<span class="jq-chip bad" title="The quotation was rejected. Set the job status to BER or Rejected.">Quotation rejected</span>';
+    } else if (info.status === 'Pending' && waiting) {
+      state = '<span class="jq-chip warn" title="The quotation is still pending.">Waiting for PO approval</span>';
+    } else if (info.status) {
+      state = `<span class="jq-chip">${escapeHtml(info.status)}</span>`;
+    }
+    return ref + state;
+  }
+
   function renderJobCards(jobCards) {
     const body = $('#jobCardsBody');
     selectedJobCards.clear();
@@ -6709,7 +6751,7 @@ ${bodyHtml}
     body.innerHTML = jobCards
       .map(
         (jobCard) =>
-          `<tr><td class="jc-sel"><input type="checkbox" data-jc-select="${escapeHtml(jobCard.id)}" aria-label="Select ${escapeHtml(jobCard.jobCardReference)} for sticker printing"></td><td><button class="table-link" type="button" data-job-card-id="${escapeHtml(jobCard.id)}">${escapeHtml(jobCard.jobCardReference)}</button></td><td><button class="table-link" type="button" data-appointment-id="${escapeHtml(jobCard.appointmentId)}">${escapeHtml(jobCard.appointmentReference)}</button></td><td><strong>${escapeHtml(jobCard.customerName)}</strong><br>${escapeHtml(jobCard.contactNumber)}</td><td>${customerTypeBadge(jobCard.customerType)}</td><td>${escapeHtml(appointmentDateTime(jobCard))}</td><td><span class="status ${statusClass(jobCard.jobFinalStatus || jobCard.status)}">${escapeHtml(jobCard.jobFinalStatus || jobCard.status)}</span></td><td>${jobCard.finalStatus ? `<span class="status ${statusClass(jobCard.finalStatus)}">${escapeHtml(jobCard.finalStatus)}</span>` : ''}</td><td>${jobCardTatPill(jobCard)}</td><td class="jc-print">${jobCardPrintButton(jobCard)}</td></tr>`,
+          `<tr><td class="jc-sel"><input type="checkbox" data-jc-select="${escapeHtml(jobCard.id)}" aria-label="Select ${escapeHtml(jobCard.jobCardReference)} for sticker printing"></td><td><button class="table-link" type="button" data-job-card-id="${escapeHtml(jobCard.id)}">${escapeHtml(jobCard.jobCardReference)}</button></td><td><button class="table-link" type="button" data-appointment-id="${escapeHtml(jobCard.appointmentId)}">${escapeHtml(jobCard.appointmentReference)}</button></td><td><strong>${escapeHtml(jobCard.customerName)}</strong><br>${escapeHtml(jobCard.contactNumber)}</td><td>${customerTypeBadge(jobCard.customerType)}</td><td>${escapeHtml(appointmentDateTime(jobCard))}</td><td><span class="status ${statusClass(jobCard.jobFinalStatus || jobCard.status)}">${escapeHtml(jobCard.jobFinalStatus || jobCard.status)}</span></td><td>${jobCard.finalStatus ? `<span class="status ${statusClass(jobCard.finalStatus)}">${escapeHtml(jobCard.finalStatus)}</span>` : collectionChip(jobCard)}</td><td>${contactedCell(jobCard)}</td><td>${quotationChips(jobCard)}</td><td>${jobCardTatPill(jobCard)}</td><td class="jc-print">${jobCardPrintButton(jobCard)}</td></tr>`,
       )
       .join('');
     $('#jobCardsEmpty').textContent = 'No service job cards match the selected filters.';
@@ -6720,6 +6762,12 @@ ${bodyHtml}
       .forEach((button) =>
         button.addEventListener('click', () => loadJobCardDetail(button.dataset.jobCardId)),
       );
+    body.querySelectorAll('[data-jq-quotation]').forEach((chip) =>
+      chip.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openQuotationFromJob(chip.dataset.jqQuotation);
+      }),
+    );
     // Workflow link (see modification.md #5): jump straight to the
     // appointment this job card came from.
     body.querySelectorAll('[data-appointment-id]').forEach((button) =>
@@ -6841,7 +6889,7 @@ ${bodyHtml}
     const tatFilter = $('#jobCardTatFilter').value;
     if (tatFilter && !awaiting) params.set('tat', tatFilter);
     $('#jobCardsBody').innerHTML =
-      '<tr><td colspan="10" class="empty-state">Loading service job cards…</td></tr>';
+      '<tr><td colspan="12" class="empty-state">Loading service job cards…</td></tr>';
     try {
       if (awaiting) {
         const awaitingResult = await apiRequest('/api/job-cards/awaiting?' + params);
@@ -6916,6 +6964,13 @@ ${bodyHtml}
     $('#createJobCardFromQuotationButton').hidden = true;
     host.hidden = true;
     host.innerHTML = '';
+    if (jobResult.linkedJobCard) {
+      const linked = jobResult.linkedJobCard;
+      $('#quotationJobCardStatus').innerHTML =
+        `Linked job card: <button class="table-link" type="button" id="viewQuotationJobCardButton">${escapeHtml(linked.jobCardReference)}</button> <span class="jq-chip ref">${escapeHtml(linked.jobFinalStatus || '')}</span>`;
+      $('#viewQuotationJobCardButton').addEventListener('click', () => { setWorkspaceMode('job-cards'); loadJobCardDetail(linked.jobCardId); });
+      return;
+    }
     if (!approved) {
       $('#quotationJobCardStatus').textContent =
         'Status is ' +
@@ -7215,11 +7270,25 @@ ${bodyHtml}
       });
       $('#quotationCreatePanel').hidden = true;
       wfClearDraft('quotation:qtc');
+      let linkNote = '';
+      if (pendingQuotationJobLink) {
+        const jobId = pendingQuotationJobLink;
+        pendingQuotationJobLink = null;
+        try {
+          await apiRequest('/api/job-cards/' + encodeURIComponent(jobId) + '/quotation-link', {
+            method: 'POST',
+            body: JSON.stringify({ quotationId: result.quotation.id }),
+          });
+          linkNote = ' It is linked to the job card.';
+        } catch (linkError) {
+          linkNote = ' It could not be linked to the job card: ' + linkError.message;
+        }
+      }
       await loadQuotations();
       await loadQuotationDetail(result.quotation.id);
       setMessage(
         '#workspaceMessage',
-        `Quotation ${result.quotation.quotationReference} created.`,
+        `Quotation ${result.quotation.quotationReference} created.${linkNote}`,
         true,
       );
     } catch (error) {
@@ -10392,6 +10461,199 @@ ${bodyHtml}
     }
   });
 
+
+  // ---- Job card and quotation link (#390) ---------------------------------------------------
+  let pendingQuotationJobLink = null; // job card id waiting for the quotation being created
+
+  function openQuotationFromJob(id) {
+    if (!id || !hasPermission('quotation.read')) return;
+    setWorkspaceMode('quotations');
+    loadQuotationDetail(id);
+  }
+
+  function renderJobQuotationPanel(jobCard) {
+    const box = $('#jobCardQuotationPanel');
+    if (!box) return;
+    const info = jobQuotationInfo(jobCard);
+    const outWarranty = normalizeWarrantyText(jobCard.warrantyStatus) === 'Out Warranty';
+    const canWriteJob = hasPermission('service_job_card.write');
+    const canWriteQuote = hasPermission('quotation.write');
+    const locked = Boolean(jobCard.finalStatus);
+    // Quotation-sourced jobs show their own quotation; job-first jobs show the linked one;
+    // otherwise only Out Warranty jobs can start a quotation.
+    if (!info && !(outWarranty || normalizeWarrantyText(jobCard.warrantyStatus) === 'In Warranty')) {
+      box.hidden = true;
+      return;
+    }
+    let body = '';
+    if (info) {
+      const state = quotationChips({ ...jobCard });
+      const hint =
+        info.status === 'Approved'
+          ? 'The quotation is approved. Record how the customer approved by setting the job status to WIP.'
+          : info.status === 'Rejected'
+            ? 'The quotation was rejected. Set the job status to BER or Rejected when you are ready.'
+            : 'Waiting for the customer to approve the quotation. The job stays at Customer approval pending.';
+      body = `<div class="jq-row">${state || ''}<span class="form-note">${escapeHtml(hint)}</span></div>`;
+      if (info.status === 'Approved' && jobCard.jobFinalStatus === 'Customer approval pending' && canWriteJob) {
+        body += '<button class="button button-primary" type="button" data-jq-record>Record how the customer approved</button>';
+      }
+    } else if (!outWarranty) {
+      body =
+        '<p class="form-note">This job is In Warranty, so it has no quotation. If the customer must pay, change it to Out Warranty and the service charge will be taken from the Rate card.</p>' +
+        (canWriteQuote && canWriteJob && !locked
+          ? '<button class="button button-outline" type="button" data-jq-create>Create quotation</button>'
+          : '');
+    } else {
+      body =
+        '<p class="form-note">No quotation yet. Create one for this unit and it is linked to this job card.</p>' +
+        (canWriteQuote && canWriteJob && !locked
+          ? '<button class="button button-primary" type="button" data-jq-create>Create quotation</button>'
+          : '');
+    }
+    box.innerHTML = `<h4>Quotation</h4>${body}`;
+    box.hidden = false;
+    box.querySelector('[data-jq-create]')?.addEventListener('click', () => startQuotationFromJob(jobCard));
+    box.querySelector('[data-jq-record]')?.addEventListener('click', () => {
+      const select = $('#jceJobFinalStatus');
+      if (select) {
+        select.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        select.focus({ preventScroll: true });
+      }
+      setMessage('#workspaceMessage', 'Set the job status to WIP and choose how the customer approved.', true);
+    });
+    box.querySelectorAll('[data-jq-quotation]').forEach((chip) =>
+      chip.addEventListener('click', () => openQuotationFromJob(chip.dataset.jqQuotation)),
+    );
+  }
+
+  function renderJobFollowUpPanel(jobCard) {
+    const box = $('#jobCardFollowUpPanel');
+    if (!box) return;
+    const walkInWaiting =
+      jobCard.sourceType === 'Walk-in' && jobCard.jobFinalStatus === 'Repair Completed' && !jobCard.finalStatus;
+    const approvalWaiting = jobCard.jobFinalStatus === 'Customer approval pending';
+    if (!walkInWaiting && !approvalWaiting && !jobCard.statusRemark && !jobCard.customerContactedOn) {
+      box.hidden = true;
+      return;
+    }
+    const canWrite = hasPermission('service_job_card.write') && !jobCard.finalStatus;
+    const dis = canWrite ? '' : ' disabled';
+    const day = (jobCard.customerContactedOn || '').slice(0, 10);
+    box.innerHTML = `<h4>${walkInWaiting ? 'Waiting for customer collection' : 'Follow-up'}${
+      jobCard.collectionDays != null ? ` <span class="jq-chip warn">${jobCard.collectionDays} day${jobCard.collectionDays === 1 ? '' : 's'} waiting</span>` : ''
+    }</h4>
+      <div class="field-grid">
+        ${
+          jobCard.sourceType === 'Walk-in'
+            ? `<div class="field"><label for="jqContactedOn">Customer contacted on</label><input type="date" id="jqContactedOn" value="${escapeHtml(day)}"${dis}>
+               <small class="field-hint">${jobCard.customerContactedBy ? 'Recorded by ' + escapeHtml(jobCard.customerContactedBy) : 'Date the customer was called to collect.'}</small></div>
+               <div class="field"><label>&nbsp;</label><button class="button button-outline" type="button" id="jqContactedToday"${dis}>Contacted today</button></div>`
+            : ''
+        }
+        <div class="field field-wide"><label for="jqStatusRemark">Status remark ${tipHtml("Waiting for the customer's approval (PO, quote or other). Check the remarks for what is awaited.")}</label><input type="text" id="jqStatusRemark" maxlength="300" value="${escapeHtml(jobCard.statusRemark || '')}" placeholder="What is awaited, for example LPO from the school"${dis}></div>
+      </div>
+      ${canWrite ? '<button class="button button-secondary" type="button" id="jqSaveFollowUp">Save follow-up</button>' : ''}`;
+    box.hidden = false;
+    $('#jqContactedToday')?.addEventListener('click', () => {
+      $('#jqContactedOn').value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+    });
+    $('#jqSaveFollowUp')?.addEventListener('click', async () => {
+      const button = $('#jqSaveFollowUp');
+      const payload = { statusRemark: $('#jqStatusRemark').value.trim() || null };
+      if ($('#jqContactedOn')) payload.customerContactedOn = $('#jqContactedOn').value || null;
+      setBusy(button, true, 'Saving…');
+      try {
+        await apiRequest('/api/job-cards/' + encodeURIComponent(jobCard.id) + '/follow-up', {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        await loadJobCardDetail(jobCard.id);
+        loadJobCards();
+        setMessage('#workspaceMessage', 'Follow-up saved.', true);
+      } catch (error) {
+        setMessage('#workspaceMessage', error.message);
+      } finally {
+        setBusy(button, false);
+      }
+    });
+  }
+
+  function askJobQuotationWarning(text, okLabel) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement('dialog');
+      dialog.className = 'q-status-dialog';
+      dialog.innerHTML = `<form method="dialog"><h4>Change to Out Warranty?</h4><p class="form-note">${escapeHtml(text)}</p>
+        <div class="form-footer"><button class="button button-outline" value="cancel" type="submit">Cancel</button>${
+          okLabel ? `<button class="button button-primary" value="ok" type="submit">${escapeHtml(okLabel)}</button>` : ''
+        }</div></form>`;
+      document.body.appendChild(dialog);
+      dialog.addEventListener('close', () => {
+        const ok = dialog.returnValue === 'ok';
+        dialog.remove();
+        resolve(ok);
+      });
+      dialog.showModal();
+    });
+  }
+
+  async function startQuotationFromJob(jobCard) {
+    if (normalizeWarrantyText(jobCard.warrantyStatus) !== 'Out Warranty') {
+      if (!hasPermission('service_types.review')) {
+        await askJobQuotationWarning(
+          'This job is In Warranty. A quotation is only for Out Warranty jobs. Ask your Admin or Service Head to change it to Out Warranty.',
+          '',
+        );
+        return;
+      }
+      const ok = await askJobQuotationWarning(
+        'This job is In Warranty. Change it to Out Warranty to create a quotation? The service charge will then be taken from the Rate card.',
+        'Change to Out Warranty',
+      );
+      if (!ok) return;
+      try {
+        await apiRequest('/api/job-cards/' + encodeURIComponent(jobCard.id) + '/change-to-out-warranty', {
+          method: 'POST',
+          body: '{}',
+        });
+      } catch (error) {
+        setMessage('#workspaceMessage', error.message);
+        return;
+      }
+    }
+    pendingQuotationJobLink = jobCard.id;
+    setWorkspaceMode('quotations');
+    $('#quotationDetail').hidden = true;
+    $('#createQuotationButton').click();
+    fillQuotationForm('qtc', {
+      quotationDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }),
+      customerType: jobCard.customerType || '',
+      b2bBranchSchool: jobCard.b2bBranchSchool || '',
+      customerName: jobCard.customerName || '',
+      contactNumber: jobCard.customerContact || '',
+      technicianName: jobCard.technicianName || '',
+      customerComplaint: jobCard.complaint || '',
+      warrantyStatus: 'Out Warranty',
+      products: [
+        {
+          unitKey: 'u1',
+          partNo: jobCard.modelNo || '',
+          description: jobCard.itemDescription || '',
+          brand: jobCard.brand || '',
+          serialNo: jobCard.serialNo || '',
+          warranty: 'Out Warranty',
+          complaint: jobCard.complaint || '',
+        },
+      ],
+      parts: [],
+    });
+    setMessage(
+      '#workspaceMessage',
+      `Creating a quotation for ${jobCard.jobCardReference}. It is linked to the job card when you save it.`,
+      true,
+    );
+  }
+
   function renderJobCardGuide(jobCard) {
     const box = $('#jobCardNextStep');
     const guides = {
@@ -10688,6 +10950,8 @@ ${bodyHtml}
       if (!$('#jobCardActions').hidden) applyMasterContext('jce', result);
       renderJobCardGuide(jobCard);
       renderClosureApproval(jobCard);
+      renderJobQuotationPanel(jobCard);
+      renderJobFollowUpPanel(jobCard);
       $('#jobCardDetailHeading').textContent =
         jobCard.jobCardReference || 'Service job card details';
       renderRecordFollowUp('job_card', jobCard);
@@ -13553,6 +13817,7 @@ ${bodyHtml}
   });
   $('#cancelQuotationCreateButton').addEventListener('click', () => {
     $('#quotationCreatePanel').hidden = true;
+    pendingQuotationJobLink = null;
   });
   $('#quotationCreateForm').addEventListener('submit', async (event) => {
     event.preventDefault();

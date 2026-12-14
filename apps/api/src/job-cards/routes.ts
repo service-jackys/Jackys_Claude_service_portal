@@ -230,6 +230,73 @@ export function createServiceJobCardHandlers(
         }
       },
     ],
+    linkQuotation: [
+      requirePermission('service_job_card.write'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response
+            .status(201)
+            .json(
+              await service.linkQuotation(
+                String(request.params.id),
+                String(request.body?.quotationId ?? ''),
+                auth.profileId,
+                request.header('x-request-id') ?? undefined,
+              ),
+            );
+        } catch (error) {
+          if (error instanceof ServiceJobCardError) {
+            serviceError(error, response);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
+    changeToOutWarranty: [
+      requirePermission('service_types.review'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json({
+            jobCard: await service.changeToOutWarrantyForQuotation(
+              String(request.params.id),
+              auth.profileId,
+              request.header('x-request-id') ?? undefined,
+            ),
+          });
+        } catch (error) {
+          if (error instanceof ServiceJobCardError) {
+            serviceError(error, response);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
+    saveFollowUp: [
+      requirePermission('service_job_card.write'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json({
+            jobCard: await service.saveFollowUp(
+              String(request.params.id),
+              request.body,
+              auth.profileId,
+              request.header('x-request-id') ?? undefined,
+            ),
+          });
+        } catch (error) {
+          if (error instanceof ServiceJobCardError) {
+            serviceError(error, response);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
     byAppointment: [
       requirePermission('service_job_card.read'),
       async (request, response, next) => {

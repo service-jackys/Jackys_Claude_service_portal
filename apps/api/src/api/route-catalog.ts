@@ -701,6 +701,18 @@ export function createRouteCatalog(
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
+        linkQuotation: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        changeToOutWarranty: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        saveFollowUp: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
         walkInCreate: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
@@ -3047,6 +3059,40 @@ export function createRouteCatalog(
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: [200, 400, 401, 403, 404, 409, 500],
         handlers: serviceJobCardHandlers.updateContent,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/job-cards/{id}/quotation-link',
+        operationId: 'linkServiceJobCardQuotation',
+        tags: ['Service Job Cards'],
+        summary: 'Link a saved quotation to an Out Warranty job card (one quotation per job card)',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [201, 400, 401, 403, 404, 409, 500],
+        handlers: serviceJobCardHandlers.linkQuotation,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/job-cards/{id}/change-to-out-warranty',
+        operationId: 'changeServiceJobCardToOutWarranty',
+        tags: ['Service Job Cards'],
+        summary:
+          'Change an In Warranty job to Out Warranty so it can have a quotation (Admin or Service Head); the charge is re-priced from the Rate card',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 401, 403, 404, 409, 500],
+        handlers: serviceJobCardHandlers.changeToOutWarranty,
+      },
+      {
+        method: 'patch' as const,
+        path: '/api/job-cards/{id}/follow-up',
+        operationId: 'saveServiceJobCardFollowUp',
+        tags: ['Service Job Cards'],
+        summary: 'Save the walk-in customer contacted date and the job status remark',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: serviceJobCardHandlers.saveFollowUp,
       },
       {
         method: 'patch' as const,

@@ -18,6 +18,16 @@ export type ServiceJobCardRecord = {
   appointmentReference: string | null;
   quotationId: string | null;
   quotationReference: string | null;
+  sourceQuotationStatus: string | null;
+  linkedQuotationId: string | null;
+  linkedQuotationReference: string | null;
+  linkedQuotationStatus: string | null;
+  customerContactedOn: string | null;
+  customerContactedBy: string | null;
+  statusRemark: string | null;
+  repairCompletedAt: Date | null;
+  /** Walk-in job, Repair Completed and not Delivered: whole days waiting for collection. */
+  collectionDays: number | null;
   // '' = the job card covers the whole quotation; otherwise the unit it was made for.
   quotationUnitKey: string;
   // Walk-in visit (migration 112): cards opened together share a visit reference.
@@ -195,6 +205,19 @@ const columns = `
   service_job_cards.visit_unit_no::int AS "visitUnitNo",
   service_job_cards.visit_unit_count::int AS "visitUnitCount",
   quotations.quotation_reference AS "quotationReference",
+  quotations.quotation_status AS "sourceQuotationStatus",
+  (SELECT l.quotation_id::text FROM job_card_quotation_links l WHERE l.job_card_id = service_job_cards.id) AS "linkedQuotationId",
+  (SELECT q.quotation_reference FROM job_card_quotation_links l JOIN quotations q ON q.id = l.quotation_id WHERE l.job_card_id = service_job_cards.id) AS "linkedQuotationReference",
+  (SELECT q.quotation_status FROM job_card_quotation_links l JOIN quotations q ON q.id = l.quotation_id WHERE l.job_card_id = service_job_cards.id) AS "linkedQuotationStatus",
+  service_job_cards.customer_contacted_on::text AS "customerContactedOn",
+  service_job_cards.customer_contacted_by AS "customerContactedBy",
+  service_job_cards.status_remark AS "statusRemark",
+  service_job_cards.repair_completed_at AS "repairCompletedAt",
+  CASE WHEN service_job_cards.source_type = 'Walk-in'
+        AND service_job_cards.job_final_status = 'Repair Completed'
+        AND service_job_cards.final_status IS NULL
+       THEN GREATEST(0, floor(extract(epoch FROM now() - COALESCE(service_job_cards.repair_completed_at, service_job_cards.updated_at)) / 86400))::int
+  END AS "collectionDays",
   appointments.complaint_id AS "complaintId",
   complaints.complaint_reference AS "complaintReference",
   appointments.appointment_date::text AS "appointmentDate",
@@ -577,6 +600,10 @@ export async function listServiceJobCards(
       filters.push(
         `service_job_cards.final_status IS NULL AND service_job_cards.job_final_status IN ('Repair Completed', 'BER', 'Rejected', 'Cancelled')`,
       );
+    } else if (query.status === 'Waiting for collection') {
+      filters.push(
+        `service_job_cards.source_type = 'Walk-in' AND service_job_cards.job_final_status = 'Repair Completed' AND service_job_cards.final_status IS NULL`,
+      );
     } else if (query.status === 'Closure approval pending') {
       filters.push(`service_job_cards.closure_approval_status = 'Pending'`);
     } else {
@@ -595,7 +622,7 @@ export async function listServiceJobCards(
   if (query.search) {
     const parameter = add(`%${query.search}%`);
     filters.push(
-      `(service_job_cards.job_card_reference ILIKE ${parameter} OR appointments.appointment_reference ILIKE ${parameter} OR quotations.quotation_reference ILIKE ${parameter} OR service_job_cards.customer_name ILIKE ${parameter} OR service_job_cards.customer_contact ILIKE ${parameter} OR service_job_cards.serial_no ILIKE ${parameter})`,
+      `(service_job_cards.job_card_reference ILIKE ${parameter} OR appointments.appointment_reference ILIKE ${parameter} OR quotations.quotation_reference ILIKE ${parameter} OR EXISTS (SELECT 1 FROM job_card_quotation_links lk JOIN quotations lq ON lq.id = lk.quotation_id WHERE lk.job_card_id = service_job_cards.id AND lq.quotation_reference ILIKE ${parameter}) OR service_job_cards.customer_name ILIKE ${parameter} OR service_job_cards.customer_contact ILIKE ${parameter} OR service_job_cards.serial_no ILIKE ${parameter})`,
     );
   }
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
@@ -1115,4 +1142,75 @@ export async function findOpenOtherRecordsBySerials(
     [keys],
   );
   return [...appointments.rows, ...complaints.rows];
+}
+
+/** Link a job card to the quotation raised for it (one quotation per job card). */
+export async function insertJobCardQuotationLink(
+  client: PoolClient,
+  jobCardId: string,
+  quotationId: string,
+  profileId: string,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO job_card_quotation_links (job_card_id, quotation_id, created_by)
+     VALUES ($1, $2, $3)`,
+    [jobCardId, quotationId, profileId],
+  );
+}
+
+export async function findJobCardLinkedToQuotation(
+  client: PoolClient,
+  quotationId: string,
+): Promise<{ jobCardId: string; jobCardReference: string; jobFinalStatus: string } | null> {
+  const result = await client.query<{
+    jobCardId: string;
+    jobCardReference: string;
+    jobFinalStatus: string;
+  }>(
+    `SELECT j.id::text AS "jobCardId", j.job_card_reference AS "jobCardReference",
+            j.job_final_status AS "jobFinalStatus"
+       FROM job_card_quotation_links l
+       JOIN service_job_cards j ON j.id = l.job_card_id
+      WHERE l.quotation_id = $1`,
+    [quotationId],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function findJobCardLink(
+  client: PoolClient,
+  jobCardId: string,
+): Promise<{ quotationId: string } | null> {
+  const result = await client.query<{ quotationId: string }>(
+    `SELECT quotation_id::text AS "quotationId" FROM job_card_quotation_links WHERE job_card_id = $1`,
+    [jobCardId],
+  );
+  return result.rows[0] ?? null;
+}
+
+/** Walk-in collection follow-up and the status remark. Undefined leaves a value as it is. */
+export async function setServiceJobCardFollowUp(
+  client: PoolClient,
+  id: string,
+  input: {
+    contactedOn?: string | null;
+    contactedBy?: string | null;
+    statusRemark?: string | null;
+  },
+): Promise<void> {
+  await client.query(
+    `UPDATE service_job_cards
+        SET customer_contacted_on = CASE WHEN $2::boolean THEN $3::date ELSE customer_contacted_on END,
+            customer_contacted_by = CASE WHEN $2::boolean THEN $4::text ELSE customer_contacted_by END,
+            status_remark = CASE WHEN $5::boolean THEN $6::text ELSE status_remark END
+      WHERE id = $1`,
+    [
+      id,
+      input.contactedOn !== undefined,
+      input.contactedOn ?? null,
+      input.contactedBy ?? null,
+      input.statusRemark !== undefined,
+      input.statusRemark ?? null,
+    ],
+  );
 }

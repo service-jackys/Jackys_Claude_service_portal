@@ -15,6 +15,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 390,
+    "title": "Job card and quotation link; walk-in \"Waiting for collection\"",
+    "area": "Job cards",
+    "date": "2026-12-14",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job cards, Quotations, job card list. Requested by Gelloyd.",
+    "changes": [
+      "What changed:",
+      "Not changed:: existing jobs, quotations, billing, TAT and revenue figures. Quotation-sourced and scheduled jobs behave as before. Old walk-in jobs that are Repair Completed and not Delivered now show the new label.",
+      "Database:: migration 123 adds table job_card_quotation_links and columns customer_contacted_on / by, status_remark, repair_completed_at (stamped by a trigger, backfilled).",
+      "Tests:: tests/integration/job-quotation-link.test.ts; tests/e2e/job-quotation-link.spec.ts."
+    ],
+    "needsYou": "pull, run migration 123, restart the API, hard-refresh.",
+    "migrations": [
+      "123_job_quotation_link.sql"
+    ],
+    "files": "packages/db/migrations/123_job_quotation_link.sql, packages/db/src/job-cards.ts, apps/api/src/job-cards/{service,routes}.ts, apps/api/src/api/route-catalog.ts, apps/web/src/app.js, index.html…"
+  },
+  {
     "id": 389,
     "title": "Model service types: no review for the group default; Approve wording",
     "area": "Stock & masters",
