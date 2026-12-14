@@ -5205,6 +5205,22 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #392 — Closed (Delivered) jobs open as the step layout, read-only
+
+- **Date:** 2026-12-14
+- **Status:** Code complete — pull and hard-refresh (front end only, no migration, no API restart).
+- **Scope:** Service job cards, Job card tab of a Delivered job.
+
+**What changed:**
+1. A Delivered job now opens on the Job card tab in the same step layout as the job card form (Admin > Form layouts, "Service job card"), read-only, instead of the long page. If Admin has chosen a layout for "Service job card: view tab" that choice is used.
+2. Users who cannot edit a Delivered job just see the steps (the separate "Step view" tab is gone). Admin (and anyone allowed to edit closed jobs) keeps the "Edit job" tab, which opens the editable form.
+3. If the job card layout is set to Classic, nothing changes.
+4. The Quotation panel is no longer shown on a closed job that has no quotation.
+
+**Files.** apps/web/src/app.js, tests/e2e/form-workflow.spec.ts, modification.md.
+
+**Needs you:** pull and hard-refresh.
+
 ## Modification #391 — Job list scrolls inside its panel; Awaiting schedule jobs card matches the others
 
 - **Date:** 2026-12-14

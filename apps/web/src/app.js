@@ -10321,11 +10321,12 @@ ${bodyHtml}
   // Admin > Form layouts ("Service job card: view tab"). The Edit tab always uses the job card layout.
   let jobCardEditable = false;
   let jobCardStepTab = false;
+  let jobCardViewLayout = 'classic';
   let jceSig = '';
   function syncJobCardSteps() {
     const detail = $('#jobCardDetail');
     const view = detail.dataset.jcView || 'view';
-    const viewLayout = formLayouts['job-card-view'] || 'classic';
+    const viewLayout = jobCardViewLayout;
     const stepsOnView = view === 'view' && viewLayout !== 'classic' && Boolean(window.JdWorkflow);
     const readOnlyMode = stepsOnView || (view === 'edit' && !jobCardEditable);
     detail.dataset.jcSteps = stepsOnView ? '1' : '';
@@ -10358,20 +10359,23 @@ ${bodyHtml}
   function renderJobCardActions(jobCard) {
     const editable =
       hasPermission('service_job_card.write') && (!isJobCardLocked(jobCard) || isAdminUser());
-    const viewLayout = formLayouts['job-card-view'] || 'classic';
     jobCardEditable = editable;
-    // A Delivered job that this user cannot edit gets a read-only "Step view" tab when the job card
-    // form is on a step layout and the Job card tab itself is still the long page.
-    jobCardStepTab =
-      !editable &&
-      isJobCardLocked(jobCard) &&
-      (formLayouts['job-card'] || 'classic') !== 'classic' &&
-      viewLayout === 'classic' &&
-      Boolean(window.JdWorkflow);
-    if (editable || jobCardStepTab || viewLayout !== 'classic') fillJobCardForm('jce', jobCard);
+    // The Job card tab follows the layout Admin chose for it (Admin > Form layouts, "Service job
+    // card: view tab"). A Delivered (closed) job also opens as read-only steps in the job card
+    // layout, so it matches the form; Admin and users who can edit still get the Edit job tab.
+    const jobLayout = formLayouts['job-card'] || 'classic';
+    const tabLayout = formLayouts['job-card-view'] || 'classic';
+    jobCardViewLayout =
+      tabLayout !== 'classic'
+        ? tabLayout
+        : isJobCardLocked(jobCard) && jobLayout !== 'classic'
+          ? jobLayout
+          : 'classic';
+    jobCardStepTab = false;
+    if (editable || jobCardViewLayout !== 'classic') fillJobCardForm('jce', jobCard);
     const editTab = $('#jobCardViewTabs [data-jc-view="edit"]');
     editTab.hidden = !editable && !jobCardStepTab;
-    editTab.textContent = jobCardStepTab ? 'Step view' : 'Edit job';
+    editTab.textContent = 'Edit job';
     // Delivered jobs open read-only; every other editable job opens in Edit.
     setJobCardView(editable && jobCard.finalStatus !== 'Delivered' ? 'edit' : 'view');
     jceSig = '';
@@ -10481,6 +10485,10 @@ ${bodyHtml}
     const locked = Boolean(jobCard.finalStatus);
     // Quotation-sourced jobs show their own quotation; job-first jobs show the linked one;
     // otherwise only Out Warranty jobs can start a quotation.
+    if (!info && locked) {
+      box.hidden = true;
+      return;
+    }
     if (!info && !(outWarranty || normalizeWarrantyText(jobCard.warrantyStatus) === 'In Warranty')) {
       box.hidden = true;
       return;

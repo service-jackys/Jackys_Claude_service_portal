@@ -233,7 +233,7 @@ test('Delivery + Installation New job: Complete is held until the steps are gree
   expect(errors).toEqual([]);
 });
 
-test('Delivered job opens the same steps read-only for someone who cannot edit', async ({ page }) => {
+test('Delivered job opens as the same steps, read-only, for someone who cannot edit', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPortal(page, { 'job-card': 'step-bar' }, undefined, {
@@ -242,9 +242,8 @@ test('Delivered job opens the same steps read-only for someone who cannot edit',
   });
   await page.locator('#jobCardsNav').dispatchEvent('click');
   await page.locator('#jobCardsBody [data-job-card-id="9"]').click();
-  const tab = page.locator('#jobCardViewTabs [data-jc-view="edit"]');
-  await expect(tab).toHaveText('Step view');
-  await tab.click();
+  // The Job card tab itself opens as steps; there is no Edit tab for this user.
+  await expect(page.locator('#jobCardViewTabs [data-jc-view="edit"]')).toBeHidden();
   await expect(page.locator('#jobCardContentFields .wf-bar')).toBeVisible();
   await expect(page.locator('#jobCardContentFields .wf-stp')).toHaveCount(7);
   await expect(page.locator('#jcmCustomerName, #jceCustomerName').first()).toBeDisabled();
