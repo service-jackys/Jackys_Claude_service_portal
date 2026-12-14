@@ -5216,7 +5216,9 @@ Display only; no pricing formulas, API or database changes.
 2. Columns are slightly narrower (less side padding, narrower Customer column). Font sizes are unchanged.
 3. Dashboard: Awaiting schedule jobs now has the same card look as the other cards (round calendar icon, no maroon top bar). The 2-day and 3+ day tiles keep their yellow and red tint.
 
-**Files.** apps/web/src/index.html, modification.md.
+4. Column heading sorting (the up/down arrow on each heading) now works on the Service job cards list. It had been switched off there since the sticker tick boxes were added, because the sorter skipped any table with an input in a row. The tick box column no longer blocks it. The Sticker column is not sortable.
+
+**Files.** apps/web/src/index.html, apps/web/src/app.js, tests/e2e/job-list-sort.spec.ts, modification.md.
 
 **Needs you:** pull and hard-refresh.
 

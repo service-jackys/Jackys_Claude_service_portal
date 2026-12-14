@@ -41144,7 +41144,12 @@ ${bodyHtml}
     if (rows.length < 2) return null;
     const cols = head.cells.length;
     if (
-      rows.some((row) => row.cells.length !== cols || row.querySelector('input, select, textarea'))
+      rows.some(
+        (row) =>
+          row.cells.length !== cols ||
+          // The tick box column (sticker printing) does not stop a list from sorting.
+          [...row.querySelectorAll('input, select, textarea')].some((el) => !el.closest('.jc-sel')),
+      )
     )
       return null;
     return { body, head, rows };
@@ -41178,7 +41183,10 @@ ${bodyHtml}
       table.classList.toggle('is-sortable', Boolean(info));
       if (!info) return;
       [...info.head.cells].forEach((th) => {
-        const usable = th.textContent.trim() && !th.querySelector('input, button, select');
+        const usable =
+          th.textContent.trim() &&
+          !th.querySelector('input, button, select') &&
+          !th.classList.contains('jc-print');
         th.classList.toggle('sort-th', Boolean(usable));
         if (usable && !th.hasAttribute('aria-sort')) th.setAttribute('aria-sort', 'none');
       });
