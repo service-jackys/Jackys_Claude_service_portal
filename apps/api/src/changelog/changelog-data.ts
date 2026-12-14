@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 392,
+    "title": "Closed (Delivered) jobs open as the step layout, read-only",
+    "area": "Portal look & feel",
+    "date": "2026-12-14",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service job cards, Job card tab of a Delivered job.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": "pull and hard-refresh.",
+    "migrations": [],
+    "files": "apps/web/src/app.js, tests/e2e/form-workflow.spec.ts, modification.md."
+  },
+  {
     "id": 391,
     "title": "Job list scrolls inside its panel; Awaiting schedule jobs card matches the others",
     "area": "Scheduler",
@@ -27,7 +42,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     ],
     "needsYou": "pull and hard-refresh.",
     "migrations": [],
-    "files": "apps/web/src/index.html, modification.md."
+    "files": "apps/web/src/index.html, apps/web/src/app.js, tests/e2e/job-list-sort.spec.ts, modification.md."
   },
   {
     "id": 390,
