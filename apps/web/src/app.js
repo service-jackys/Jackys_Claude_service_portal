@@ -2431,41 +2431,56 @@
             st.reason = '';
           }
           st.last = select.value;
+          st.masterIsDefault = !!found.groupDefault;
           setServiceTypeNote(
             prefix,
             select.value === found.serviceType
-              ? found.status === 'verified'
-                ? 'From model master' + (found.verifiedByName ? ' · verified by ' + found.verifiedByName : '')
-                : 'From model master · not verified yet'
+              ? found.groupDefault
+                ? 'Default for this group'
+                : found.status === 'verified'
+                  ? 'From model master' + (found.verifiedByName ? ' · approved by ' + found.verifiedByName : '')
+                  : 'From model master · not approved yet'
               : 'Changed for this job only · review requested',
             select.value === found.serviceType ? 'ok' : 'warn',
           );
         } else {
-          if (!keepChosen || !select.value) {
-            const group = ($(`#${prefix}MainGroup`).value || '').trim().toUpperCase();
-            select.value = group === 'MDA' ? 'MDA Standard' : group === 'SDA' ? 'SDA' : '';
-          }
+          const group = ($(`#${prefix}MainGroup`).value || '').trim().toUpperCase();
+          const groupDefault = group === 'MDA' ? 'MDA Standard' : group === 'SDA' ? 'SDA' : '';
+          if (!keepChosen || !select.value) select.value = groupDefault;
           st.last = select.value;
-          setServiceTypeNote(
-            prefix,
-            'New model: choose the type. The job saves; Admin or Service Head verify it later.',
-            'warn',
-          );
+          // A group default is the type on file: nothing to review unless the user changes it.
+          st.masterType = groupDefault || null;
+          st.masterIsDefault = !!groupDefault;
+          if (groupDefault) {
+            setServiceTypeNote(
+              prefix,
+              select.value === groupDefault
+                ? 'Default for this group'
+                : 'Changed for this job only · review requested',
+              select.value === groupDefault ? 'ok' : 'warn',
+            );
+          } else {
+            setServiceTypeNote(
+              prefix,
+              'New model: choose the type. The job saves; Admin or Service Head approve it later.',
+              'warn',
+            );
+          }
         }
         refreshMdaServiceCharge(prefix);
       });
   }
 
   // A small in-page prompt (the portal avoids browser dialogs): returns the reason, or null if cancelled.
-  function askServiceTypeChange(master, chosen) {
+  function askServiceTypeChange(master, chosen, isDefault) {
     return new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.className = 'st-modal-back';
       wrap.innerHTML =
         '<div class="st-modal" role="dialog" aria-modal="true" aria-labelledby="stModalTitle">' +
-        '<h4 id="stModalTitle">Service type set earlier</h4>' +
-        '<p>This model was set to <strong>' + escapeHtml(master) + '</strong> earlier. You are choosing <strong>' +
-        escapeHtml(chosen) + '</strong>. This changes <strong>this job only</strong>; the model changes only when Admin or Service Head verify it.</p>' +
+        '<h4 id="stModalTitle">' + (isDefault ? 'Default service type' : 'Service type set earlier') + '</h4>' +
+        '<p>' + (isDefault ? 'The default for this group is <strong>' : 'This model was set to <strong>') + escapeHtml(master) + '</strong>' + (isDefault ? '' : ' earlier') + '. You are choosing <strong>' +
+        escapeHtml(chosen) + '</strong>. This changes <strong>this job only</strong>; the model changes only when Admin or Service Head approve it.</p>' +
         '<label for="stModalReason">Reason (required)</label>' +
         '<input type="text" id="stModalReason" maxlength="300" autocomplete="off">' +
         '<p class="st-modal-err" id="stModalErr" hidden>Please give a reason.</p>' +
@@ -2499,7 +2514,7 @@
     select.addEventListener('change', async () => {
       const value = select.value;
       if (st.masterType && value && value !== st.masterType) {
-        const reason = await askServiceTypeChange(st.masterType, value);
+        const reason = await askServiceTypeChange(st.masterType, value, !!st.masterIsDefault);
         if (!reason) {
           select.value = st.last;
           return;
@@ -2508,7 +2523,8 @@
         setServiceTypeNote(prefix, 'Changed for this job only · review requested', 'warn');
       } else {
         st.reason = '';
-        if (st.masterType) setServiceTypeNote(prefix, 'From model master', 'ok');
+        if (st.masterType)
+          setServiceTypeNote(prefix, st.masterIsDefault ? 'Default for this group' : 'From model master', 'ok');
       }
       st.last = select.value;
       refreshMdaServiceCharge(prefix);
@@ -19471,14 +19487,14 @@ ${bodyHtml}
         if (type) select.value = type;
         note.textContent = text;
       };
-      if (!model) return apply(fallback, fallback ? 'From the main group' : 'Choose the type.');
+      if (!model) return apply(fallback, fallback ? 'Default for this group' : 'Choose the type.');
       apiRequest('/api/service-types/model?modelNo=' + encodeURIComponent(model))
         .then((r) => r.model)
         .catch(() => null)
         .then((found) =>
           found
-            ? apply(found.serviceType, 'From model master')
-            : apply(fallback, fallback ? 'New model: from the main group' : 'New model: choose the type.'),
+            ? apply(found.serviceType, found.groupDefault ? 'Default for this group' : 'From model master')
+            : apply(fallback, fallback ? 'Default for this group' : 'New model: choose the type.'),
         );
     }
 
@@ -32110,7 +32126,7 @@ ${bodyHtml}
     const rows = data.rows;
     root.innerHTML =
       '<div class="st-bar"><div class="rd-subtabs" role="tablist">' +
-      [['open', 'To review'], ['verified', 'Verified models'], ['resolved', 'History'], ['reapply', 'Re-apply charges']]
+      [['open', 'To review'], ['verified', 'Approved models'], ['resolved', 'History'], ['reapply', 'Re-apply charges']]
         .map(([k, l]) => '<button type="button" role="tab" class="rd-subtab-btn' + (k === 'reapply' ? ' active' : '') + '" data-st-view="' + k + '">' + l + '</button>')
         .join('') +
       '</div></div>' +
@@ -32314,15 +32330,17 @@ ${bodyHtml}
       kind === 'conflict'
         ? '<span class="rd-chip bad">Conflict</span>'
         : kind === 'change'
-          ? '<span class="rd-chip wr">Change request</span>'
+          ? '<span class="rd-chip wr">Type changed</span>'
           : '<span class="rd-chip">New model</span>';
     const statusChip = (status) =>
       status === 'verified'
-        ? '<span class="rd-chip ok">verified</span>'
-        : '<span class="rd-chip">' + escapeHtml(status || 'not in master') + '</span>';
+        ? '<span class="rd-chip ok">approved</span>'
+        : status === 'unverified'
+          ? '<span class="rd-chip">not approved</span>'
+          : '<span class="rd-chip">' + escapeHtml(status || 'not in master') + '</span>';
     const tabs = [
       ['open', 'To review', data.openCount],
-      ['verified', 'Verified models', 0],
+      ['verified', 'Approved models', 0],
       ['resolved', 'History', 0],
       ['reapply', 'Re-apply charges', 0],
     ];
@@ -32341,10 +32359,20 @@ ${bodyHtml}
             '</button>',
         )
         .join('') +
-      '</div><span class="st-sub">Verified by Admin or Service Head</span></div>';
+      '</div><span class="st-sub">Approved by Admin or Service Head</span></div>';
+    if (st.view === 'open' && data.defaultTypeOpenCount > 0) {
+      html +=
+        '<div class="st-clean"><div><strong>' +
+        data.defaultTypeOpenCount +
+        ' waiting request' +
+        (data.defaultTypeOpenCount === 1 ? '' : 's') +
+        ' only use the default type of the main group.</strong><div class="st-sub">They need no review. See the list, then close them; they stay in History.</div></div>' +
+        '<button class="button button-primary" type="button" id="stCleanPreview">Review and close</button></div>' +
+        '<div id="stCleanBox"></div>';
+    }
     if (st.view === 'verified') {
       html +=
-        '<table class="st-table"><thead><tr><th>Model</th><th>Group</th><th>Service type</th><th>Verified</th></tr></thead><tbody>' +
+        '<table class="st-table"><thead><tr><th>Model</th><th>Group</th><th>Service type</th><th>Approved</th></tr></thead><tbody>' +
         (data.models.length
           ? data.models
               .map(
@@ -32364,12 +32392,12 @@ ${bodyHtml}
                   '</div></td></tr>',
               )
               .join('')
-          : '<tr><td colspan="4" class="st-sub">No verified models yet.</td></tr>') +
+          : '<tr><td colspan="4" class="st-sub">No approved models yet.</td></tr>') +
         '</tbody></table>';
     } else {
       const open = st.view === 'open';
       html +=
-        '<table class="st-table"><thead><tr><th>Model</th><th>Requested type</th><th>Master today</th><th>Entered by</th><th>' +
+        '<table class="st-table"><thead><tr><th>Model</th><th>Requested type</th><th>Type on file</th><th>Entered by</th><th>' +
         (open ? 'Reason' : 'Outcome') +
         '</th>' +
         (open ? '<th></th>' : '') +
@@ -32384,9 +32412,12 @@ ${bodyHtml}
                     '">' +
                     (r.kind === 'conflict'
                       ? '<button class="button button-outline" type="button" data-st-act="reject">Keep first</button><button class="button button-primary" type="button" data-st-act="verify">Use new</button>'
-                      : '<button class="button button-primary" type="button" data-st-act="verify">Verify</button><select data-st-type aria-label="Service type">' +
+                      : '<button class="button button-primary" type="button" data-st-act="verify">Approve</button><select data-st-type aria-label="Service type">' +
                         data.serviceTypes
-                          .map((t) => '<option>' + escapeHtml(t) + '</option>')
+                          .map(
+                            (t) =>
+                              '<option' + (t === r.requestedType ? ' selected' : '') + '>' + escapeHtml(t) + '</option>',
+                          )
                           .join('') +
                         '</select><button class="button button-outline" type="button" data-st-act="change">Change</button><button class="button button-outline" type="button" data-st-act="reject">Reject</button>') +
                     '</div></td>';
@@ -32399,7 +32430,11 @@ ${bodyHtml}
                   escapeHtml(r.requestedType) +
                   '</td><td>' +
                   (r.masterType
-                    ? escapeHtml(r.masterType) + ' ' + statusChip(r.masterStatus)
+                    ? escapeHtml(r.masterType) +
+                      ' ' +
+                      (r.kind === 'change' && r.masterStatus === 'unverified'
+                        ? '<span class="rd-chip">Group default</span>'
+                        : statusChip(r.masterStatus))
                     : '<span class="st-sub">(not in master)</span>') +
                   '</td><td>' +
                   escapeHtml(r.requestedByName || '') +
@@ -32411,7 +32446,7 @@ ${bodyHtml}
                   (open
                     ? kindChip(r.kind) +
                       (r.reason ? '<div class="st-sub">' + escapeHtml(r.reason) + '</div>' : '')
-                    : escapeHtml(r.status) +
+                    : escapeHtml(r.status === 'verified' ? 'approved' : r.status) +
                       '<div class="st-sub">' +
                       escapeHtml(r.resolvedByName || '') +
                       ' · ' +
@@ -32428,7 +32463,7 @@ ${bodyHtml}
             (open ? 'Nothing to review.' : 'No resolved requests yet.') +
             '</td></tr>') +
         '</tbody></table>' +
-        '<p class="st-note">Jobs are never blocked: a job saved with a new or changed type keeps its own type and charge. The model changes only when Admin or Service Head verifies. The first entry stays; a different later entry is flagged as a conflict.</p>';
+        '<p class="st-note">Jobs are never blocked: a job saved with a new or changed type keeps its own type and charge. A model of the Stock Master takes the default type of its main group and is not reviewed. Only a changed type, or a model with no default, comes here. The model changes only when Admin or Service Head approves.</p>';
     }
     html += '<p class="form-note" id="stMsg" role="status"></p>';
     root.innerHTML = html;
@@ -32438,6 +32473,47 @@ ${bodyHtml}
         reload();
       }),
     );
+    const cleanBtn = root.querySelector('#stCleanPreview');
+    if (cleanBtn) {
+      cleanBtn.addEventListener('click', async () => {
+        const box = root.querySelector('#stCleanBox');
+        cleanBtn.disabled = true;
+        try {
+          const prev = await apiRequest('/api/service-types/default-requests/preview');
+          box.innerHTML =
+            '<table class="st-table st-clean-table"><thead><tr><th>Model</th><th>Group</th><th>Requested type</th><th>Group default</th><th>Result</th></tr></thead><tbody>' +
+            prev.rows
+              .map(
+                (r) =>
+                  '<tr><td><strong>' + escapeHtml(r.modelNo) + '</strong><div class="st-sub">' + escapeHtml(r.brand || '') +
+                  '</div></td><td>' + escapeHtml([r.mainGroup, r.groupName].filter(Boolean).join(' / ')) +
+                  '</td><td>' + escapeHtml(r.requestedType) + '</td><td>' + escapeHtml(r.groupDefault || '') +
+                  '</td><td><span class="rd-chip ok">Close</span></td></tr>',
+              )
+              .join('') +
+            '</tbody></table><div class="st-actions"><button class="button button-primary" type="button" id="stCleanApply">Close ' +
+            prev.total + ' request' + (prev.total === 1 ? '' : 's') +
+            '</button><button class="button button-outline" type="button" id="stCleanLeave">Leave them for now</button></div>';
+          box.querySelector('#stCleanLeave').addEventListener('click', () => {
+            box.innerHTML = '';
+            cleanBtn.disabled = false;
+          });
+          box.querySelector('#stCleanApply').addEventListener('click', async (event) => {
+            event.currentTarget.disabled = true;
+            try {
+              await apiRequest('/api/service-types/default-requests/close', { method: 'POST', body: '{}' });
+              if (typeof refreshNotificationBell === 'function') refreshNotificationBell();
+              reload();
+            } catch (error) {
+              root.querySelector('#stMsg').textContent = error.message;
+            }
+          });
+        } catch (error) {
+          root.querySelector('#stMsg').textContent = error.message;
+          cleanBtn.disabled = false;
+        }
+      });
+    }
     root.querySelectorAll('[data-st-act]').forEach((b) =>
       b.addEventListener('click', async () => {
         const rowEl = b.closest('[data-st-row]');

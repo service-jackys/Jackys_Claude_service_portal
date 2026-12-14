@@ -5205,6 +5205,27 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #389 — Model service types: no review for the group default; Approve wording
+
+- **Date:** 2026-12-14
+- **Status:** Code complete — pull, restart the API, hard-refresh (no migration).
+- **Scope:** Admin > Model service types, job card, walk-in.
+
+**What changed:**
+1. **Default type, no review.** A model takes the default type of its main group (MDA = MDA Standard, SDA = SDA). Nothing is stored and nothing goes to the bell or the review list. The job card and walk-in show "Default for this group".
+2. **Review only when needed.** A request is raised only when a user saves a job with a type different from the type on file or the group default (shown as "Type changed", compared with "Group default"), or when the model has no default (not MDA / SDA), which stays a "New model".
+3. **Approve once.** After Approve the model keeps that type and never comes back. Approving also closes other waiting requests for the same model and type. A changed type applies to that job only until approved; jobs are never blocked.
+4. **Wording.** "Verify / Verified" is now "Approve / Approved" on the screens and messages. "Master today" is now "Type on file". The Change dropdown starts on the requested type. Stored values are unchanged.
+5. **One-time clean-up.** A banner on To review lists the waiting requests that only use the group default (preview first), then "Close N requests" closes them. They stay in History as "Default type of the main group, no review needed". "Leave them for now" does nothing.
+
+**Tests:** service-type-review integration (default type raises nothing, changed type raises a change against the default, sibling requests close on approve, clean-up closes only default-type requests); service-type e2e (Approve label, Type changed, clean-up banner).
+
+**Files.** apps/api/src/job-cards/service.ts, apps/api/src/service-types/{service,routes}.ts, apps/api/src/api/route-catalog.ts, packages/db/src/model-service-types.ts, apps/web/src/app.js, index.html, tests, modification.md.
+
+**Needs you:** pull, restart the API, hard-refresh. Then open Admin > Model service types and use the clean-up banner to close the waiting default-type requests.
+
+---
+
 ## Modification #388 — Tooltips no longer cut off inside steps
 
 - **Date:** 2026-12-11

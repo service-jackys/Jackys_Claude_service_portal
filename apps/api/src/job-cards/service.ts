@@ -825,33 +825,66 @@ export function createServiceJobCardService(pool: Pool) {
   ): Promise<void> {
     const chosen = isServiceType(requested.serviceType) ? requested.serviceType : null;
     const master = await findModelServiceType(client, saved.modelNo);
+    const groupDefault = fallbackServiceType(saved.mainGroup);
     if (chosen && saved.modelNo?.trim()) {
       if (!master) {
-        await insertModelServiceType(client, {
-          modelNo: saved.modelNo,
-          brand: saved.brand,
-          mainGroup: saved.mainGroup,
-          groupName: saved.groupName,
-          subGroup: saved.subGroup,
-          serviceType: chosen,
-          status: 'unverified',
-          enteredBy: profileId,
-        });
-        await insertServiceTypeRequest(client, {
-          modelNo: saved.modelNo,
-          kind: 'new',
-          requestedType: chosen,
-          masterType: null,
-          jobCardId: saved.id,
-          jobReference: saved.jobCardReference,
-          reason: requested.serviceTypeReason ?? null,
-          requestedBy: profileId,
-        });
-      } else if (master.serviceType !== chosen) {
-        if (!(await hasOpenRequest(client, modelKeyOf(saved.modelNo), chosen, saved.id))) {
+        if (groupDefault && chosen === groupDefault) {
+          // The default type of the stock main group: nothing to store and nothing to review.
+        } else if (groupDefault) {
+          // A type that differs from the group default: this job only, until Admin approves it.
+          // The row keeps the default type (unverified) so the model's details are on file.
+          await insertModelServiceType(client, {
+            modelNo: saved.modelNo,
+            brand: saved.brand,
+            mainGroup: saved.mainGroup,
+            groupName: saved.groupName,
+            subGroup: saved.subGroup,
+            serviceType: groupDefault,
+            status: 'unverified',
+            enteredBy: profileId,
+          });
           await insertServiceTypeRequest(client, {
             modelNo: saved.modelNo,
-            kind: master.status === 'unverified' ? 'conflict' : 'change',
+            kind: 'change',
+            requestedType: chosen,
+            masterType: groupDefault,
+            jobCardId: saved.id,
+            jobReference: saved.jobCardReference,
+            reason: requested.serviceTypeReason ?? null,
+            requestedBy: profileId,
+          });
+        } else {
+          // No default for this group (or not a stock item): a new model, the first entry stays.
+          await insertModelServiceType(client, {
+            modelNo: saved.modelNo,
+            brand: saved.brand,
+            mainGroup: saved.mainGroup,
+            groupName: saved.groupName,
+            subGroup: saved.subGroup,
+            serviceType: chosen,
+            status: 'unverified',
+            enteredBy: profileId,
+          });
+          await insertServiceTypeRequest(client, {
+            modelNo: saved.modelNo,
+            kind: 'new',
+            requestedType: chosen,
+            masterType: null,
+            jobCardId: saved.id,
+            jobReference: saved.jobCardReference,
+            reason: requested.serviceTypeReason ?? null,
+            requestedBy: profileId,
+          });
+        }
+      } else if (master.serviceType !== chosen) {
+        if (!(await hasOpenRequest(client, modelKeyOf(saved.modelNo), chosen, saved.id))) {
+          // An unverified row that only holds the group default is not an entry to conflict with.
+          const heldByUser =
+            master.status === 'unverified' &&
+            !(groupDefault && master.serviceType === groupDefault);
+          await insertServiceTypeRequest(client, {
+            modelNo: saved.modelNo,
+            kind: heldByUser ? 'conflict' : 'change',
             requestedType: chosen,
             masterType: master.serviceType,
             jobCardId: saved.id,

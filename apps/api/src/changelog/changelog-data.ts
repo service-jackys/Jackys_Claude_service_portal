@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 389,
+    "title": "Model service types: no review for the group default; Approve wording",
+    "area": "Stock & masters",
+    "date": "2026-12-14",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Admin > Model service types, job card, walk-in.",
+    "changes": [
+      "What changed:",
+      "Tests:: service-type-review integration (default type raises nothing, changed type raises a change against the default, sibling requests close on approve, clean-up closes only default-type requests); service-type e2e (Approve label, Type…"
+    ],
+    "needsYou": "pull, restart the API, hard-refresh. Then open Admin > Model service types and use the clean-up banner to close the waiting default-type requests.",
+    "migrations": [],
+    "files": "apps/api/src/job-cards/service.ts, apps/api/src/service-types/{service,routes}.ts, apps/api/src/api/route-catalog.ts, packages/db/src/model-service-types.ts, apps/web/src/app.js, index.html, tests…"
+  },
+  {
     "id": 388,
     "title": "Tooltips no longer cut off inside steps",
     "area": "General",

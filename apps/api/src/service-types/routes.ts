@@ -95,6 +95,29 @@ export function createServiceTypeHandlers(
         }
       },
     ],
+    cleanupPreview: [
+      requirePermission('service_types.review'),
+      async (_request, response, next) => {
+        try {
+          response.json(await service.cleanupPreview());
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    cleanupApply: [
+      requirePermission('service_types.review'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json(
+            await service.cleanupApply(auth.profileId, request.header('x-request-id') ?? undefined),
+          );
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
     lookup: [
       async (request, response, next) => {
         try {
