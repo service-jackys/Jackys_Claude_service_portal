@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #393 — Fridge pricing New logic / Old logic switch is a proper pill again
+
+- **Date:** 2026-12-14
+- **Status:** Code complete — pull and hard-refresh (front end only).
+- **Scope:** Service Revenue Dashboard > Rate card > Fridge pricing.
+
+**What changed:** The New logic / Old logic switch had a white card with a border around each option (generic label styling), so it did not look like a pill. The options are plain again inside one grey pill, with the active one in green. No behaviour change.
+
+**Files.** apps/web/src/index.html, modification.md.
+
+**Needs you:** pull and hard-refresh.
+
 ## Modification #392 — Closed (Delivered) jobs open as the step layout, read-only
 
 - **Date:** 2026-12-14

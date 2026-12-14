@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 393,
+    "title": "Fridge pricing New logic / Old logic switch is a proper pill again",
+    "area": "Pricing & rates",
+    "date": "2026-12-14",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard > Rate card > Fridge pricing.",
+    "changes": [
+      "What changed:: The New logic / Old logic switch had a white card with a border around each option (generic label styling), so it did not look like a pill. The options are plain again inside one grey pill, with the active one in green. No…"
+    ],
+    "needsYou": "pull and hard-refresh.",
+    "migrations": [],
+    "files": "apps/web/src/index.html, modification.md."
+  },
+  {
     "id": 392,
     "title": "Closed (Delivered) jobs open as the step layout, read-only",
     "area": "Portal look & feel",
