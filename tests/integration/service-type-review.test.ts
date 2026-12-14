@@ -93,7 +93,7 @@ test(
       const first = await makeCard();
       const saved = await jobCardService.updateContent(
         first.id,
-        { modelNo: model, mainGroup: 'MDA', serviceType: 'MDA Built-in' },
+        { modelNo: model, mainGroup: 'TV', serviceType: 'MDA Built-in' },
         profileId,
         `st-1-${randomUUID()}`,
       );
@@ -114,7 +114,7 @@ test(
       const second = await makeCard();
       const other = await jobCardService.updateContent(
         second.id,
-        { modelNo: model, mainGroup: 'MDA', serviceType: 'MDA Standard' },
+        { modelNo: model, mainGroup: 'TV', serviceType: 'MDA Standard' },
         profileId,
         `st-2-${randomUUID()}`,
       );
@@ -128,7 +128,7 @@ test(
       const third = await makeCard();
       const follow = await jobCardService.updateContent(
         third.id,
-        { modelNo: model, mainGroup: 'MDA' },
+        { modelNo: model, mainGroup: 'TV' },
         profileId,
         `st-3-${randomUUID()}`,
       );
@@ -154,7 +154,7 @@ test(
       const fourth = await makeCard();
       const changed = await jobCardService.updateContent(
         fourth.id,
-        { modelNo: model, mainGroup: 'MDA', serviceType: 'SDA', serviceTypeReason: 'Small unit' },
+        { modelNo: model, mainGroup: 'TV', serviceType: 'SDA', serviceTypeReason: 'Small unit' },
         profileId,
         `st-4-${randomUUID()}`,
       );
@@ -166,7 +166,7 @@ test(
       const afterChange = await makeCard();
       const unaffected = await jobCardService.updateContent(
         afterChange.id,
-        { modelNo: model, mainGroup: 'MDA' },
+        { modelNo: model, mainGroup: 'TV' },
         profileId,
         `st-5-${randomUUID()}`,
       );
@@ -179,11 +179,97 @@ test(
       const afterVerify = await makeCard();
       const later = await jobCardService.updateContent(
         afterVerify.id,
-        { modelNo: model, mainGroup: 'MDA' },
+        { modelNo: model, mainGroup: 'TV' },
         profileId,
         `st-6-${randomUUID()}`,
       );
       assert.equal(later.serviceType, 'MDA Standard', 'later jobs follow the reviewed model');
+
+      // 6b. Default type: an MDA model that keeps the group default raises nothing; a changed type raises a 'change' against the default.
+      const defaultModel = `ZZ-DEF-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const d1 = await makeCard();
+      const keep = await jobCardService.updateContent(
+        d1.id,
+        { modelNo: defaultModel, mainGroup: 'MDA', serviceType: 'MDA Standard' },
+        profileId,
+        `st-d1-${randomUUID()}`,
+      );
+      assert.equal(keep.serviceType, 'MDA Standard');
+      open = await reviews.list('open');
+      assert.equal(
+        open.requests.filter((r) => r.modelNo === defaultModel).length,
+        0,
+        'default type needs no review',
+      );
+      assert.equal(
+        (await reviews.lookup(defaultModel))?.groupDefault ?? false,
+        false,
+        'nothing stored yet',
+      );
+      const d2 = await makeCard();
+      const odd = await jobCardService.updateContent(
+        d2.id,
+        {
+          modelNo: defaultModel,
+          mainGroup: 'MDA',
+          serviceType: 'MDA Built-in',
+          serviceTypeReason: 'Built-in unit',
+        },
+        profileId,
+        `st-d2-${randomUUID()}`,
+      );
+      assert.equal(odd.serviceType, 'MDA Built-in');
+      open = await reviews.list('open');
+      const defChange = open.requests.find((r) => r.modelNo === defaultModel);
+      assert.ok(defChange);
+      assert.equal(defChange.kind, 'change');
+      assert.equal(defChange.masterType, 'MDA Standard', 'compared with the group default');
+      assert.equal((await reviews.lookup(defaultModel))?.groupDefault, true);
+      // Each job keeps its own request; approving one closes the others asking for the same type.
+      const d3 = await makeCard();
+      await jobCardService.updateContent(
+        d3.id,
+        { modelNo: defaultModel, mainGroup: 'MDA', serviceType: 'MDA Built-in' },
+        profileId,
+        `st-d3-${randomUUID()}`,
+      );
+      open = await reviews.list('open');
+      assert.equal(open.requests.filter((r) => r.modelNo === defaultModel).length, 2);
+      await reviews.resolve(defChange.id, { action: 'verify' }, profileId);
+      open = await reviews.list('open');
+      assert.equal(open.requests.filter((r) => r.modelNo === defaultModel).length, 0);
+      assert.equal((await reviews.lookup(defaultModel))?.serviceType, 'MDA Built-in');
+
+      // 6c. One-time clean-up: old 'new' requests that only used the group default are closed; others stay.
+      const oldDefault = `ZZ-OLD-${randomUUID().slice(0, 8).toUpperCase()}`;
+      const oldOdd = `ZZ-ODD-${randomUUID().slice(0, 8).toUpperCase()}`;
+      for (const [m, g, t] of [
+        [oldDefault, 'MDA', 'MDA Standard'],
+        [oldOdd, 'MDA', 'MDA Built-in'],
+      ] as const) {
+        await pool.query(
+          `INSERT INTO model_service_types (model_key, model_no, main_group, service_type, status, entered_by)
+           VALUES (upper($1), $1, $2, $3, 'unverified', $4)`,
+          [m, g, t, profileId],
+        );
+        await pool.query(
+          `INSERT INTO model_service_type_requests (model_key, model_no, kind, requested_type, requested_by)
+           VALUES (upper($1), $1, 'new', $2, $3)`,
+          [m, t, profileId],
+        );
+      }
+      const cleanPreview = await reviews.cleanupPreview();
+      assert.ok(cleanPreview.rows.some((r) => r.modelNo === oldDefault));
+      assert.ok(!cleanPreview.rows.some((r) => r.modelNo === oldOdd));
+      assert.ok(((await reviews.list('open')).defaultTypeOpenCount ?? 0) >= 1);
+      const done = await reviews.cleanupApply(profileId);
+      assert.ok(done.closed >= 1);
+      open = await reviews.list('open');
+      assert.ok(!open.requests.some((r) => r.modelNo === oldDefault), 'default request closed');
+      assert.ok(
+        open.requests.some((r) => r.modelNo === oldOdd),
+        'a real change stays for review',
+      );
 
       // Mandatory: an item that is not MDA / SDA and has no type on file must be given one.
       await assert.rejects(() => makeCard({ mainGroup: 'TV' }), /Service type/);

@@ -468,6 +468,14 @@ export function createRouteCatalog(
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
+        cleanupPreview: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        cleanupApply: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
         lookup: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
@@ -2093,7 +2101,7 @@ export function createRouteCatalog(
         operationId: 'listServiceTypeReviews',
         tags: ['Master data'],
         summary:
-          'Model service type review requests (open, resolved) or the verified models (Admin, Service Head)',
+          'Model service type review requests (open, resolved) or the approved models (Admin, Service Head)',
         security: 'bearerAuth' as const,
         parameters: [{ name: 'view', in: 'query', required: false, schema: { type: 'string' } }],
         responses: [200, 401, 403, 500],
@@ -2104,7 +2112,7 @@ export function createRouteCatalog(
         path: '/api/service-type-reviews/{id}/resolve',
         operationId: 'resolveServiceTypeReview',
         tags: ['Master data'],
-        summary: 'Verify, change or reject a model service type request (Admin, Service Head)',
+        summary: 'Approve, change or reject a model service type request (Admin, Service Head)',
         security: 'bearerAuth' as const,
         requestBody: 'serviceTypeResolve' as const,
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
@@ -2132,6 +2140,28 @@ export function createRouteCatalog(
         security: 'bearerAuth' as const,
         responses: [200, 401, 403, 500],
         handlers: serviceTypeHandlers.reapplyApply,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/service-types/default-requests/preview',
+        operationId: 'previewCloseDefaultTypeRequests',
+        tags: ['Master data'],
+        summary:
+          'Preview the open model requests that only use the default type of the main group (Admin, Service Head)',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceTypeHandlers.cleanupPreview,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/service-types/default-requests/close',
+        operationId: 'closeDefaultTypeRequests',
+        tags: ['Master data'],
+        summary:
+          'Close the open model requests that only use the default type of the main group (Admin, Service Head)',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceTypeHandlers.cleanupApply,
       },
       {
         method: 'get' as const,

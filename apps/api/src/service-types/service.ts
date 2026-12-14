@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
+  closeSiblingRequests,
   countOpenServiceTypeRequests,
   findServiceTypeRequest,
   findModelServiceType,
@@ -16,7 +17,11 @@ import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import { jobOutcomeStatuses } from '../../../../packages/contracts/src/index.js';
 import { createPricingConfigService } from '../pricing-config/service.js';
 import { normalizeWarranty } from '../job-cards/billing.js';
-import { serviceChargeRate, type RateCardSection } from '../job-cards/service-type.js';
+import {
+  fallbackServiceType,
+  serviceChargeRate,
+  type RateCardSection,
+} from '../job-cards/service-type.js';
 
 export class ServiceTypeServiceError extends Error {
   constructor(
@@ -44,11 +49,69 @@ export function createServiceTypeService(pool: Pool) {
             : await listServiceTypeRequests(client, view === 'resolved' ? 'resolved' : 'open'),
         models: view === 'verified' ? await listModelServiceTypes(client, 'verified') : [],
         openCount: await countOpenServiceTypeRequests(client),
+        defaultTypeOpenCount: view === 'open' ? (await defaultTypeRequests(client)).length : 0,
         serviceTypes: ['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC'],
       };
     } finally {
       client.release();
     }
+  }
+
+  /** Open "new model" requests that only asked for the default type of the model's main group. */
+  async function defaultTypeRequests(client: Parameters<typeof listServiceTypeRequests>[0]) {
+    const open = await listServiceTypeRequests(client, 'open');
+    return open.filter(
+      (r) =>
+        r.kind === 'new' &&
+        fallbackServiceType(r.mainGroup) !== null &&
+        fallbackServiceType(r.mainGroup) === r.requestedType,
+    );
+  }
+
+  async function cleanupPreview() {
+    const client = await pool.connect();
+    try {
+      const rows = await defaultTypeRequests(client);
+      return {
+        rows: rows.map((r) => ({
+          id: r.id,
+          modelNo: r.modelNo,
+          brand: r.brand,
+          mainGroup: r.mainGroup,
+          groupName: r.groupName,
+          requestedType: r.requestedType,
+          groupDefault: fallbackServiceType(r.mainGroup),
+          jobReference: r.jobReference,
+        })),
+        total: rows.length,
+      };
+    } finally {
+      client.release();
+    }
+  }
+
+  /** One-time clean-up: closes those requests as "default type, no review needed" (kept in History). */
+  async function cleanupApply(profileId: string, requestId: string = randomUUID()) {
+    return withTransaction(pool, async (client) => {
+      const rows = await defaultTypeRequests(client);
+      for (const r of rows) {
+        await resolveServiceTypeRequest(
+          client,
+          r.id,
+          'verified',
+          profileId,
+          'Default type of the main group, no review needed',
+        );
+      }
+      await insertAuditEvent(client, {
+        actorProfileId: profileId,
+        action: 'service_type.close_default_requests',
+        targetType: 'model_service_type',
+        requestId,
+        metadata: { closed: rows.length, models: rows.slice(0, 200).map((r) => r.modelNo) },
+      });
+      return { closed: rows.length };
+    });
   }
 
   /**
@@ -76,7 +139,18 @@ export function createServiceTypeService(pool: Pool) {
         }
         finalType = input.serviceType;
       }
-      if (finalType) await setModelServiceType(client, request.modelKey, finalType, profileId);
+      if (finalType) {
+        await setModelServiceType(client, request.modelKey, finalType, profileId);
+        // Other jobs of the same model that asked for the type just approved are settled too.
+        await closeSiblingRequests(
+          client,
+          request.modelKey,
+          finalType,
+          request.id,
+          profileId,
+          'Same type approved',
+        );
+      }
       // A model that was only ever rejected stays as it is on file.
       await resolveServiceTypeRequest(
         client,
@@ -154,6 +228,10 @@ export function createServiceTypeService(pool: Pool) {
         ? {
             serviceType: found.serviceType,
             status: found.status,
+            // An unverified row that holds only the default of its main group is not an entry to review.
+            groupDefault:
+              found.status === 'unverified' &&
+              fallbackServiceType(found.mainGroup) === found.serviceType,
             verifiedByName: found.verifiedByName,
             verifiedAt: found.verifiedAt,
           }
@@ -302,7 +380,16 @@ export function createServiceTypeService(pool: Pool) {
     });
   }
 
-  return { list, resolve, notifications, lookup, reapplyPreview, reapplyApply };
+  return {
+    list,
+    resolve,
+    notifications,
+    lookup,
+    reapplyPreview,
+    reapplyApply,
+    cleanupPreview,
+    cleanupApply,
+  };
 }
 
 export type ServiceTypeService = ReturnType<typeof createServiceTypeService>;

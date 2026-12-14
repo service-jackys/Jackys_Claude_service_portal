@@ -127,9 +127,27 @@ test('model service types: bell, review page, job card type and automatic charge
         ],
         models: [],
         openCount: 2,
+        defaultTypeOpenCount: 1,
         serviceTypes: ['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC'],
       });
     }
+    if (p === '/api/service-types/default-requests/preview')
+      return json({
+        rows: [
+          {
+            id: 'a',
+            modelNo: 'SGC1020AIF',
+            brand: 'SuperGeneral',
+            mainGroup: 'MDA',
+            groupName: 'Freezers',
+            requestedType: 'MDA Standard',
+            groupDefault: 'MDA Standard',
+            jobReference: 'JBC-2026-00126',
+          },
+        ],
+        total: 1,
+      });
+    if (p === '/api/service-types/default-requests/close') return json({ closed: 1 });
     if (p.includes('complaint')) return json({ complaints: [], total: 0, items: [] });
     return json({});
   });
@@ -145,6 +163,11 @@ test('model service types: bell, review page, job card type and automatic charge
   await expect(page.locator('#serviceTypesWorkspace')).toBeVisible();
   await expect(page.locator('.st-table')).toBeVisible();
   await page.waitForTimeout(900);
+  await expect(page.getByRole('button', { name: 'Approve', exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Type changed')).toBeVisible();
+  await page.locator('#stCleanPreview').click();
+  await expect(page.getByRole('button', { name: 'Close 1 request' })).toBeVisible();
+  await page.getByRole('button', { name: 'Leave them for now' }).click();
   await page.locator('[data-st-view=verified]').click();
   await expect(page.getByText('KNOWN1')).toBeVisible();
   // job card create
@@ -161,7 +184,7 @@ test('model service types: bell, review page, job card type and automatic charge
   await page.locator('#jccModelNo').fill('KNOWN1');
   await page.locator('#jccModelNo').dispatchEvent('change');
   await expect(page.locator('#jccServiceType')).toHaveValue('MDA Standard');
-  await expect(page.locator('#jccServiceTypeNote')).toContainText('verified by Vysakh');
+  await expect(page.locator('#jccServiceTypeNote')).toContainText('approved by Vysakh');
   await page.locator('#jccWarrantyStatus').fill('Out Warranty');
   await page.locator('#jccWarrantyStatus').dispatchEvent('input');
   await expect(page.locator('#jccServiceCharge')).toHaveValue('125');

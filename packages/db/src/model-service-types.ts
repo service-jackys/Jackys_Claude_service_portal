@@ -55,6 +55,7 @@ export type ServiceTypeRequestRecord = {
   createdAt: Date;
   brand: string | null;
   groupName: string | null;
+  mainGroup: string | null;
 };
 
 const masterColumns = `
@@ -152,7 +153,7 @@ const requestSelect = `
          r.job_reference AS "jobReference", r.reason, rb.display_name AS "requestedByName",
          r.status, vb.display_name AS "resolvedByName", r.resolved_at AS "resolvedAt",
          r.resolution_note AS "resolutionNote", r.created_at AS "createdAt",
-         m.brand, m.group_name AS "groupName"
+         m.brand, m.group_name AS "groupName", m.main_group AS "mainGroup"
     FROM model_service_type_requests r
     LEFT JOIN model_service_types m ON m.model_key = r.model_key
     LEFT JOIN profiles rb ON rb.id = r.requested_by
@@ -249,6 +250,24 @@ export async function resolveServiceTypeRequest(
       WHERE id = $1`,
     [id, status, profileId, note],
   );
+}
+
+/** Closes the other open requests of a model that asked for the type just approved. */
+export async function closeSiblingRequests(
+  client: PoolClient,
+  modelKey: string,
+  approvedType: ServiceType,
+  exceptId: string,
+  profileId: string,
+  note: string,
+): Promise<number> {
+  const result = await client.query(
+    `UPDATE model_service_type_requests
+        SET status = 'verified', resolved_by = $4, resolved_at = now(), resolution_note = $5
+      WHERE status = 'open' AND model_key = $1 AND requested_type = $2 AND id <> $3::uuid`,
+    [modelKey, approvedType, exceptId, profileId, note],
+  );
+  return result.rowCount ?? 0;
 }
 
 /** The service type a job card was saved with, and the job's reference. */
