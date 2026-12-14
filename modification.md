@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #391 — Job list scrolls inside its panel; Awaiting schedule jobs card matches the others
+
+- **Date:** 2026-12-14
+- **Status:** Code complete — pull and hard-refresh (front end only, no migration, no API restart).
+- **Scope:** Service job cards list, Dashboard.
+
+**What changed:**
+1. The Service job cards list has its own scroll panel (up and down, left and right, bars on the right and bottom). The header row stays on top and the checkbox and Reference columns stay on the left, so a job can be chosen without scrolling the page.
+2. Columns are slightly narrower (less side padding, narrower Customer column). Font sizes are unchanged.
+3. Dashboard: Awaiting schedule jobs now has the same card look as the other cards (round calendar icon, no maroon top bar). The 2-day and 3+ day tiles keep their yellow and red tint.
+
+**Files.** apps/web/src/index.html, modification.md.
+
+**Needs you:** pull and hard-refresh.
+
 ## Modification #390 — Job card and quotation link; walk-in "Waiting for collection"
 
 - **Date:** 2026-12-14
