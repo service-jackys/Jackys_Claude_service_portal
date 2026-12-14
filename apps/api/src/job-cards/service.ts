@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { z } from 'zod';
 import {
   BER_HANDLING_CHARGE,
   finalStatusesLocked,
@@ -41,6 +42,10 @@ import {
   listServiceJobCardHistory,
   listServiceJobCards,
   setServiceJobCardStickerAttached,
+  insertJobCardQuotationLink,
+  findJobCardLinkedToQuotation,
+  findJobCardLink,
+  setServiceJobCardFollowUp,
   setServiceJobCardFinalStatus,
   setServiceJobCardJobStatus,
   setServiceJobCardClosureApproval,
@@ -115,7 +120,10 @@ export class ServiceJobCardError extends Error {
       | 'sales-channel-required'
       | 'salesman-required'
       | 'serial-open'
-      | 'unit-limit',
+      | 'unit-limit'
+      | 'in-warranty'
+      | 'not-walk-in'
+      | 'already-linked',
     message: string,
   ) {
     super(message);
@@ -779,6 +787,12 @@ export function createServiceJobCardService(pool: Pool) {
         'Only an Approved quotation (approval or LPO received) can be made into a service job card.',
       );
     }
+    if (await findJobCardLinkedToQuotation(client, quotation.id)) {
+      throw new ServiceJobCardError(
+        'duplicate',
+        'This quotation was raised from a job card, which is already linked to it.',
+      );
+    }
     const jobs = await listServiceJobCardsByQuotationId(client, quotation.id, lock);
     const coverage = quotationJobCoverage(quotation, jobs);
     if (!coverage.perUnit) {
@@ -1109,7 +1123,10 @@ export function createServiceJobCardService(pool: Pool) {
       if (!quotation) throw new ServiceJobCardError('not-found', 'The quotation was not found.');
       const jobCards = await listServiceJobCardsByQuotationId(client, quotationId);
       const coverage = quotationJobCoverage(quotation, jobCards);
+      const linkedJobCard = await findJobCardLinkedToQuotation(client, quotationId);
       return {
+        // A job card that raised this quotation (job first); null for a quotation made first.
+        linkedJobCard,
         // First job card, kept for older callers; jobCards and units hold the full picture.
         jobCard: jobCards[0] ?? null,
         jobCards,
@@ -2099,6 +2116,172 @@ export function createServiceJobCardService(pool: Pool) {
     });
   }
 
+  // ---- Quotation raised from a job card, walk-in collection follow-up (modification.md #390) ----
+
+  /** A quotation can only be linked to an Out Warranty job (a job saved In Warranty must be changed first). */
+  async function linkQuotation(
+    jobCardId: string,
+    quotationId: string,
+    profileId: string,
+    requestId: string = randomUUID(),
+  ) {
+    return withTransaction(pool, async (client) => {
+      const job = await findServiceJobCardById(client, jobCardId, true);
+      if (!job) throw new ServiceJobCardError('not-found', 'The service job card was not found.');
+      if (job.sourceType === 'Quotation' || job.quotationId) {
+        throw new ServiceJobCardError(
+          'already-linked',
+          'This job card was created from a quotation, so it is already linked to one.',
+        );
+      }
+      if (isJobCardLocked(job)) {
+        throw new ServiceJobCardError(
+          'terminal-job-card',
+          'This job card is closed and cannot be linked to a quotation.',
+        );
+      }
+      if (job.warrantyStatus !== 'Out Warranty') {
+        throw new ServiceJobCardError(
+          'in-warranty',
+          'This job is not Out Warranty. A quotation is only for Out Warranty jobs; change the warranty status first.',
+        );
+      }
+      if (await findJobCardLink(client, jobCardId)) {
+        throw new ServiceJobCardError(
+          'already-linked',
+          'This job card already has a quotation. One job card has one quotation.',
+        );
+      }
+      const quotation = await findQuotationById(client, quotationId, true);
+      if (!quotation) throw new ServiceJobCardError('not-found', 'The quotation was not found.');
+      const existing = await findJobCardLinkedToQuotation(client, quotationId);
+      const fromQuotation = await listServiceJobCardsByQuotationId(client, quotationId);
+      if (existing || fromQuotation.length > 0) {
+        throw new ServiceJobCardError(
+          'already-linked',
+          'This quotation already has a job card. A job-first quotation belongs to one job card.',
+        );
+      }
+      await insertJobCardQuotationLink(client, jobCardId, quotationId, profileId);
+      await insertAuditEvent(client, {
+        actorProfileId: profileId,
+        action: 'job_card.quotation_linked',
+        targetType: 'service_job_card',
+        targetId: jobCardId,
+        metadata: {
+          jobCardReference: job.jobCardReference,
+          quotationReference: quotation.quotationReference,
+        },
+        requestId,
+      });
+      return {
+        jobCardId,
+        quotationId,
+        quotationReference: quotation.quotationReference,
+        quotationStatus: quotation.quotationStatus,
+      };
+    });
+  }
+
+  /**
+   * An In Warranty job asked for a quotation: an Admin or Service Head changes it to Out Warranty.
+   * The charge is re-priced from the Rate card by the normal job card save.
+   */
+  async function changeToOutWarrantyForQuotation(
+    jobCardId: string,
+    profileId: string,
+    requestId: string = randomUUID(),
+  ) {
+    const before = await pool.connect();
+    let current;
+    try {
+      current = await findServiceJobCardById(before, jobCardId);
+    } finally {
+      before.release();
+    }
+    if (!current) throw new ServiceJobCardError('not-found', 'The service job card was not found.');
+    if (current.warrantyStatus !== 'In Warranty') {
+      return current;
+    }
+    const updated = await updateContent(
+      jobCardId,
+      { warrantyStatus: 'Out Warranty' },
+      profileId,
+      requestId,
+      false,
+    );
+    await withTransaction(pool, async (client) => {
+      await insertAuditEvent(client, {
+        actorProfileId: profileId,
+        action: 'job_card.warranty_changed_for_quotation',
+        targetType: 'service_job_card',
+        targetId: jobCardId,
+        metadata: {
+          jobCardReference: current.jobCardReference,
+          from: 'In Warranty',
+          to: 'Out Warranty',
+          serviceChargeBefore: current.serviceCharge,
+        },
+        requestId,
+      });
+    });
+    return updated;
+  }
+
+  const followUpSchema = z
+    .object({
+      customerContactedOn: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullable()
+        .optional(),
+      statusRemark: z.string().trim().max(300).nullable().optional(),
+    })
+    .strict();
+
+  /** Walk-in "customer contacted on" date and the remark that goes with the job status. */
+  async function saveFollowUp(
+    jobCardId: string,
+    input: unknown,
+    profileId: string,
+    requestId: string = randomUUID(),
+  ) {
+    const data = followUpSchema.parse(input ?? {});
+    return withTransaction(pool, async (client) => {
+      const job = await findServiceJobCardById(client, jobCardId, true);
+      if (!job) throw new ServiceJobCardError('not-found', 'The service job card was not found.');
+      if (data.customerContactedOn !== undefined && job.sourceType !== 'Walk-in') {
+        throw new ServiceJobCardError(
+          'not-walk-in',
+          'The customer contacted date is for walk-in jobs only.',
+        );
+      }
+      let contactedBy: string | null | undefined;
+      if (data.customerContactedOn !== undefined) {
+        const who = await client.query<{ name: string }>(
+          `SELECT display_name AS name FROM profiles WHERE id = $1`,
+          [profileId],
+        );
+        contactedBy = data.customerContactedOn ? (who.rows[0]?.name ?? null) : null;
+      }
+      await setServiceJobCardFollowUp(client, jobCardId, {
+        contactedOn: data.customerContactedOn,
+        contactedBy,
+        statusRemark:
+          data.statusRemark === undefined ? undefined : data.statusRemark?.trim() || null,
+      });
+      await insertAuditEvent(client, {
+        actorProfileId: profileId,
+        action: 'job_card.follow_up_saved',
+        targetType: 'service_job_card',
+        targetId: jobCardId,
+        metadata: { jobCardReference: job.jobCardReference, ...data },
+        requestId,
+      });
+      return findServiceJobCardById(client, jobCardId);
+    });
+  }
+
   return {
     list,
     exportXlsx,
@@ -2122,6 +2305,9 @@ export function createServiceJobCardService(pool: Pool) {
     visitCards,
     walkInContactCheck,
     listAwaiting,
+    linkQuotation,
+    changeToOutWarrantyForQuotation,
+    saveFollowUp,
   };
 }
 
