@@ -5211,7 +5211,7 @@ Display only; no pricing formulas, API or database changes.
 - **Status:** Code complete — pull, hard-refresh (front end only, no API restart or migration).
 - **Scope:** Appointments > Send message > Copy (email wording).
 
-**What changed:** Copy on an Out Warranty email put plain text on the clipboard, so pasting into Outlook lost the italic and the smaller size of the Note. Copy now also puts rich text (HTML) on the clipboard: the Note pastes italic at 10 pt, everything else as normal 11 pt Calibri text. Plain-text targets still get the same text. WhatsApp copy, In Warranty messages and the subject copy are unchanged.
+**What changed:** Copy on an Out Warranty email put plain text on the clipboard, so pasting into Outlook lost the italic and the smaller size of the Note. Copy now also puts rich text (HTML) on the clipboard: the Note pastes italic at 10 pt, everything else as normal 11 pt Calibri text, with a blank line between paragraphs (Outlook drops paragraph margins, so real blank lines are used). Plain-text targets still get the same text. WhatsApp copy, In Warranty messages and the subject copy are unchanged.
 
 **Files.** apps/web/src/app.js, tests/e2e/appointment-day-messages.spec.ts, modification.md.
 
