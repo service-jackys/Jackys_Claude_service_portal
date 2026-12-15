@@ -32,6 +32,8 @@ export interface FridgeScenario {
   largeLitres?: number;
   /** Amount charged per 13A/15A plug line (ERP wording still to come; no plug line is counted yet). */
   plugAmount: number;
+  /** Freezers follow the fridge rule (modification #395). Off until management applies it after the preview. */
+  freezersFollowFridge?: boolean;
 }
 
 export const DEFAULT_FRIDGE_SCENARIO: FridgeScenario = {
@@ -49,7 +51,7 @@ export const cutoffOf = (s: { largeLitres?: number }): number =>
     ? s.largeLitres
     : FRIDGE_LARGE_THRESHOLD_LITRES;
 
-export type Litres = { litres: number; source: string };
+export type Litres = { litres: number; source: string; group?: string | null };
 
 export interface FridgeRates {
   market: number;
@@ -106,6 +108,23 @@ export function groupLabour(
     total: units * over,
     rule: `${cut} L and under, ${units} units: all units at second tier`,
   };
+}
+
+/** True when a model text names a freezer item (stock-master group FREEZER). Freezers follow the fridge rule. */
+export function isFreezerModels(
+  models: string | null | undefined,
+  lookup: Map<string, Litres>,
+): boolean {
+  return String(models ?? '')
+    .split(/[,;/]/)
+    .map((m) => m.trim().toUpperCase())
+    .filter(Boolean)
+    .some(
+      (m) =>
+        String(lookup.get(m)?.group ?? '')
+          .trim()
+          .toUpperCase() === 'FREEZER',
+    );
 }
 
 /** Litres of a line from its model text (one or more models); several models take the largest. */
@@ -165,7 +184,9 @@ export function priceFridgeLines(
       erpModels?: string | null;
       crewSize?: number | null;
     } | null;
-    if (!p || p.applianceCategory !== FRIDGE_CATEGORY) continue;
+    if (!p) continue;
+    const freezer = scenario.freezersFollowFridge === true && isFreezerModels(p.erpModels, lookup);
+    if (p.applianceCategory !== FRIDGE_CATEGORY && !freezer) continue;
     const rebuiltNext = enrichLine(nextRules, toLike(line)).labourAfterDiscount;
     const rebuiltBase = enrichLine(baseRules, toLike(line)).labourAfterDiscount;
     if (rebuiltNext === null || rebuiltBase === null) continue;

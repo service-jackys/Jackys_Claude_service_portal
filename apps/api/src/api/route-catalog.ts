@@ -4310,6 +4310,17 @@ export function createRouteCatalog(
       },
       {
         method: 'get' as const,
+        path: '/api/revenue-dashboard/rate-card/freezer-preview',
+        operationId: 'getRevenueDashboardFreezerPreview',
+        tags: ['Revenue Dashboard'],
+        summary:
+          "Freezers preview: each freezer invoice of the active upload with today's figure, the figure under the fridge rule and the difference (nothing is saved)",
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 404, 500],
+        handlers: revenueDashboardHandlers.freezerPreview,
+      },
+      {
+        method: 'get' as const,
         path: '/api/revenue-dashboard/scenario',
         operationId: 'getRevenueDashboardScenarioDefaults',
         tags: ['Revenue Dashboard'],

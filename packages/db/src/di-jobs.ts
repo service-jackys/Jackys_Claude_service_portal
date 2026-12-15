@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { effectivePricingCategory, freezersFollowFridge } from './category-mappings.js';
 
 // Delivery & Installation jobs (migration 058). One job = one ERP delivery
 // note. Lines carry the item facts as they were when the line was saved; the
@@ -537,7 +538,21 @@ export async function searchDiItems(
      LIMIT $4`,
     [term, `${escaped}%`, `%${escaped}%`, limit],
   );
-  return result.rows;
+  const freezers = await freezersFollowFridge(client);
+  return result.rows.map((row) => withFridgeRule(row, freezers));
+}
+
+/** Freezers follow the fridge rule like fridges do (modification #395). */
+function withFridgeRule(hit: DiItemHit, freezers: boolean): DiItemHit {
+  return {
+    ...hit,
+    pricingCategory: effectivePricingCategory(
+      hit.groupName,
+      hit.pricingCategory,
+      hit.installable,
+      freezers,
+    ),
+  };
 }
 
 export async function findDiItem(client: PoolClient, itemCode: string): Promise<DiItemHit | null> {
@@ -558,5 +573,5 @@ export async function findDiItem(client: PoolClient, itemCode: string): Promise<
      LIMIT 1`,
     [itemCode.trim()],
   );
-  return result.rows[0] ?? null;
+  return result.rows[0] ? withFridgeRule(result.rows[0], await freezersFollowFridge(client)) : null;
 }

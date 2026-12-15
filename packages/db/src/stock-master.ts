@@ -577,16 +577,18 @@ export async function recalculateCapacity(
 export async function capacityForCodes(
   db: Queryable,
   codes: string[],
-): Promise<Map<string, { litres: number; source: string }>> {
+): Promise<Map<string, { litres: number; source: string; group?: string | null }>> {
   const unique = [...new Set(codes.map((c) => c.trim().toUpperCase()).filter(Boolean))];
-  const out = new Map<string, { litres: number; source: string }>();
+  const out = new Map<string, { litres: number; source: string; group?: string | null }>();
   if (!unique.length) return out;
-  const r = await db.query<{ code: string; litres: number; source: string }>(
-    `SELECT upper(item_code) AS code, capacity_litres::float8 AS litres, capacity_source AS source
+  const r = await db.query<{ code: string; litres: number; source: string; group: string | null }>(
+    `SELECT upper(item_code) AS code, capacity_litres::float8 AS litres, capacity_source AS source,
+            group_name AS "group"
        FROM stock_master
       WHERE upper(item_code) = ANY($1::text[]) AND capacity_litres IS NOT NULL`,
     [unique],
   );
-  for (const row of r.rows) out.set(row.code, { litres: row.litres, source: row.source });
+  for (const row of r.rows)
+    out.set(row.code, { litres: row.litres, source: row.source, group: row.group });
   return out;
 }
