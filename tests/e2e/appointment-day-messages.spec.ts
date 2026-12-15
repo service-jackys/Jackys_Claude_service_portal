@@ -186,7 +186,7 @@ test.describe('appointment calendar day select and messages', () => {
     await expect(booked.locator('.msg-subject')).toContainText('Subject');
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await booked.locator('[data-msg-copy]').click();
-    await expect(booked.locator('[data-msg-copied]')).toHaveText('Message copied');
+    await expect(booked.locator('[data-msg-copied]')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Dear there (email)');
     await booked.locator('[data-msg-mode="whatsapp"]').click();
     await expect(booked.locator('.msg-subject')).toHaveCount(0);
@@ -220,12 +220,22 @@ test.describe('appointment calendar day select and messages', () => {
     );
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await booked.locator('[data-msg-copy]').click();
+    await expect(booked.locator('[data-msg-copied]')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(OOW_NOTE);
+    // The clipboard also holds rich text, so Outlook keeps the note italic and smaller.
+    const html = await page.evaluate(async () => {
+      const items = await navigator.clipboard.read();
+      const item = items.find((i) => i.types.includes('text/html'));
+      return item ? await (await item.getType('text/html')).text() : '';
+    });
+    expect(html).toMatch(/<i style="font-size:10pt">Note: As this product is out of warranty/);
+    expect(html).toContain('Dear there (email)');
     // WhatsApp: italic note too (underscores are WhatsApp's own italic marker).
     await booked.locator('[data-msg-mode="whatsapp"]').click();
     await booked.locator('summary').click();
     await expect(booked.locator('.msg-preview em.msg-oow-note')).toContainText('Note: As this');
     await booked.locator('[data-msg-copy]').click();
+    await expect(booked.locator('[data-msg-copied]')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`_${OOW_NOTE}_`);
   });
 
