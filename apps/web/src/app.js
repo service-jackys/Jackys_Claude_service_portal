@@ -12155,9 +12155,11 @@ ${bodyHtml}
           block === note
             ? `<i style="font-size:10pt">${escapeHtml(note)}</i>`
             : escapeHtml(block).replaceAll('\n', '<br>');
-        return `<p style="margin:0 0 11pt">${inner}</p>`;
+        return `<p style="margin:0">${inner}</p>`;
       });
-      const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${paragraphs.join('')}</div>`;
+      // A real empty line between paragraphs: Outlook drops paragraph margins on paste.
+      const blank = '<p style="margin:0">&nbsp;</p>';
+      const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${paragraphs.join(blank)}</div>`;
       await navigator.clipboard.write([
         new ClipboardItem({
           'text/html': new Blob([html], { type: 'text/html' }),
