@@ -594,7 +594,11 @@ export async function revenueInvoiceList(
   // A sales person filter keeps only that salesman's lines above; the invoice's other salesmen still count.
   const all = new Map<string, { salesmen: string[]; customers: number }>();
   if (rows.rows.length) {
-    const more = await client.query<{ invoice: string; salesmen: string[] | null; customers: string }>(
+    const more = await client.query<{
+      invoice: string;
+      salesmen: string[] | null;
+      customers: string;
+    }>(
       `SELECT inv_del_no AS invoice,
               array_agg(DISTINCT NULLIF(sales_person, '')) FILTER (WHERE NULLIF(sales_person, '') IS NOT NULL) AS salesmen,
               COUNT(DISTINCT NULLIF(customer, '')) AS customers
@@ -741,7 +745,6 @@ export async function budgetLinesForBatch(
   return result.rows;
 }
 
-
 // Lines of delivery documents that carry more than one salesman (clubbed invoices), for the credited
 // By Salesperson figures. Not filtered: the filters decide afterwards which of these count.
 export async function revenueClubbedLines(client: PoolClient, batchId: string) {
@@ -765,6 +768,25 @@ export async function revenueClubbedLines(client: PoolClient, batchId: string) {
     [batchId],
   );
   return rows.rows.map((r) => ({ ...r, revenue: Number(r.revenue), qty: Number(r.qty) }));
+}
+
+/** Date and customer of each clubbed invoice (the first line's), for the Clubbed jobs report. */
+export async function revenueInvoiceInfo(
+  client: PoolClient,
+  batchId: string,
+  invoices: string[],
+): Promise<Map<string, { date: string | null; customer: string | null }>> {
+  const out = new Map<string, { date: string | null; customer: string | null }>();
+  if (!invoices.length) return out;
+  const rows = await client.query<{ inv: string; date: string | null; customer: string | null }>(
+    `SELECT inv_del_no AS inv, MIN(order_date)::text AS date, MIN(NULLIF(customer, '')) AS customer
+       FROM revenue_lines
+      WHERE batch_id = $1 AND inv_del_no = ANY($2::text[])
+      GROUP BY inv_del_no`,
+    [batchId, invoices],
+  );
+  for (const r of rows.rows) out.set(r.inv, { date: r.date, customer: r.customer });
+  return out;
 }
 
 // Which of the given lines pass the report filters (the sales person filter ignored: the credited

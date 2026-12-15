@@ -488,6 +488,34 @@ export function createRevenueDashboardHandlers(
         }
       },
     ],
+    clubbedJobs: [
+      requirePermission('revenue_dashboard.read'),
+      async (request, response, next) => {
+        try {
+          response.json(await service.clubbedJobsReport(request.query));
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    exportClubbedJobs: [
+      requirePermission('revenue_dashboard.export'),
+      async (request, response, next) => {
+        try {
+          const buffer = await service.exportClubbedJobs(request.query);
+          response
+            .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            .set('Content-Disposition', 'attachment; filename="clubbed-jobs.xlsx"')
+            .send(buffer);
+        } catch (error) {
+          if (error instanceof RevenueDashboardServiceError) {
+            problem(response, 404, error.code, 'Not Found', error.message);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
     exportView: [
       requirePermission('revenue_dashboard.export'),
       async (request, response, next) => {

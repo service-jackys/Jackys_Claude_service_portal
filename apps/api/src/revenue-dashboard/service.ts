@@ -111,6 +111,8 @@ import {
 } from './logic-summary.js';
 import { createPricingConfigService } from '../pricing-config/service.js';
 import { buildRevenueViewWorkbook } from './view-export.js';
+import { clubbedJobs } from './clubbed-jobs.js';
+import { buildClubbedJobsWorkbook } from './clubbed-export.js';
 import { syncBudgetVersionFromUpload } from '../../../../packages/db/src/budget-variance.js';
 import { parseBudgetWorkbook, parseRevenueWorkbook, WorkbookParseError } from './parser.js';
 
@@ -481,6 +483,34 @@ export function createRevenueDashboardService(pool: Pool) {
 
   // Reports > Drill-down > "Download this view": only the filtered / drilled view
   // (cover, breakdown, jobs) in a finance-ready workbook.
+  // Clubbed jobs report (modification #396): every clubbed invoice with how its shared charge was split.
+  async function clubbedJobsReport(query: Record<string, unknown>) {
+    const filters = revenueFilterQuerySchema.parse(query) as RevenueFilters;
+    return withActive((client, batchId) => clubbedJobs(client, batchId, filters));
+  }
+
+  async function exportClubbedJobs(query: Record<string, unknown>) {
+    const filters = revenueFilterQuerySchema.parse(query) as RevenueFilters;
+    const client = await pool.connect();
+    try {
+      const batch = await findActiveBatch(client, 'revenue');
+      if (!batch)
+        throw new RevenueDashboardServiceError(
+          'no-data',
+          'No revenue workbook has been uploaded yet.',
+        );
+      const data = await clubbedJobs(client, batch.id, filters);
+      const text =
+        Object.entries(filters)
+          .filter(([, v]) => v)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join(', ') || 'All data';
+      return await buildClubbedJobsWorkbook(data, text, String(batch.fileName));
+    } finally {
+      client.release();
+    }
+  }
+
   async function exportView(
     query: Record<string, unknown>,
     profileId?: string,
@@ -2440,6 +2470,8 @@ export function createRevenueDashboardService(pool: Pool) {
     exceptions,
     exportWorkbook,
     exportView,
+    clubbedJobsReport,
+    exportClubbedJobs,
     logic,
     logicInvoices,
     logicExample,

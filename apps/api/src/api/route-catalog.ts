@@ -4384,6 +4384,31 @@ export function createRouteCatalog(
       },
       {
         method: 'get' as const,
+        path: '/api/revenue-dashboard/clubbed-jobs',
+        operationId: 'getRevenueDashboardClubbedJobs',
+        tags: ['Revenue Dashboard'],
+        summary:
+          'Clubbed jobs: every clubbed invoice (one invoice, several salesmen) with how its shared charge was split, under the Year / Month / Week / Job type filters',
+        security: 'bearerAuth' as const,
+        parameters: revenueFilterParameters,
+        responses: [200, 400, 401, 403, 500],
+        handlers: revenueDashboardHandlers.clubbedJobs,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/revenue-dashboard/clubbed-jobs/export',
+        operationId: 'exportRevenueDashboardClubbedJobs',
+        tags: ['Revenue Dashboard'],
+        summary:
+          'Download the Clubbed jobs report as an Excel workbook, one row per salesman per clubbed invoice',
+        security: 'bearerAuth' as const,
+        parameters: revenueFilterParameters,
+        responseContentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: revenueDashboardHandlers.exportClubbedJobs,
+      },
+      {
+        method: 'get' as const,
         path: '/api/revenue-dashboard/export-view',
         operationId: 'exportRevenueDashboardView',
         tags: ['Revenue Dashboard'],

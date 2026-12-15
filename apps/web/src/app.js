@@ -37825,6 +37825,125 @@ ${bodyHtml}
       );
     }
 
+    // Clubbed jobs (modification #396): every clubbed invoice with how its shared charge was split.
+    // Rows start collapsed; clicking an invoice opens its salesmen.
+    async function drawClubbed() {
+      const res = await rdApi('clubbed-jobs', F);
+      const d = res.data;
+      if (!d) {
+        reportBody.innerHTML = '<p class="form-note rd-pad">Upload the master workbook first.</p>';
+        return;
+      }
+      const m2 = (v) => rdMoney2(v);
+      const cur = '\u20C3 ';
+      const tip =
+        ' <span class="rl-credit-tip" tabindex="0" title="Clubbed job: one invoice with more than one salesman. The charge an invoice makes once (flat delivery fee, regional transport on a mixed invoice, installation trip charge) is split equally between the salesmen. Unit prices stay with the salesman of the line. The invoice total does not change; the credited amounts add up to it. This list follows the Year, Month, Week and Job type filters above.">i</span>';
+      const rows = d.invoices
+        .map((inv, i) => {
+          const head =
+            '<tr class="cj-inv" data-cj="' +
+            i +
+            '" tabindex="0" aria-expanded="false"><td><span class="cj-chev">\u25B8</span> ' +
+            escapeHtml(inv.invoice) +
+            (inv.mixed ? ' <span class="cj-flag" title="Delivery + installation lines for different salesmen on one invoice">check entry</span>' : '') +
+            '</td><td>' +
+            escapeHtml(inv.date || '') +
+            '</td><td>' +
+            escapeHtml(inv.customer || '') +
+            '</td><td>' +
+            escapeHtml(inv.jobTypes.join(' / ')) +
+            '</td><td class="num"><span class="cj-badge">' +
+            inv.salesmen.length +
+            '</span></td><td class="num">' +
+            m2(inv.revenue) +
+            '</td><td class="num">' +
+            m2(inv.shared) +
+            '</td><td class="num">' +
+            (inv.eachShare === null ? 'varies' : m2(inv.eachShare)) +
+            '</td></tr>';
+          const subs = inv.salesmen
+            .map(
+              (s) =>
+                '<tr class="cj-sub" data-cj-s="' +
+                i +
+                '" hidden><td>' +
+                escapeHtml(s.salesPerson) +
+                '</td><td colspan="4">' +
+                (s.ownLines > 0.004
+                  ? 'own lines ' + m2(s.ownLines) + ' + share'
+                  : 'share only') +
+                '</td><td class="num">' +
+                m2(s.credited) +
+                '</td><td class="num">' +
+                m2(s.share) +
+                '</td><td></td></tr>',
+            )
+            .join('');
+          return head + subs;
+        })
+        .join('');
+      const t = d.totals;
+      reportBody.innerHTML =
+        rdKpis([
+          ['Clubbed invoices', rdMoney(t.invoices), periodLabel()],
+          ['Salesmen involved', rdMoney(t.salesmen), 'On those invoices'],
+          ['Shared charge', cur + m2(t.shared), 'Split between salesmen'],
+          ['Invoice revenue', cur + m2(t.revenue), 'Credited amounts add up to it'],
+        ]) +
+        rdSection(
+          'Clubbed jobs' + tip,
+          (d.invoices.length
+            ? '<div class="table-wrap"><table class="rc-table cj-table"><thead><tr><th>Invoice</th><th>Date</th><th>Customer</th><th>Job type</th><th class="num">Salesmen</th><th class="num">Invoice revenue (\u20C3)</th><th class="num">Shared charge (\u20C3)</th><th class="num">Each share (\u20C3)</th></tr></thead><tbody>' +
+              rows +
+              '</tbody><tfoot><tr><td colspan="5"><b>Total, ' +
+              t.invoices +
+              ' clubbed invoice' +
+              (t.invoices === 1 ? '' : 's') +
+              '</b></td><td class="num"><b>' +
+              m2(t.revenue) +
+              '</b></td><td class="num"><b>' +
+              m2(t.shared) +
+              '</b></td><td></td></tr></tfoot></table></div>' +
+              '<p class="form-note rd-pad">Click an invoice to see each salesman: what he earns from his own lines, his share of the charge, and what he is credited for the invoice.</p>'
+            : '<p class="form-note rd-pad">No clubbed invoices for the selected filters.</p>'),
+          hasPermission('revenue_dashboard.export')
+            ? '<button class="button" type="button" data-cj-export>Download this view (.xlsx)</button>'
+            : '',
+        );
+      reportBody.querySelectorAll('tr.cj-inv').forEach((row) => {
+        const toggle = () => {
+          const open = row.getAttribute('aria-expanded') === 'true';
+          row.setAttribute('aria-expanded', open ? 'false' : 'true');
+          row.querySelector('.cj-chev').textContent = open ? '\u25B8' : '\u25BE';
+          reportBody
+            .querySelectorAll('tr[data-cj-s="' + row.dataset.cj + '"]')
+            .forEach((x) => (x.hidden = open));
+        };
+        row.addEventListener('click', toggle);
+        row.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            toggle();
+          }
+        });
+      });
+      reportBody.querySelector('[data-cj-export]')?.addEventListener('click', async (e) => {
+        const button = e.currentTarget;
+        button.disabled = true;
+        const original = button.textContent;
+        button.textContent = 'Preparing workbook...';
+        try {
+          const blob = await apiBlobRequest('/api/revenue-dashboard/clubbed-jobs/export?' + rdQs(F));
+          rdDownloadBlob(blob, 'clubbed-jobs-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+        } catch (error) {
+          window.alert(error.message || 'The download failed.');
+        } finally {
+          button.disabled = false;
+          button.textContent = original;
+        }
+      });
+    }
+
     // CSIJO original invoice vs channel-billed, by month and by sales channel.
     async function drawCsijoSplit() {
       const [byMonth, byChannel] = await Promise.all([
@@ -38535,6 +38654,7 @@ ${bodyHtml}
           billing: drawBilling,
           customers: drawCustomers,
           channels: drawChannels,
+          clubbed: drawClubbed,
           exceptions: drawExceptions,
           invoicecheck: drawInvoiceCheck,
           csijosplit: drawCsijoSplit,
@@ -38602,6 +38722,7 @@ ${bodyHtml}
         ['billing', 'Billing & cost'],
         ['customers', 'Customers'],
         ['channels', 'Channel & sales'],
+        ['clubbed', 'Clubbed jobs'],
         ['exceptions', 'Exceptions'],
         ['invoicecheck', 'Invoice check'],
         ['csijosplit', 'CSIJO split'],
