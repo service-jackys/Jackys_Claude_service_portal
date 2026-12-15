@@ -13978,7 +13978,13 @@
       }
       .wf-side-rail .wf-main {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
         gap: 12px;
+        min-width: 0;
+      }
+      .wf-side-rail .wf-main > *,
+      .wf-stage {
+        /* a wide table inside a step scrolls in its own box and never widens the page */
         min-width: 0;
       }
       .wf-side-rail .wf-stage {

@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #394 — Step layouts: a wide table no longer widens the page
+
+- **Date:** 2026-12-15
+- **Status:** Code complete — pull and hard-refresh (front end only).
+- **Scope:** Delivery & Installation New job (and every form on the side-rail layout).
+
+**What changed:** In a narrower window (about 1,150 px or less, or a zoomed browser) the Items table pushed the whole page wider, so the page scrolled sideways, the header and sidebar shifted and the step rail overlapped the menu. The step area can now shrink, so only the table scrolls inside its own box and the page stays put.
+
+**Files.** apps/web/src/index.html, tests/e2e/form-workflow.spec.ts, modification.md.
+
+**Needs you:** pull and hard-refresh.
+
 ## Modification #393 — Fridge pricing New logic / Old logic switch is a proper pill again
 
 - **Date:** 2026-12-14
