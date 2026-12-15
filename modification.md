@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #397 — Out Warranty note in the customer appointment messages
+
+- **Date:** 2026-12-15
+- **Status:** Code complete — pull, restart the API, hard-refresh (no migration).
+- **Scope:** Appointments > Send message (email preview, WhatsApp, Copy).
+
+**What changed:** For **Out Warranty** jobs only, the customer messages (appointment booked and rescheduled) now end with a small italic note before "Kind regards": *Note: As this product is out of warranty, we will share a quotation with you for approval before any repair work begins. An inspection fee of AED 60 (inclusive of VAT) applies only if you choose not to proceed with the repair.* The AED amount is read from the Rate card line **OOW inspection**, so a price change there shows in the next message; if that line is missing the note says "A standard inspection fee" with no amount. In the preview the note shows italic and slightly smaller; WhatsApp gets it between underscores (italic in WhatsApp); Copy copies it. In Warranty jobs and the technician message are unchanged.
+
+**Files.** apps/api/src/appointments (messages.ts, service.ts), apps/web/src (app.js, index.html), tests/unit/appointment-messages.test.ts, tests/integration/appointment-messages.test.ts, tests/e2e/appointment-day-messages.spec.ts, modification.md.
+
+**Needs you:** pull, restart the API, hard-refresh. Open an Out Warranty appointment > Message, check the email preview, the WhatsApp wording and Copy; then an In Warranty one, which should look as before.
+
 ## Modification #396 — Reports > Clubbed jobs
 
 - **Date:** 2026-12-15

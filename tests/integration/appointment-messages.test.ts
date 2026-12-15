@@ -120,6 +120,29 @@ test(
       );
       assert.equal((await service.messages(noEmail.id)).history.length, 0);
 
+      // Out Warranty jobs carry the italic note with the Rate card's OOW inspection fee;
+      // In Warranty jobs (above, none set) do not.
+      assert.ok(before.drafts.every((draft) => draft.note === null));
+      const oow = await service.create(
+        {
+          customerType: 'B2C',
+          customerName: 'Out Warranty Customer',
+          contactNumber: '0501234567',
+          customerEmail: 'oow@example.test',
+          faultDescription: 'x',
+          jobWarranty: 'Out Warranty',
+          appointmentDate: '2099-01-08',
+        },
+        profileId,
+      );
+      appointmentIds.push(oow.id);
+      const oowDrafts = (await service.messages(oow.id)).drafts;
+      const oowBooked = oowDrafts.find((draft) => draft.template === 'customer_booked')!;
+      assert.match(oowBooked.emailBody, /Note: As this product is out of warranty/);
+      assert.match(oowBooked.emailBody, /inspection fee/);
+      assert.match(oowBooked.body, /_Note: As this product is out of warranty/);
+      assert.equal(oowDrafts.find((draft) => draft.template === 'technician_assigned')!.note, null);
+
       // Closed appointments get no drafts and cannot be messaged.
       await service.changeStatus(created.id, { status: 'Cancelled', reason: 'test' }, profileId);
       const closed = await service.messages(created.id);

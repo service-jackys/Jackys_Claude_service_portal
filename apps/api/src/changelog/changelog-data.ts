@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 397,
+    "title": "Out Warranty note in the customer appointment messages",
+    "area": "Scheduler",
+    "date": "2026-12-15",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Appointments > Send message (email preview, WhatsApp, Copy).",
+    "changes": [
+      "What changed:: For Out Warranty jobs only, the customer messages (appointment booked and rescheduled) now end with a small italic note before \"Kind regards\": Note: As this product is out of warranty, we will share a quotation with you for…"
+    ],
+    "needsYou": "pull, restart the API, hard-refresh. Open an Out Warranty appointment > Message, check the email preview, the WhatsApp wording and Copy; then an In Warranty one, which should look as before.",
+    "migrations": [],
+    "files": "apps/api/src/appointments (messages.ts, service.ts), apps/web/src (app.js, index.html), tests/unit/appointment-messages.test.ts, tests/integration/appointment-messages.test.ts…"
+  },
+  {
     "id": 396,
     "title": "Reports > Clubbed jobs",
     "area": "General",

@@ -130,3 +130,39 @@ test('missing customer phone or email explains why', () => {
   assert.match(draft.whatsappUnavailableReason ?? '', /No customer phone/);
   assert.match(draft.emailUnavailableReason ?? '', /No customer email/);
 });
+
+test('Out Warranty customer messages carry the italic note with the Rate card fee', () => {
+  const drafts = buildMessageDrafts(appointment({ jobWarranty: 'Out Warranty' }), null, {
+    inspectionFee: 60,
+  });
+  const note =
+    'Note: As this product is out of warranty, we will share a quotation with you for approval before any repair work begins. An inspection fee of AED 60 (inclusive of VAT) applies only if you choose not to proceed with the repair.';
+  for (const template of ['customer_booked', 'customer_rescheduled']) {
+    const draft = drafts.find((d) => d.template === template)!;
+    assert.equal(draft.note, note);
+    // Email: plain note between the "change the date" paragraph and "Kind regards".
+    assert.ok(draft.emailBody.includes(`quoting the reference above.\n\n${note}\n\nKind regards,`));
+    // WhatsApp: underscores make it italic.
+    assert.ok(draft.body.includes(`\n\n_${note}_\n\nKind regards,`));
+  }
+  assert.equal(drafts.find((d) => d.template === 'technician_assigned')!.note, null);
+  assert.doesNotMatch(note, /included in the repair/i);
+});
+
+test('the Out Warranty note falls back to no amount when the Rate card line is missing', () => {
+  const draft = buildMessageDrafts(appointment({ jobWarranty: 'Out Warranty' }), null)[0]!;
+  assert.match(
+    draft.emailBody,
+    /A standard inspection fee applies only if you choose not to proceed/,
+  );
+  assert.doesNotMatch(draft.emailBody, /AED/);
+});
+
+test('In Warranty and unknown warranty messages are unchanged', () => {
+  for (const jobWarranty of ['In Warranty', null, '']) {
+    const draft = buildMessageDrafts(appointment({ jobWarranty }), null, { inspectionFee: 60 })[0]!;
+    assert.equal(draft.note, null);
+    assert.doesNotMatch(draft.emailBody, /Note:/);
+    assert.doesNotMatch(draft.body, /Note:/);
+  }
+});

@@ -36,6 +36,9 @@ const all = [
   appt('3', 'APT-2026-00003', tomorrow, 'Scheduled', 'Tomorrow Open'),
 ];
 
+const OOW_NOTE =
+  'Note: As this product is out of warranty, we will share a quotation with you for approval before any repair work begins. An inspection fee of AED 60 (inclusive of VAT) applies only if you choose not to proceed with the repair.';
+
 const draft = (template: string, label: string, type: string) => ({
   template,
   label,
@@ -47,6 +50,7 @@ const draft = (template: string, label: string, type: string) => ({
   subject: 'Subject',
   body: 'Hello there',
   emailBody: 'Dear there (email)',
+  note: null,
   whatsappUnavailableReason: null,
   emailUnavailableReason: type === 'customer' ? null : 'The technician has no email address.',
 });
@@ -91,7 +95,14 @@ async function setup(page: Page) {
         canSend: open,
         drafts: open
           ? [
-              draft('customer_booked', 'Customer: appointment booked', 'customer'),
+              found.id === '3'
+                ? {
+                    ...draft('customer_booked', 'Customer: appointment booked', 'customer'),
+                    body: `Hello there\n\n_${OOW_NOTE}_\n\nKind regards`,
+                    emailBody: `Dear there (email)\n\n${OOW_NOTE}\n\nKind regards`,
+                    note: OOW_NOTE,
+                  }
+                : draft('customer_booked', 'Customer: appointment booked', 'customer'),
               draft('technician_assigned', 'Technician: new job assigned', 'technician'),
             ]
           : [],
@@ -186,6 +197,36 @@ test.describe('appointment calendar day select and messages', () => {
       .click();
     await expect.poll(() => api.posted.length).toBe(1);
     expect(api.posted[0]).toEqual({ template: 'customer_booked', channel: 'whatsapp' });
+  });
+
+  test('Out Warranty note shows italic in the preview and is copied with the message', async ({
+    page,
+  }) => {
+    await setup(page);
+    await page
+      .locator('tr', { hasText: 'APT-2026-00003' })
+      .locator('[data-appointment-message]')
+      .click();
+    const booked = page.locator('[data-msg-draft="customer_booked"]');
+    await booked.locator('summary').click();
+    const note = booked.locator('.msg-preview em.msg-oow-note');
+    await expect(note).toContainText('Note: As this product is out of warranty');
+    await expect(note).toContainText('AED 60 (inclusive of VAT)');
+    await expect(note).toHaveCSS('font-style', 'italic');
+    expect(await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(
+      parseFloat(
+        await booked.locator('.msg-preview').evaluate((el) => getComputedStyle(el).fontSize),
+      ),
+    );
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await booked.locator('[data-msg-copy]').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(OOW_NOTE);
+    // WhatsApp: italic note too (underscores are WhatsApp's own italic marker).
+    await booked.locator('[data-msg-mode="whatsapp"]').click();
+    await booked.locator('summary').click();
+    await expect(booked.locator('.msg-preview em.msg-oow-note')).toContainText('Note: As this');
+    await booked.locator('[data-msg-copy]').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(`_${OOW_NOTE}_`);
   });
 
   test('closed appointments show no message panel', async ({ page }) => {
