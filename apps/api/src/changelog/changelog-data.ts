@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 398,
+    "title": "Out Warranty note keeps its italic when the email is copied",
+    "area": "Complaints",
+    "date": "2026-12-15",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Appointments > Send message > Copy (email wording).",
+    "changes": [
+      "What changed:: Copy on an Out Warranty email put plain text on the clipboard, so pasting into Outlook lost the italic and the smaller size of the Note. Copy now also puts rich text (HTML) on the clipboard: the Note pastes italic at 10 pt…"
+    ],
+    "needsYou": "pull, hard-refresh. Open an Out Warranty appointment > Message > email Copy, paste into a new Outlook message and check the Note is italic and smaller.",
+    "migrations": [],
+    "files": "apps/web/src/app.js, tests/e2e/appointment-day-messages.spec.ts, modification.md."
+  },
+  {
     "id": 397,
     "title": "Out Warranty note in the customer appointment messages",
     "area": "Scheduler",

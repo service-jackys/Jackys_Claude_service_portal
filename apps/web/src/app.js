@@ -12144,6 +12144,32 @@ ${bodyHtml}
     }
   }
 
+  // Email copy with the Out Warranty note: put HTML on the clipboard as well as plain
+  // text, so a paste into Outlook keeps the note italic and a little smaller. Falls back
+  // to plain text when the browser cannot write rich text.
+  async function copyEmailWithNote(text, note) {
+    try {
+      if (!note || !window.ClipboardItem || !navigator.clipboard?.write) throw new Error('plain');
+      const paragraphs = text.split('\n\n').map((block) => {
+        const inner =
+          block === note
+            ? `<i style="font-size:10pt">${escapeHtml(note)}</i>`
+            : escapeHtml(block).replaceAll('\n', '<br>');
+        return `<p style="margin:0 0 11pt">${inner}</p>`;
+      });
+      const html = `<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${paragraphs.join('')}</div>`;
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        }),
+      ]);
+      return true;
+    } catch {
+      return copyTextToClipboard(text);
+    }
+  }
+
   async function loadAppointmentMessages(id) {
     const panel = $('#appointmentMessagePanel');
     panel.hidden = true;
@@ -12234,7 +12260,10 @@ ${bodyHtml}
           : mode === 'whatsapp'
             ? draft.body
             : draft.emailBody || draft.body;
-        const ok = await copyTextToClipboard(value);
+        const ok =
+          !subject && mode === 'email' && draft.note
+            ? await copyEmailWithNote(value, draft.note)
+            : await copyTextToClipboard(value);
         const note = row.querySelector('[data-msg-copied]');
         if (note) {
           note.textContent = ok ? (subject ? 'Subject copied' : 'Message copied') : 'Could not copy';

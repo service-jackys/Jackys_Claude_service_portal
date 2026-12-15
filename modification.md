@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #398 — Out Warranty note keeps its italic when the email is copied
+
+- **Date:** 2026-12-15
+- **Status:** Code complete — pull, hard-refresh (front end only, no API restart or migration).
+- **Scope:** Appointments > Send message > Copy (email wording).
+
+**What changed:** Copy on an Out Warranty email put plain text on the clipboard, so pasting into Outlook lost the italic and the smaller size of the Note. Copy now also puts rich text (HTML) on the clipboard: the Note pastes italic at 10 pt, everything else as normal 11 pt Calibri text. Plain-text targets still get the same text. WhatsApp copy, In Warranty messages and the subject copy are unchanged.
+
+**Files.** apps/web/src/app.js, tests/e2e/appointment-day-messages.spec.ts, modification.md.
+
+**Needs you:** pull, hard-refresh. Open an Out Warranty appointment > Message > email Copy, paste into a new Outlook message and check the Note is italic and smaller.
+
 ## Modification #397 — Out Warranty note in the customer appointment messages
 
 - **Date:** 2026-12-15
