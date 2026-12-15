@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #396 — Reports > Clubbed jobs
+
+- **Date:** 2026-12-15
+- **Status:** Code complete — pull, restart the API, hard-refresh (no migration).
+- **Scope:** Service Revenue Dashboard > Reports.
+
+**What changed:** A new **Clubbed jobs** button in the Reports row (after Channel & sales) lists every clubbed invoice (one invoice, more than one salesman) with the charge the invoice makes once and how it was split. It follows the Year, Month, Week and Job type filters. Each invoice is one line (date, customer, job type, number of salesmen, invoice revenue, shared charge, each share) and starts collapsed; clicking it opens each salesman with his own lines, his share and what he is credited for the invoice. The credited amounts add up to the invoice revenue. **Download this view (.xlsx)** gives one row per salesman per clubbed invoice, so finance can filter or pivot. It only lists what By Salesperson already credits; no figure changes.
+
+**Files.** apps/api/src/revenue-dashboard (clubbed-jobs.ts, clubbed-export.ts, service.ts, routes.ts), apps/api/src/api/route-catalog.ts, packages/db/src/revenue-dashboard.ts, apps/web/src (app.js, index.html), tests/integration/clubbed-jobs-report.test.ts, tests/e2e/clubbed-jobs-report.spec.ts, modification.md.
+
+**Needs you:** pull, restart the API, hard-refresh. Open Reports > Clubbed jobs, pick the month, open an invoice and check the split.
+
 ## Modification #395 — Freezers follow the fridge rule by capacity (preview first)
 
 - **Date:** 2026-12-15

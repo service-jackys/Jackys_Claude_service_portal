@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 396,
+    "title": "Reports > Clubbed jobs",
+    "area": "General",
+    "date": "2026-12-15",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard > Reports.",
+    "changes": [
+      "What changed:: A new Clubbed jobs button in the Reports row (after Channel & sales) lists every clubbed invoice (one invoice, more than one salesman) with the charge the invoice makes once and how it was split. It follows the Year, Month…"
+    ],
+    "needsYou": "pull, restart the API, hard-refresh. Open Reports > Clubbed jobs, pick the month, open an invoice and check the split.",
+    "migrations": [],
+    "files": "apps/api/src/revenue-dashboard (clubbed-jobs.ts, clubbed-export.ts, service.ts, routes.ts), apps/api/src/api/route-catalog.ts, packages/db/src/revenue-dashboard.ts, apps/web/src (app.js…"
+  },
+  {
     "id": 395,
     "title": "Freezers follow the fridge rule by capacity (preview first)",
     "area": "Portal look & feel",
