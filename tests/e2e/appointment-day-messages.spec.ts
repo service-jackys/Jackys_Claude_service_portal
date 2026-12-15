@@ -230,6 +230,8 @@ test.describe('appointment calendar day select and messages', () => {
     });
     expect(html).toMatch(/<i style="font-size:10pt">Note: As this product is out of warranty/);
     expect(html).toContain('Dear there (email)');
+    // Blank lines between paragraphs survive a paste into Outlook.
+    expect(html).toContain('</p><p style="margin:0">&nbsp;</p><p');
     // WhatsApp: italic note too (underscores are WhatsApp's own italic marker).
     await booked.locator('[data-msg-mode="whatsapp"]').click();
     await booked.locator('summary').click();
