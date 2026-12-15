@@ -73,7 +73,13 @@ async function openPortal(
         ],
       });
     if (p === '/api/di-jobs/price')
-      return json({ region: 'Dubai', ok: true, lines: [], totals: { CSIDI: 0, CSIDO: 0, CSIII: 0, total: 0 }, issues: [] });
+      return json({
+        region: 'Dubai',
+        ok: true,
+        lines: [],
+        totals: { CSIDI: 0, CSIDO: 0, CSIII: 0, total: 0 },
+        issues: [],
+      });
     if (p === '/api/job-cards')
       return json({
         jobCards: [deliveredCard],
@@ -210,7 +216,9 @@ test('walk-in focus and new request step bar: gated Save', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('Delivery + Installation New job: Complete is held until the steps are green', async ({ page }) => {
+test('Delivery + Installation New job: Complete is held until the steps are green', async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPortal(page, { 'di-job': 'step-bar' });
@@ -233,7 +241,9 @@ test('Delivery + Installation New job: Complete is held until the steps are gree
   expect(errors).toEqual([]);
 });
 
-test('Delivered job opens as the same steps, read-only, for someone who cannot edit', async ({ page }) => {
+test('Delivered job opens as the same steps, read-only, for someone who cannot edit', async ({
+  page,
+}) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await openPortal(page, { 'job-card': 'step-bar' }, undefined, {
@@ -273,15 +283,17 @@ test('tooltips are never clipped inside a step', async ({ page }) => {
   await page.locator('#walkInForm .wf').waitFor();
   const clipped = await page.evaluate(() => {
     const bad: string[] = [];
-    document.querySelectorAll('#walkInForm .wf .tooltip, #newComplaintForm .wf .tooltip').forEach((t) => {
-      let n = t.parentElement;
-      while (n && !n.classList.contains('wf-root')) {
-        const cs = getComputedStyle(n);
-        if (n.classList.contains('wf') || n.id === 'walkInForm') break;
-        if (cs.overflow !== 'visible') bad.push(n.className);
-        n = n.parentElement;
-      }
-    });
+    document
+      .querySelectorAll('#walkInForm .wf .tooltip, #newComplaintForm .wf .tooltip')
+      .forEach((t) => {
+        let n = t.parentElement;
+        while (n && !n.classList.contains('wf-root')) {
+          const cs = getComputedStyle(n);
+          if (n.classList.contains('wf') || n.id === 'walkInForm') break;
+          if (cs.overflow !== 'visible') bad.push(n.className);
+          n = n.parentElement;
+        }
+      });
     return bad;
   });
   expect(clipped).toEqual([]);
@@ -326,4 +338,46 @@ test('Admin Form layouts: preview next to each option and the switch is confirme
   await page.locator('#flModalOk').click();
   await expect(row.locator('.fl-opt.is-on')).toContainText('B');
   expect(sent).toEqual([{ page: 'job-card', layout: 'side-rail' }]);
+});
+
+test('a wide item table in a step never widens the page (narrow window)', async ({ page }) => {
+  await openPortal(page, { 'di-job': 'side-rail' });
+  await page.route('**/api/di-jobs/items*', (r) =>
+    r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [
+          {
+            itemCode: 'VCF550',
+            itemDesc:
+              'VENUS 550L CHEST FREEZER, HEAVY-DUTY COMPRESSOR, GLOSSY SILVER FINISH, R600A REFRIGERANT, LOCKABLE',
+            brand: 'VENUS',
+            mainGroup: 'MDA',
+            groupName: 'FREEZER',
+            subGroup: null,
+            capacityLitres: 550,
+            installable: true,
+            pricingCategory: 'Freestanding Refrigerator',
+          },
+        ],
+      }),
+    }),
+  );
+  await page.locator('#deliveryInstallNav').click();
+  await page.setViewportSize({ width: 1150, height: 800 });
+  await page.locator('#diForm .wf').waitFor();
+  await page.locator('#diDeliveryNote').fill('DN-1');
+  await page.locator('#diDeliveryNote').dispatchEvent('change');
+  await page.locator('#diForm .wf-item').nth(1).click();
+  await page.locator('#diCustLookup').fill('Test');
+  await page.locator('#diCustResults button').first().click();
+  await page.locator('#diForm .wf-item').nth(2).click();
+  await page.locator('#diItemSearch').fill('vcf');
+  await page.locator('#diItemResults button').first().click();
+  await expect(page.locator('#diForm .di-lines')).toBeVisible();
+  const wide = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(wide).toBeLessThanOrEqual(1);
 });

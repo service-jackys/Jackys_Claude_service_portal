@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 394,
+    "title": "Step layouts: a wide table no longer widens the page",
+    "area": "Portal look & feel",
+    "date": "2026-12-15",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Delivery & Installation New job (and every form on the side-rail layout).",
+    "changes": [
+      "What changed:: In a narrower window (about 1,150 px or less, or a zoomed browser) the Items table pushed the whole page wider, so the page scrolled sideways, the header and sidebar shifted and the step rail overlapped the menu. The step…"
+    ],
+    "needsYou": "pull and hard-refresh.",
+    "migrations": [],
+    "files": "apps/web/src/index.html, tests/e2e/form-workflow.spec.ts, modification.md."
+  },
+  {
     "id": 393,
     "title": "Fridge pricing New logic / Old logic switch is a proper pill again",
     "area": "Pricing & rates",
