@@ -385,6 +385,20 @@ export function createRevenueDashboardHandlers(
         }
       },
     ],
+    freezerPreview: [
+      requirePermission('revenue_dashboard.rate_card_edit'),
+      async (_request, response, next) => {
+        try {
+          response.json(await service.freezerPreview());
+        } catch (error) {
+          if (error instanceof RevenueDashboardServiceError) {
+            problem(response, 404, error.code, 'Not Found', error.message);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
     scenarioDefaults: [
       requirePermission('revenue_dashboard.tab_scenario'),
       async (_request, response, next) => {

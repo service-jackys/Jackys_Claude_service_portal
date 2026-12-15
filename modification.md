@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #395 — Freezers follow the fridge rule by capacity (preview first)
+
+- **Date:** 2026-12-15
+- **Status:** Code complete — pull, run migration 124, restart the API, hard-refresh. Nothing changes until you press Apply.
+- **Scope:** Service Revenue Dashboard > Rate card > Fridge pricing; Delivery & Installation items; Stock Master capacity.
+
+**What changed:**
+- Freezers (item group FREEZER) are priced with the same capacity rule as fridges: 500 L and under, only unit = market rate; 1 to 10 units on an invoice of 2 or more = base; above 10 = second tier; over 500 L = market for the only unit, otherwise special rate. Plug 10 on top. Size is read from the capacity (litres) exactly as for fridges; no litres means 400 L and the item is listed in Stock Master > Fridge capacity.
+- No switch on the rule itself. The card is now "Fridge & freezer pricing" with an "Applies to: Fridge, Freezer" strip and an (i) note.
+- **Freezers preview** (Rate card > Fridge pricing): lists each freezer invoice with today's figure, the figure under the fridge rule and the difference, plus a total. Nothing is saved. **Apply to freezers** switches them over and recalculates every figure (migration 124, column `freezers_follow_fridge`, off by default).
+- Delivery & Installation items: fridge and freezer lines show a small "Fridge rule" chip in the Group cell with the reason as a tooltip. New and re-priced jobs use the rule once Apply is pressed.
+- The market and special rates still come from the D+I Pricing Master; no master was changed.
+
+**Files.** packages/db/migrations/124_freezers_follow_fridge.sql, packages/db/src (category-mappings, di-jobs, revenue-rate-overrides, stock-master), apps/api/src/revenue-dashboard (fridge-scenario, service, routes), apps/api/src/api/route-catalog.ts, apps/web/src (app.js, index.html), tests/unit/freezer-fridge-rule.test.ts, tests/e2e/fridge-logic-switch.spec.ts, modification.md.
+
+**Needs you:** pull, run migration 124, restart the API, hard-refresh. Open Rate card > Fridge pricing > Freezers preview, check the total, then Apply.
+
 ## Modification #393 — Fridge pricing New logic / Old logic switch is a proper pill again
 
 - **Date:** 2026-12-14

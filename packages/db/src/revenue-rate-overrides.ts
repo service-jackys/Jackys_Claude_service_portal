@@ -127,6 +127,8 @@ export interface StoredFridgeLogic {
   installTierBasis: 'invoice' | 'line';
   /** true = rebuild the older locked workbook rows with the current Rate card (modification #327). */
   repriceOlder: boolean;
+  /** true = freezers are priced with the fridge rule by capacity (modification #395). */
+  freezersFollowFridge: boolean;
   updatedAt: string | null;
   updatedByName: string | null;
 }
@@ -135,7 +137,7 @@ export async function getFridgeLogic(client: Q): Promise<StoredFridgeLogic> {
   const r = await client.query<StoredFridgeLogic>(
     `SELECT f.enabled, f.small_base::float8 AS "smallBase", f.small_over10::float8 AS "smallOver10",
             f.small_minimum::float8 AS "smallMinimum", f.option_b AS "optionB",
-            f.plug_amount::float8 AS "plugAmount", f.large_litres::int AS "largeLitres", f.install_tier_basis AS "installTierBasis", f.reprice_older AS "repriceOlder", f.updated_at AS "updatedAt",
+            f.plug_amount::float8 AS "plugAmount", f.large_litres::int AS "largeLitres", f.install_tier_basis AS "installTierBasis", f.reprice_older AS "repriceOlder", f.freezers_follow_fridge AS "freezersFollowFridge", f.updated_at AS "updatedAt",
             p.display_name AS "updatedByName"
        FROM revenue_fridge_logic f LEFT JOIN profiles p ON p.id = f.updated_by WHERE f.id = 1`,
   );
@@ -150,6 +152,7 @@ export async function getFridgeLogic(client: Q): Promise<StoredFridgeLogic> {
       largeLitres: 500,
       installTierBasis: 'invoice',
       repriceOlder: false,
+      freezersFollowFridge: false,
       updatedAt: null,
       updatedByName: null,
     }
@@ -162,10 +165,10 @@ export async function saveFridgeLogic(
   profileId: string,
 ): Promise<void> {
   await client.query(
-    `INSERT INTO revenue_fridge_logic (id, enabled, small_base, small_over10, small_minimum, option_b, plug_amount, large_litres, install_tier_basis, reprice_older, updated_by, updated_at)
-     VALUES (1, $1, $2, $3, $4, $5, $6, $10, $7, $8, $9, now())
+    `INSERT INTO revenue_fridge_logic (id, enabled, small_base, small_over10, small_minimum, option_b, plug_amount, large_litres, install_tier_basis, reprice_older, freezers_follow_fridge, updated_by, updated_at)
+     VALUES (1, $1, $2, $3, $4, $5, $6, $10, $7, $8, $11, $9, now())
      ON CONFLICT (id) DO UPDATE SET enabled = $1, small_base = $2, small_over10 = $3,
-       small_minimum = $4, option_b = $5, plug_amount = $6, large_litres = $10, install_tier_basis = $7, reprice_older = $8, updated_by = $9, updated_at = now()`,
+       small_minimum = $4, option_b = $5, plug_amount = $6, large_litres = $10, install_tier_basis = $7, reprice_older = $8, freezers_follow_fridge = $11, updated_by = $9, updated_at = now()`,
     [
       v.enabled,
       v.smallBase,
@@ -177,6 +180,7 @@ export async function saveFridgeLogic(
       v.repriceOlder,
       profileId,
       v.largeLitres,
+      v.freezersFollowFridge,
     ],
   );
 }

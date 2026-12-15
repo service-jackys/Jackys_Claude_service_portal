@@ -119,6 +119,36 @@ export async function listUnmappedGroups(client: PoolClient): Promise<UnmappedGr
   return result.rows;
 }
 
+/** The pricing category the fridge rule (capacity based) uses. Same text the D+I engine and the rate card use. */
+export const FRIDGE_PRICING_CATEGORY = 'Freestanding Refrigerator';
+
+/**
+ * Fridges and freezers are priced by the same capacity rule, whatever the category mapping says
+ * (modification #395; freezers once management applies it). A group the mapping marks as not installable keeps no category.
+ */
+export async function freezersFollowFridge(client: PoolClient): Promise<boolean> {
+  const r = await client.query<{ on: boolean }>(
+    'SELECT freezers_follow_fridge AS "on" FROM revenue_fridge_logic WHERE id = 1',
+  );
+  return r.rows[0]?.on === true;
+}
+
+export function effectivePricingCategory(
+  groupName: string | null | undefined,
+  mapped: string | null | undefined,
+  installable: boolean | null | undefined,
+  freezersFollowFridge = false,
+): string | null {
+  const group = (groupName ?? '').trim().toUpperCase();
+  if (
+    (group === 'FRIDGE' || (group === 'FREEZER' && freezersFollowFridge)) &&
+    installable !== false
+  ) {
+    return FRIDGE_PRICING_CATEGORY;
+  }
+  return mapped ?? null;
+}
+
 export type ItemCategory = {
   itemCode: string;
   /** Null when the item is not in the stock master. */
@@ -140,6 +170,7 @@ export async function resolveItemCategories(
   const wanted = [...new Set(itemCodes.map((code) => code.trim()).filter(Boolean))];
   const found = new Map<string, ItemCategory>();
   if (wanted.length) {
+    const freezers = await freezersFollowFridge(client);
     const result = await client.query<ItemCategory & { requested: string }>(
       `SELECT wanted.code AS requested,
               stock_master.item_code AS "itemCode",
@@ -158,7 +189,12 @@ export async function resolveItemCategories(
         itemCode: row.itemCode,
         groupName: row.groupName,
         installable: row.installable,
-        pricingCategory: row.pricingCategory,
+        pricingCategory: effectivePricingCategory(
+          row.groupName,
+          row.pricingCategory,
+          row.installable,
+          freezers,
+        ),
       });
     }
   }

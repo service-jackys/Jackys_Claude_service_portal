@@ -160,6 +160,92 @@ test('Rate card shows the fridge pricing card and saves the switch', async ({ pa
   expect(saves[0]).toMatchObject({ enabled: false, smallBase: 30, plugAmount: 15 });
 });
 
+test('Freezers preview lists the invoices and Apply switches freezers to the fridge rule', async ({
+  page,
+}) => {
+  const saves: Record<string, unknown>[] = [];
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname === '/api/auth/login') return json({ token: 't' });
+    if (url.pathname === '/api/auth/me')
+      return json({
+        user: {
+          name: 'U',
+          email: 'u@jackys.com',
+          role: 'admin',
+          permissions: [
+            'revenue_dashboard.read',
+            'revenue_dashboard.tab_logic',
+            'revenue_dashboard.tab_rate_card',
+            'revenue_dashboard.tab_scenario',
+            'notes.read',
+            'revenue_dashboard.rate_card_edit',
+          ],
+        },
+      });
+    if (url.pathname === '/api/revenue-dashboard/rate-card/freezer-preview')
+      return json({
+        batch: { id: '1', fileName: 'master.xlsm' },
+        applied: false,
+        rows: [
+          {
+            invoice: '16101234',
+            customer: 'Test Customer',
+            date: '2026-11-10',
+            units: 2,
+            today: 120,
+            fridgeRule: 90,
+            change: -30,
+          },
+        ],
+        totals: { invoices: 1, units: 2, today: 120, fridgeRule: 90, change: -30 },
+      });
+    if (url.pathname === '/api/revenue-dashboard/fridge-logic') {
+      saves.push(route.request().postDataJSON());
+      return json(card(false, 92777));
+    }
+    if (url.pathname === '/api/revenue-dashboard/logic') return json(logicFixture);
+    if (url.pathname === '/api/revenue-dashboard/rate-card') return json(card(true, 92335.75));
+    if (url.pathname === '/api/revenue-dashboard/rate-card/status') return json({ active: false });
+    if (url.pathname === '/api/revenue-dashboard/summary')
+      return json({
+        batch: { fileName: 'master.xlsm', uploadedAt: '2026-11-24T08:00:00Z' },
+        summary: {
+          totals: { jobs: 5, qty: 7, revenue: 4321 },
+          options: {
+            years: [2026],
+            months: [10],
+            weeks: [],
+            jobTypes: [],
+            channels: [],
+            costStatuses: [],
+          },
+          monthly: [],
+        },
+      });
+    return json({}, 404);
+  });
+  await page.goto('/portal/');
+  await page.locator('#loginEmail').fill('u@jackys.com');
+  await page.locator('#loginPassword').fill('local-password-1234');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.locator('#staff-workspace')).toBeVisible();
+  await page.evaluate(() => document.getElementById('revenueDashNav')?.click());
+  await page.locator('.rd-subtab-btn', { hasText: 'Rate card' }).click();
+  await page.getByRole('tab', { name: 'Fridge pricing' }).click();
+  await expect(page.getByText('Fridge & freezer pricing')).toBeVisible();
+  await expect(page.locator('.fl-applies')).toContainText('Freezer');
+  await page.getByRole('button', { name: 'Freezers preview' }).click();
+  await expect(page.getByText('16101234')).toBeVisible();
+  await expect(page.getByText('Nothing has changed yet')).toBeVisible();
+  expect(saves.length).toBe(0);
+  await page.getByRole('button', { name: 'Apply to freezers' }).click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toMatchObject({ freezersFollowFridge: true, smallBase: 30 });
+});
+
 test('Logic applied notes read every rate from the Rate card', async ({ page }) => {
   const market = 120;
   const body = {

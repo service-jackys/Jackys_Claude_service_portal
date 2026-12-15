@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 395,
+    "title": "Freezers follow the fridge rule by capacity (preview first)",
+    "area": "Portal look & feel",
+    "date": "2026-12-15",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Service Revenue Dashboard > Rate card > Fridge pricing; Delivery & Installation items; Stock Master capacity.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": "pull, run migration 124, restart the API, hard-refresh. Open Rate card > Fridge pricing > Freezers preview, check the total, then Apply.",
+    "migrations": [
+      "124_freezers_follow_fridge.sql"
+    ],
+    "files": "packages/db/migrations/124_freezers_follow_fridge.sql, packages/db/src (category-mappings, di-jobs, revenue-rate-overrides, stock-master), apps/api/src/revenue-dashboard (fridge-scenario, service…"
+  },
+  {
     "id": 393,
     "title": "Fridge pricing New logic / Old logic switch is a proper pill again",
     "area": "Pricing & rates",

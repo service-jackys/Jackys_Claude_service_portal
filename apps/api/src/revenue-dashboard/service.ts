@@ -1,6 +1,6 @@
 import { insertSheetRows, listSheetRows } from '../../../../packages/db/src/workbook-sheets.js';
 import { capacityForCodes } from '../../../../packages/db/src/stock-master.js';
-import { FRIDGE_CATEGORY, plugQuantities } from './fridge-scenario.js';
+import { FRIDGE_CATEGORY, isFreezerModels, plugQuantities } from './fridge-scenario.js';
 import { fridgeRevenue, runScenario } from './scenario-run.js';
 import { buildScenarioWorkbook } from './scenario-export.js';
 import { z } from 'zod';
@@ -1346,7 +1346,8 @@ export function createRevenueDashboardService(pool: Pool) {
         applianceCategory?: string | null;
         erpModels?: string | null;
       } | null;
-      if (p?.applianceCategory === FRIDGE_CATEGORY && p.erpModels)
+      // Every installation line: freezers (stock-master group FREEZER) follow the fridge rule too.
+      if ((l.jobType === 'CSIDI' || l.jobType === 'CSIII') && p?.erpModels)
         models.push(...p.erpModels.split(/[,;/]/));
     }
     const lookup = await capacityForCodes(client, models);
@@ -2169,6 +2170,7 @@ export function createRevenueDashboardService(pool: Pool) {
     largeLitres: z.number().int().min(50).max(1500).optional(),
     installTierBasis: z.enum(['invoice', 'line']).default('invoice'),
     repriceOlder: z.boolean().default(false),
+    freezersFollowFridge: z.boolean().optional(),
   });
 
   async function savedFridge(client: PoolClient) {
@@ -2182,6 +2184,7 @@ export function createRevenueDashboardService(pool: Pool) {
       largeLitres: f.largeLitres,
       installTierBasis: f.installTierBasis,
       repriceOlder: f.repriceOlder,
+      freezersFollowFridge: f.freezersFollowFridge,
     };
   }
 
@@ -2191,7 +2194,12 @@ export function createRevenueDashboardService(pool: Pool) {
     await withTransaction(pool, async (client) => {
       const before = await getFridgeLogic(client);
       // A save that does not send the cut-off (an older screen) keeps the saved one.
-      const next = { ...input, largeLitres: input.largeLitres ?? before.largeLitres };
+      const next = {
+        ...input,
+        largeLitres: input.largeLitres ?? before.largeLitres,
+        // An older screen that does not send the freezer setting keeps the saved one.
+        freezersFollowFridge: input.freezersFollowFridge ?? before.freezersFollowFridge,
+      };
       await saveFridgeLogic(client, next, profileId);
       const batch = await findActiveBatch(client, 'revenue');
       if (batch) await applyRulesToBatch(client, batch.id);
@@ -2204,6 +2212,74 @@ export function createRevenueDashboardService(pool: Pool) {
       });
     });
     return rateCard();
+  }
+
+  /**
+   * Freezers preview (modification #395): every freezer invoice of the active upload with today's figure, the
+   * figure under the fridge rule and the difference. Nothing is saved; the Rate card shows it before Apply.
+   */
+  async function freezerPreview() {
+    const client = await pool.connect();
+    try {
+      const { batch, inputs, base, custom } = await scenarioContext(client);
+      const saved = await getFridgeLogic(client);
+      const { lookup, plugQty } = await fridgeContext(client, String(batch.id), inputs);
+      const rates = custom ?? ratesOf(base);
+      const run = (on: boolean) =>
+        fridgeRevenue(inputs, base, rates, { ...saved, freezersFollowFridge: on }, lookup, plugQty)
+          .revenue;
+      const today = run(false);
+      const underRule = run(true);
+      const r2 = (v: number) => Math.round(v * 100) / 100;
+      const byInvoice = new Map<
+        string,
+        {
+          invoice: string;
+          customer: string | null;
+          date: string | null;
+          units: number;
+          today: number;
+          fridgeRule: number;
+        }
+      >();
+      for (const l of inputs.lines) {
+        if (l.jobType !== 'CSIDI' && l.jobType !== 'CSIII') continue;
+        const models = (l.pricing as { erpModels?: string | null } | null)?.erpModels;
+        if (!isFreezerModels(models, lookup)) continue;
+        const key = `${l.invDelNo ?? l.id}`;
+        const row = byInvoice.get(key) ?? {
+          invoice: String(l.invDelNo ?? l.id),
+          customer: l.customer ?? null,
+          date: l.orderDate ?? null,
+          units: 0,
+          today: 0,
+          fridgeRule: 0,
+        };
+        row.units += l.qty;
+        row.today = r2(row.today + (today.get(l.id) ?? l.workbookRevenue));
+        row.fridgeRule = r2(row.fridgeRule + (underRule.get(l.id) ?? l.workbookRevenue));
+        byInvoice.set(key, row);
+      }
+      const rows = [...byInvoice.values()]
+        .map((r) => ({ ...r, change: r2(r.fridgeRule - r.today) }))
+        .sort((a, b) => a.invoice.localeCompare(b.invoice));
+      const sum = (f: (r: (typeof rows)[number]) => number) =>
+        r2(rows.reduce((t, r) => t + f(r), 0));
+      return {
+        batch: { id: batch.id, fileName: batch.fileName },
+        applied: saved.freezersFollowFridge,
+        rows,
+        totals: {
+          invoices: rows.length,
+          units: sum((r) => r.units),
+          today: sum((r) => r.today),
+          fridgeRule: sum((r) => r.fridgeRule),
+          change: sum((r) => r.change),
+        },
+      };
+    } finally {
+      client.release();
+    }
   }
 
   async function scenarioDefaults() {
@@ -2380,6 +2456,7 @@ export function createRevenueDashboardService(pool: Pool) {
     applyRateCardToMasters,
     restoreMastersToWorkbookRates,
     saveFridgeLogicSettings,
+    freezerPreview,
     scenarioDefaults,
     scenarioRun,
     scenarioExport,

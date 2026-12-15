@@ -28097,7 +28097,12 @@ ${bodyHtml}
 
     function groupBadge(line) {
       const group = escapeHtml(line.groupName || '—');
-      if (line.installable === true) return group + ' · installable';
+      // Fridges and freezers are priced by capacity (fridge & freezer rule, modification #395).
+      const rule =
+        line.pricingCategory === 'Freestanding Refrigerator'
+          ? '<br><span class="di-rule-chip" title="Priced with the fridge &amp; freezer rule by capacity">Fridge rule</span>'
+          : '';
+      if (line.installable === true) return group + ' · installable' + rule;
       if (line.installable === false) return group + ' · delivery only';
       return group + ' · <span class="di-issue-warning">not linked</span>';
     }
@@ -34504,11 +34509,11 @@ ${bodyHtml}
           '</span></label>';
         const diff = fig.portal - fig.workbook;
         html +=
-          '<div class="rc-box" data-fl-box><div class="rc-box-head"><b>Fridge pricing' +
+          '<div class="rc-box" data-fl-box><div class="rc-box-head"><b>Fridge &amp; freezer pricing' +
           tip(
-            'A fridge that is the only unit on its invoice pays the market rate. With other units on the same invoice it pays the batch rate. Fridges get no volume discount tiers. New logic = these rules; Old logic = fridges treated like other appliances.',
+            'Applies to: fridges and freezers (item groups FRIDGE and FREEZER, pricing category \u201CFreestanding Refrigerator\u201D), CSIDI and CSIII. Size is read from the item\u2019s capacity (litres), the same way for both. No litres in the description? 400 L is used, and Stock Master > Fridge capacity lists it for you to correct. The 13A/15A plug is charged on top, per unit. A fridge that is the only unit on its invoice pays the market rate; with other units on the same invoice it pays the batch rate. No volume discount tiers. New logic = these rules; Old logic = fridges treated like other appliances.',
           ) +
-          '</b><span>fridges and the 13A/15A plug, CSIDI and CSIII</span></div>' +
+          '</b><span>fridges, freezers and the 13A/15A plug, CSIDI and CSIII</span></div>' +
           '<div class="fl-top"><div class="fl-seg" role="radiogroup" aria-label="Fridge pricing logic">' +
           seg('1', 'New logic', 'fl-new') +
           seg('0', 'Old logic', 'fl-old') +
@@ -34556,6 +34561,16 @@ ${bodyHtml}
           '<tr><td>13A/15A plug, per unit, on top of the cooker, no discount</td><td class="rc-num">' +
           fnum('plugAmount', fl.plugAmount) +
           '</td></tr></tbody></table>' +
+          '<div class="fl-applies">Applies to: <span class="fl-chip">Fridge</span><span class="fl-chip">Freezer</span></div>' +
+          // Freezers preview (modification #395): nothing changes until Apply.
+          '<div class="fz-box" data-fz-box>' +
+          (fl.freezersFollowFridge
+            ? '<p class="form-note"><b>Freezers follow the fridge rule.</b> Freezer invoices are priced by capacity like fridges.</p>'
+            : '<p class="form-note">Freezers are priced the old way until you apply the fridge rule to them. Preview the effect first.</p>') +
+          (canEdit && !fl.freezersFollowFridge
+            ? '<button type="button" class="button secondary" data-fz-preview>Freezers preview</button>'
+            : '') +
+          '<div data-fz-out></div></div>' +
           '<div class="fl-figs"><div class="fl-fig"><small>Workbook figure</small><b>' +
           rdMoney2(fig.workbook) +
           '</b></div><div class="fl-fig"><small>Portal figure (all tabs and exports)</small><b>' +
@@ -35001,6 +35016,83 @@ ${bodyHtml}
           draw();
         }),
       );
+      host.querySelector('[data-fz-preview]')?.addEventListener('click', async (ev) => {
+        const out = host.querySelector('[data-fz-out]');
+        if (!out) return;
+        ev.target.disabled = true;
+        out.innerHTML = '<p class="form-note">Working out the freezer invoices&hellip;</p>';
+        try {
+          const pv = await apiRequest('/api/revenue-dashboard/rate-card/freezer-preview', {
+            method: 'GET',
+          });
+          const sign = (v) => (v > 0 ? '+' : v < 0 ? '\u2212' : '') + rdMoney2(Math.abs(v));
+          out.innerHTML =
+            (pv.rows.length
+              ? '<div class="fz-scroll"><table class="rc-t"><thead><tr><th>Invoice</th><th>Customer</th><th class="rc-num">Units</th><th class="rc-num">Today</th><th class="rc-num">Fridge rule</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
+                pv.rows
+                  .map(
+                    (r) =>
+                      '<tr><td>' +
+                      escapeHtml(r.invoice) +
+                      '</td><td>' +
+                      escapeHtml(r.customer || '') +
+                      '</td><td class="rc-num">' +
+                      r.units +
+                      '</td><td class="rc-num">' +
+                      rdMoney2(r.today) +
+                      '</td><td class="rc-num">' +
+                      rdMoney2(r.fridgeRule) +
+                      '</td><td class="rc-num">' +
+                      sign(r.change) +
+                      '</td></tr>',
+                  )
+                  .join('') +
+                '</tbody><tfoot><tr><td><b>Total</b></td><td>' +
+                pv.totals.invoices +
+                ' invoices</td><td class="rc-num">' +
+                pv.totals.units +
+                '</td><td class="rc-num">' +
+                rdMoney2(pv.totals.today) +
+                '</td><td class="rc-num">' +
+                rdMoney2(pv.totals.fridgeRule) +
+                '</td><td class="rc-num"><b>' +
+                sign(pv.totals.change) +
+                '</b></td></tr></tfoot></table></div>'
+              : '<p class="form-note">No freezer invoices in the active upload.</p>') +
+            '<p class="form-note">Nothing has changed yet. Apply switches freezers to the fridge rule and recalculates every figure.</p>' +
+            '<button type="button" class="button" data-fz-apply>Apply to freezers</button>';
+          host.querySelector('[data-fz-apply]')?.addEventListener('click', () =>
+            run(async () => {
+              const f = data.fridgeLogic;
+              data = await apiRequest('/api/revenue-dashboard/fridge-logic', {
+                method: 'PUT',
+                body: JSON.stringify({
+                  enabled: f.enabled,
+                  smallBase: f.smallBase,
+                  smallOver10: f.smallOver10,
+                  smallMinimum: f.smallMinimum,
+                  optionB: f.optionB,
+                  plugAmount: f.plugAmount,
+                  largeLitres: f.largeLitres,
+                  installTierBasis: f.installTierBasis,
+                  repriceOlder: false,
+                  freezersFollowFridge: true,
+                }),
+              });
+              message.text = 'Freezers now follow the fridge rule. Every figure was recalculated.';
+              message.ok = true;
+              draw();
+            }),
+          );
+        } catch (error) {
+          out.innerHTML =
+            '<p class="form-note">Could not work out the preview. ' +
+            escapeHtml((error && error.message) || '') +
+            '</p>';
+        } finally {
+          ev.target.disabled = false;
+        }
+      });
       host.querySelector('[data-fl="largeLitres"]')?.addEventListener('input', (ev) => {
         const warn = host.querySelector('[data-fl-warn]');
         if (warn) warn.hidden = !(Number(ev.target.value) > 0 && Number(ev.target.value) < 400);
