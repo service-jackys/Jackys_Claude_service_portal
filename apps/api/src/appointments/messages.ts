@@ -26,6 +26,12 @@ export type MessageDraft = {
   body: string;
   /** Email wording: contact details instead of "reply to this message". */
   emailBody: string;
+  /**
+   * The Out Warranty note, as plain text, when this message carries one. The WhatsApp
+   * wording has it wrapped in underscores (italic in WhatsApp); the email wording has
+   * it plain. The screen uses this to show the note italic and smaller.
+   */
+  note: string | null;
   // Why a channel cannot be used, so the screen can say it instead of just greying out.
   whatsappUnavailableReason: string | null;
   emailUnavailableReason: string | null;
@@ -80,10 +86,26 @@ function productLine(a: AppointmentRecord): string {
   return both || 'your product';
 }
 
+// Only Out Warranty jobs carry the note. The fee is the Rate card's "OOW inspection"
+// line (VAT inclusive), read by the caller; without it the note still goes out, just
+// without an amount.
+export function isOutWarranty(warranty: string | null | undefined): boolean {
+  return /^out[\s-]*(of\s+)?warranty$/i.test((warranty ?? '').trim());
+}
+
+export function outWarrantyNote(inspectionFee: number | null | undefined): string {
+  const amount =
+    typeof inspectionFee === 'number' && Number.isFinite(inspectionFee) && inspectionFee > 0
+      ? `An inspection fee of AED ${Number.isInteger(inspectionFee) ? inspectionFee : inspectionFee.toFixed(2)} (inclusive of VAT)`
+      : 'A standard inspection fee';
+  return `Note: As this product is out of warranty, we will share a quotation with you for approval before any repair work begins. ${amount} applies only if you choose not to proceed with the repair.`;
+}
+
 function customerBody(
   a: AppointmentRecord,
   kind: 'booked' | 'rescheduled',
   channel: MessageChannel,
+  note: string | null = null,
 ) {
   const email = channel === 'email';
   const lines = [
@@ -109,6 +131,7 @@ function customerBody(
     lines.push(
       '',
       `Should you need to change the ${kind === 'booked' ? 'appointment date' : 'date again'}, please call our Service Centre on ${SERVICE_PHONE} or email us at ${SERVICE_EMAIL}, quoting the reference above.`,
+      ...(note ? ['', note] : []),
       '',
       'Kind regards,',
       COMPANY,
@@ -117,6 +140,7 @@ function customerBody(
   } else {
     // The sentence continues the paragraph above, as in the approved wording.
     lines[lines.length - 1] += ' If you need to change the date, simply reply to this message.';
+    if (note) lines.push('', `_${note}_`);
     lines.push('', 'Kind regards,', COMPANY);
   }
   return lines.join('\n');
@@ -142,7 +166,11 @@ function technicianBody(a: AppointmentRecord, tech: NonNullable<MessageTechnicia
 export function buildMessageDrafts(
   appointment: AppointmentRecord,
   technician: MessageTechnician,
+  options: { inspectionFee?: number | null } = {},
 ): MessageDraft[] {
+  const note = isOutWarranty(appointment.jobWarranty)
+    ? outWarrantyNote(options.inspectionFee)
+    : null;
   const customerWa = toWhatsAppNumber(appointment.contactNumber);
   const customerEmail = appointment.customerEmail || null;
   const customer = (
@@ -158,8 +186,9 @@ export function buildMessageDrafts(
     whatsappNumber: customerWa,
     email: customerEmail,
     subject: `Service appointment ${appointment.appointmentReference} ${kind === 'booked' ? 'confirmed' : 'rescheduled'}`,
-    body: customerBody(appointment, kind, 'whatsapp'),
-    emailBody: customerBody(appointment, kind, 'email'),
+    body: customerBody(appointment, kind, 'whatsapp', note),
+    emailBody: customerBody(appointment, kind, 'email', note),
+    note,
     whatsappUnavailableReason: customerWa
       ? null
       : appointment.contactNumber
@@ -185,6 +214,7 @@ export function buildMessageDrafts(
     subject: `New service job ${appointment.appointmentReference} on ${appointment.appointmentDate}`,
     body: technician ? technicianBody(appointment, technician) : '',
     emailBody: technician ? technicianBody(appointment, technician) : '',
+    note: null,
     whatsappUnavailableReason: !technician
       ? 'Assign a technician first.'
       : techWa

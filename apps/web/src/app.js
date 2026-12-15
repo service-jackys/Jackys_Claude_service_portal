@@ -12163,6 +12163,16 @@ ${bodyHtml}
     $('#appointmentMessageIntro').closest('.tooltip').hidden = !drafts.length;
     const draftsHost = $('#appointmentMessageDrafts');
     const draftByTemplate = new Map(drafts.map((draft) => [draft.template, draft]));
+    // The Out Warranty note shows italic and a little smaller; the text itself is unchanged.
+    const messagePreviewHtml = (text, note, whatsapp) => {
+      const html = escapeHtml(text);
+      if (!note) return html;
+      const plain = escapeHtml(note);
+      const marked = whatsapp ? '_' + plain + '_' : plain;
+      return html.includes(marked)
+        ? html.replace(marked, `<em class="msg-oow-note">${plain}</em>`)
+        : html;
+    };
     const renderDraft = (draft, keepOpen) => {
       const customer = draft.recipientType === 'customer';
       const mode = customer ? messageModeFor(draft) : null;
@@ -12186,7 +12196,7 @@ ${bodyHtml}
         customer && mode === 'email' && draft.subject
           ? `<div class="msg-subject"><b>SUBJECT</b><span>${escapeHtml(draft.subject)}</span><button class="button button-outline msg-copy" type="button" data-msg-copy-subject title="Copy subject" aria-label="Copy subject">${MSG_ICON_COPY}</button></div>`
           : '';
-      return `<div class="msg-draft-head"><div><strong>${escapeHtml(draft.label)}${reasons ? ' ' + tipHtml(escapeHtml(reasons)) : ''}</strong><span class="ap-sub">${escapeHtml([draft.recipientName, draft.phone, customer && mode === 'email' ? draft.email : ''].filter(Boolean).join(' · ') || 'No recipient')}</span></div><div class="msg-draft-actions"><span class="msg-copied" data-msg-copied role="status" hidden>Message copied</span>${switchHtml}${copyHtml}${sends}</div></div>${subjectHtml}${text ? `<details${keepOpen ? ' open' : ''}><summary>Preview message</summary><pre class="msg-preview">${escapeHtml(text)}</pre></details>` : ''}`;
+      return `<div class="msg-draft-head"><div><strong>${escapeHtml(draft.label)}${reasons ? ' ' + tipHtml(escapeHtml(reasons)) : ''}</strong><span class="ap-sub">${escapeHtml([draft.recipientName, draft.phone, customer && mode === 'email' ? draft.email : ''].filter(Boolean).join(' · ') || 'No recipient')}</span></div><div class="msg-draft-actions"><span class="msg-copied" data-msg-copied role="status" hidden>Message copied</span>${switchHtml}${copyHtml}${sends}</div></div>${subjectHtml}${text ? `<details${keepOpen ? ' open' : ''}><summary>Preview message</summary><pre class="msg-preview">${messagePreviewHtml(text, draft.note, mode === 'whatsapp')}</pre></details>` : ''}`;
     };
     draftsHost.innerHTML = drafts
       .map(

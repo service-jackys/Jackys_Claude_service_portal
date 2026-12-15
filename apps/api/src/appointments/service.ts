@@ -3,7 +3,8 @@ import type { Pool, PoolClient } from 'pg';
 import type { z } from 'zod';
 import { buildAppointmentsWorkbook } from './export.js';
 import { createAppointmentIcs } from './ics.js';
-import { buildMessageDrafts, canSendMessages, messageLink } from './messages.js';
+import { buildMessageDrafts, canSendMessages, isOutWarranty, messageLink } from './messages.js';
+import { createPricingConfigService } from '../pricing-config/service.js';
 import {
   appointmentAssignmentSchema,
   appointmentMessageCreateSchema,
@@ -103,6 +104,27 @@ function complaintStatusForAppointment(
 }
 
 export function createAppointmentService(pool: Pool) {
+  const pricing = createPricingConfigService(pool);
+
+  // The Rate card's "OOW inspection" line (VAT inclusive), quoted in the Out Warranty
+  // note of the customer messages. Null when the line is missing.
+  async function oowInspectionFee(): Promise<number | null> {
+    const rateCard = await pricing.get('rate_card');
+    const sections = (rateCard.payload ?? []) as {
+      activities?: { name: string; rate: number }[];
+    }[];
+    for (const section of sections) {
+      for (const activity of section.activities ?? []) {
+        const name = String(activity.name).toLowerCase();
+        if (name.includes('oow') && name.includes('inspection')) {
+          const rate = Number(activity.rate);
+          return Number.isFinite(rate) && rate > 0 ? rate : null;
+        }
+      }
+    }
+    return null;
+  }
+
   async function create(input: unknown, profileId: string, requestId: string = randomUUID()) {
     const data = appointmentCreateSchema.parse(input);
     return withTransaction(pool, (client) =>
@@ -478,11 +500,13 @@ export function createAppointmentService(pool: Pool) {
       ? await findTechnicianById(client, appointment.technicianId)
       : null;
     const rescheduled = await appointmentWasRescheduled(client, id);
+    const inspectionFee = isOutWarranty(appointment.jobWarranty) ? await oowInspectionFee() : null;
     const drafts = buildMessageDrafts(
       appointment,
       technician
         ? { name: technician.name, phone: technician.phone, email: technician.email }
         : null,
+      { inspectionFee },
     ).filter((draft) => rescheduled || draft.template !== 'customer_rescheduled');
     return { appointment, drafts };
   }
