@@ -623,6 +623,15 @@ export const serviceJobCardUpdateSchema = z
     approvalMethod: z.enum(manualApprovalMethods).optional(),
     approvalNotes: optionalText(2000),
     stickerAttached: z.boolean().optional(),
+    // Required when a job leaves Spare pending or Customer approval pending (TAT, mod #399): the
+    // real date (spare received, customer approved or decided) and a remark.
+    pendingExit: z
+      .object({
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use a date as YYYY-MM-DD.'),
+        remark: z.string().trim().min(1, 'Enter a remark.').max(1000),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type ServiceJobCardUpdateInput = z.infer<typeof serviceJobCardUpdateSchema>;

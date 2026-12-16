@@ -101,6 +101,12 @@ import {
   saveWalkInSettings,
 } from '../../../../packages/db/src/walk-in-settings.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import {
+  appendServiceRendered,
+  insertPendingExit,
+  pausedOnFor,
+  pendingExitLabel,
+} from '../../../../packages/db/src/tat.js';
 import { buildJobCardsWorkbook } from './export.js';
 
 export class ServiceJobCardError extends Error {
@@ -116,6 +122,8 @@ export class ServiceJobCardError extends Error {
       | 'billing-blocked'
       | 'approval-required'
       | 'reason-required'
+      | 'pending-exit-required'
+      | 'pending-exit-date'
       | 'closure-approval-required'
       | 'sales-channel-required'
       | 'salesman-required'
@@ -1570,7 +1578,7 @@ export function createServiceJobCardService(pool: Pool) {
   ) {
     const {
       billing,
-      rest: { approvalMethod, approvalNotes, stickerAttached, ...rawOverrides },
+      rest: { approvalMethod, approvalNotes, stickerAttached, pendingExit, ...rawOverrides },
     } = splitBilling(serviceJobCardUpdateSchema.parse(input ?? {}));
     const overrides = normaliseStatusAlias(rawOverrides);
     return withTransaction(pool, async (client) => {
@@ -1586,6 +1594,31 @@ export function createServiceJobCardService(pool: Pool) {
           'approval-required',
           'Record how the customer approved before moving this job to WIP.',
         );
+      }
+      // Leaving Spare pending or Customer approval pending needs the real date and a remark, so the
+      // turnaround clock restarts from the right day (mod #399). Moving between the two pending
+      // statuses keeps the pause going and asks nothing.
+      const pendingStatuses = ['Spare pending', 'Customer approval pending'];
+      const nextJobStatus = overrides.jobFinalStatus ?? current.jobFinalStatus;
+      const leavingPending =
+        pendingStatuses.includes(current.jobFinalStatus) &&
+        nextJobStatus !== current.jobFinalStatus &&
+        !pendingStatuses.includes(nextJobStatus);
+      let pausedOn = '';
+      if (leavingPending) {
+        if (!pendingExit) {
+          throw new ServiceJobCardError(
+            'pending-exit-required',
+            'Enter the date and a remark before this job leaves ' + current.jobFinalStatus + '.',
+          );
+        }
+        pausedOn = await pausedOnFor(client, id, current.jobFinalStatus);
+        if (pendingExit.date < pausedOn || pendingExit.date > businessToday()) {
+          throw new ServiceJobCardError(
+            'pending-exit-date',
+            `The date must be between ${pausedOn} (when the job went on hold) and today.`,
+          );
+        }
       }
       if (isJobCardLocked(current) && !isAdmin) {
         throw new ServiceJobCardError(
@@ -1849,7 +1882,7 @@ export function createServiceJobCardService(pool: Pool) {
           }`;
         }
         if (nextJob !== current.jobFinalStatus) {
-          await insertServiceJobCardHistory(
+          const historyId = await insertServiceJobCardHistory(
             client,
             id,
             current.jobFinalStatus,
@@ -1858,6 +1891,43 @@ export function createServiceJobCardService(pool: Pool) {
             historyReason,
             requestId,
           );
+          if (leavingPending && pendingExit) {
+            await insertPendingExit(client, {
+              jobCardId: id,
+              historyId,
+              fromStatus: current.jobFinalStatus,
+              toStatus: nextJob,
+              pausedOn,
+              eventDate: pendingExit.date,
+              remark: pendingExit.remark,
+              approvalMethod: releasingApproval ? (approvalMethod ?? null) : null,
+              createdBy: profileId,
+            });
+            const who = await client.query<{ name: string }>(
+              'SELECT display_name AS name FROM profiles WHERE id = $1',
+              [profileId],
+            );
+            const when = new Intl.DateTimeFormat('en-GB', {
+              timeZone: process.env.BUSINESS_TIMEZONE || 'Asia/Dubai',
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            }).format(new Date());
+            const [y, m, d] = pendingExit.date.split('-').map(Number);
+            const typed = new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'UTC',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+            }).format(new Date(Date.UTC(y!, m! - 1, d!)));
+            await appendServiceRendered(
+              client,
+              id,
+              `${pendingExitLabel(current.jobFinalStatus, nextJob)} ${typed}: ${pendingExit.remark} (${who.rows[0]?.name ?? 'User'}, ${when.replace(',', '')})`,
+            );
+          }
         }
         jobCard = (await findServiceJobCardById(client, id)) ?? jobCard;
       }

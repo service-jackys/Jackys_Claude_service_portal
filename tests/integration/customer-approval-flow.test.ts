@@ -126,7 +126,15 @@ test(
       );
       await jobs.updateContent(
         jobC.id,
-        { jobFinalStatus: 'WIP', approvalMethod: 'Email', approvalNotes: 'Mail from principal' },
+        {
+          jobFinalStatus: 'WIP',
+          approvalMethod: 'Email',
+          approvalNotes: 'Mail from principal',
+          pendingExit: {
+            date: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date()),
+            remark: 'Mail from principal',
+          },
+        },
         profileId,
         `flow-uc2-${suffix}`,
       );
