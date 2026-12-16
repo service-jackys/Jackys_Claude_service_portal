@@ -10118,8 +10118,8 @@ ${bodyHtml}
     const body = shown
       .map((r) => {
         const spare = r.waitingFor === 'Spare pending';
-        const who = [r.customerType || r.customerName || 'Customer'].filter(Boolean)[0];
-        return `<tr><td><b>${escapeHtml(r.reference)}</b></td><td>${escapeHtml(who)}<br><span class="dt-muted">${escapeHtml(r.item || '')}</span></td><td><span class="dt-chip ${DT_HOLD_CHIP[r.waitingFor] || ''}">${escapeHtml(r.waitingFor)}</span></td><td>${escapeHtml(dtWeekdayDay(r.since))}</td><td><span class="dt-chip ${r.over ? 'dt-chip-over' : 'dt-chip-ok'}">${r.holdDays} d${r.over ? ' · over' : ''}</span></td><td class="dt-remark" title="${escapeHtml(r.lastRemark || '')}">${escapeHtml(r.lastRemark || '')}</td><td class="dt-actions"><button type="button" class="dt-btn" data-hold-act="${spare ? 'spare' : 'approval'}" data-hold-id="${escapeHtml(r.id)}">${spare ? 'Spare received' : 'Record approval'}</button><button type="button" class="dt-link" data-hold-act="open" data-hold-id="${escapeHtml(r.id)}">Follow up</button></td></tr>`;
+        const who = r.customerName || r.customerType || 'Customer';
+        return `<tr><td><b>${escapeHtml(r.reference)}</b></td><td title="${escapeHtml(who + ' - ' + (r.item || ''))}">${escapeHtml(who)}<span class="dt-muted">${escapeHtml(r.item || '')}</span></td><td><span class="dt-chip ${DT_HOLD_CHIP[r.waitingFor] || ''}">${escapeHtml(r.waitingFor)}</span></td><td>${escapeHtml(dtWeekdayDay(r.since))}</td><td><span class="dt-chip ${r.over ? 'dt-chip-over' : 'dt-chip-ok'}">${r.holdDays} d${r.over ? ' · over' : ''}</span></td><td class="dt-remark" title="${escapeHtml(r.lastRemark || '')}">${r.lastRemark ? escapeHtml(r.lastRemark) : '<span class="dt-empty">No remark yet</span>'}</td><td class="dt-actions"><button type="button" class="dt-btn" data-hold-act="${spare ? 'spare' : 'approval'}" data-hold-id="${escapeHtml(r.id)}">${spare ? 'Spare received' : 'Record approval'}</button><button type="button" class="dt-link" data-hold-act="open" data-hold-id="${escapeHtml(r.id)}">Follow up</button></td></tr>`;
       })
       .join('');
     const more = rows.length > 5
