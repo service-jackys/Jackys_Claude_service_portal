@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 400,
+    "title": "Turnaround time on the Dashboard: On hold board, Turnaround by stage, Excel report (part 2 of 2)",
+    "area": "Portal look & feel",
+    "date": "2026-12-16",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Dashboard > Overview and Board, Reports > Service Job Cards.",
+    "changes": [
+      "What changed:",
+      "Not changed:: the pills and hours filter in the Job cards list (job-card-tat.js), the hours TAT in the job-card export, and the appointment report TAT. No board covers them; say if you want them moved onto the same engine."
+    ],
+    "needsYou": "pull, restart the API, hard-refresh. Open the Dashboard and compare with the Option 2 board; then Admin > Masters > TAT > mark the two bulk days as migrated and watch Average TAT and Late cases change.",
+    "migrations": [],
+    "files": "packages/db (tat-jobs.ts new, dashboard-board.ts), apps/api/src/reports (definitions.ts, service.ts), apps/web/src (app.js, index.html), tests/integration/tat-dashboard.test.ts…"
+  },
+  {
     "id": 399,
     "title": "Turnaround time (TAT) on working days: engine, status-change question, Admin tools (part 1 of 2)",
     "area": "Permissions",

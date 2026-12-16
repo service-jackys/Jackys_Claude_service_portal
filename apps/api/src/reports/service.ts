@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { z } from 'zod';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import { queryReportRows } from '../../../../packages/db/src/reports.js';
+import { loadJobTat } from '../../../../packages/db/src/tat-jobs.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import {
   REPORT_DEFINITIONS,
@@ -37,9 +38,11 @@ export const reportQuerySchema = z.object({
 const EXPORT_ROW_LIMIT = 50000;
 
 function selectSql(columns: ReportColumn[]): string {
-  return columns
+  const needsId = columns.some((column) => column.computed);
+  const sql = columns
     .map((column, index) => {
       const alias = `"c${index}"`;
+      if (column.computed) return `NULL::float8 AS ${alias}`;
       switch (column.kind) {
         case 'date':
           return `to_char(${column.expr}, 'YYYY-MM-DD') AS ${alias}`;
@@ -55,6 +58,34 @@ function selectSql(columns: ReportColumn[]): string {
       }
     })
     .join(', ');
+  return needsId ? `${sql}, service_job_cards.id::text AS "rid"` : sql;
+}
+
+// Working-day TAT and hold days come from the same engine as the dashboard, so the Excel report
+// and the screens always agree. Migrated jobs keep their values but are flagged in their own column.
+async function fillComputed(
+  pool: Pool,
+  columns: ReportColumn[],
+  rows: Record<string, unknown>[],
+): Promise<void> {
+  if (!columns.some((column) => column.computed) || rows.length === 0) return;
+  const ids = rows.map((row) => String(row.rid));
+  const client = await pool.connect();
+  try {
+    const { jobs } = await loadJobTat(client, {
+      sql: 'j.id = ANY($1::bigint[])',
+      params: [ids],
+    });
+    for (const row of rows) {
+      const job = jobs.get(String(row.rid));
+      columns.forEach((column, index) => {
+        if (column.computed === 'tatDays') row[`c${index}`] = job ? job.workingDays : null;
+        if (column.computed === 'holdDays') row[`c${index}`] = job ? job.holdDays : null;
+      });
+    }
+  } finally {
+    client.release();
+  }
 }
 
 // Flattens the jsonb payloads (products, parts, line items, appliances) into
@@ -162,6 +193,7 @@ export function createReportService(pool: Pool) {
       { from: params.from, to: params.to, search: params.search },
       { limit: params.pageSize, offset: (params.page - 1) * params.pageSize },
     );
+    await fillComputed(pool, definition.columns, rows);
     return {
       type: definition.type,
       label: definition.label,
@@ -200,6 +232,7 @@ export function createReportService(pool: Pool) {
         'No records found for the selected report and date range.',
       );
     }
+    await fillComputed(pool, definition.columns, rows);
 
     const workbook = new ExcelJS.Workbook();
     workbook.creator = "Jacky's Service Portal";

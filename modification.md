@@ -5205,6 +5205,26 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #400 — Turnaround time on the Dashboard: On hold board, Turnaround by stage, Excel report (part 2 of 2)
+
+- **Date:** 2026-12-16
+- **Status:** Code complete — pull, restart the API, hard-refresh (no migration).
+- **Scope:** Dashboard > Overview and Board, Reports > Service Job Cards.
+
+**What changed:**
+1. **Dashboard tiles (built to the approved Option 2 board).** Six tiles in one strip: Open cases, Appointments today, Awaiting job card, Late cases (now "Over 5 working days in WIP"), **On hold** (new, purple, clock paused, shows how many are over the hold limit) and Average TAT (on-time %, last 30 days, and how many migrated jobs were left out).
+2. **Turnaround by stage** replaces the Case pipeline: Appointments (green up to 3 days, red above), Job cards in WIP (green up to 3, amber 4 to 5, red above 5) and On hold (green up to 5, red above), in working days. Targets come from Admin > Masters > TAT.
+3. **On hold: follow up and close.** Longest waiting first, with filter chips (All, Customer approval pending, Spare pending), the date it went on hold, days on hold, the last Status remark, and the actions Record approval / Spare received (opens the date and remark pop-up, then moves the job to WIP) and Follow up (opens the job card). Shows 5 rows, Show all for the rest.
+4. **Board tab.** Same engine: ages are working days from the visit date (walk-ins from the job card), held cards read "On hold", migrated jobs carry a Migrated tag, and the KPI and legend wording explain the rules.
+5. **Migrated jobs** (the 34 of 19 Nov and the 8 of 14 Dec once marked in Admin) stay out of the averages, Late counts and on-time %.
+6. **Excel report** (Reports > Service Job Cards): the TAT (days) column uses the same engine (working days, only WIP counts); new columns **Days on hold** and **Migrated**.
+
+**Not changed:** the pills and hours filter in the Job cards list (job-card-tat.js), the hours TAT in the job-card export, and the appointment report TAT. No board covers them; say if you want them moved onto the same engine.
+
+**Files.** packages/db (tat-jobs.ts new, dashboard-board.ts), apps/api/src/reports (definitions.ts, service.ts), apps/web/src (app.js, index.html), tests/integration/tat-dashboard.test.ts, tests/e2e/tat-dashboard.spec.ts, modification.md.
+
+**Needs you:** pull, restart the API, hard-refresh. Open the Dashboard and compare with the Option 2 board; then Admin > Masters > TAT > mark the two bulk days as migrated and watch Average TAT and Late cases change.
+
 ## Modification #399 — Turnaround time (TAT) on working days: engine, status-change question, Admin tools (part 1 of 2)
 
 - **Date:** 2026-12-16

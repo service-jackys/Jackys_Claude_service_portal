@@ -9948,6 +9948,7 @@ ${bodyHtml}
     alert: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4M12 17v.01"/>',
     timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5"/>',
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    pause: '<circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/>',
     check: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/>',
     pin: '<path d="M12 21s7-6 7-11.5A7 7 0 0 0 5 9.5C5 15 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
     file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h6"/>',
@@ -9977,21 +9978,24 @@ ${bodyHtml}
     Late: 'alert',
     'At risk': 'clock',
     'Average TAT': 'timer',
+    'On hold': 'pause',
     'On time': 'check',
   };
 
-  function kpiHtml(label, value, note, color, action) {
+  function kpiHtml(label, value, note, color, action, badge) {
     const ico = dashIcon(DASH_KPI_ICONS[label], 18);
-    const inner = `<span class="dash-kpi-label">${ico ? `<span class="dash-kpi-ico">${ico}</span>` : ''}${escapeHtml(label)}</span><span class="dash-kpi-value">${escapeHtml(String(value))}</span><span class="dash-kpi-note">${escapeHtml(note || '')}</span>`;
+    const tag = badge ? `<span class="dash-kpi-badge">${escapeHtml(badge)}</span>` : '';
+    const inner = `<span class="dash-kpi-label">${ico ? `<span class="dash-kpi-ico">${ico}</span>` : ''}<span>${escapeHtml(label)}${tag}</span></span><span class="dash-kpi-value">${escapeHtml(String(value))}</span><span class="dash-kpi-note">${escapeHtml(note || '')}</span>`;
     const style = `--kpi-color:${color}`;
+    const cls = `dash-kpi${badge ? ' dash-kpi-new' : ''}`;
     return action
-      ? `<button type="button" class="dash-kpi" style="${style}" data-kpi="${action}">${inner}</button>`
-      : `<div class="dash-kpi" style="${style}">${inner}</div>`;
+      ? `<button type="button" class="${cls}" style="${style}" data-kpi="${action}">${inner}</button>`
+      : `<div class="${cls}" style="${style}">${inner}</div>`;
   }
 
   function renderDashHero(summary, board) {
     const st = board?.stats;
-    const limits = board?.thresholds;
+    const tat = board?.tat;
     const tiles = [
       kpiHtml(
         'Open cases',
@@ -10017,55 +10021,152 @@ ${bodyHtml}
       kpiHtml(
         'Late cases',
         st ? st.late : '-',
-        limits ? `${limits.late}+ days since logged` : '',
+        tat ? `Over ${tat.targets.jobAmber} working days in WIP` : '',
         '#c53030',
         'late',
       ),
       kpiHtml(
+        'On hold',
+        tat ? tat.onHold.count : '-',
+        tat ? `Clock paused. ${tat.onHold.over} over ${tat.targets.holdGreen} days` : '',
+        '#6b46c1',
+        'hold',
+        'NEW',
+      ),
+      kpiHtml(
         'Average TAT',
-        st && st.avgTatDays != null ? `${st.avgTatDays} d` : '-',
-        st && st.onTimePercent != null
-          ? `${st.onTimePercent}% on time, last 30 days (${st.completed30} done)`
+        tat && tat.average.days != null ? `${tat.average.days} d` : '-',
+        tat && tat.average.onTimePercent != null
+          ? `${tat.average.onTimePercent}% on time, last 30 days (${tat.average.done} done).${tat.average.migratedLeftOut ? ` ${tat.average.migratedLeftOut} migrated left out` : ''}`
           : 'No completed job cards in the last 30 days',
         '#176b4d',
         null,
       ),
     ];
     $('#dashHero').innerHTML = tiles.join('');
-    renderDashPipeline(board);
+    renderDashTurnaround(board);
+    renderDashHold(board);
   }
 
-  function renderDashPipeline(board) {
+  /* Turnaround by stage (TAT, mod #400): one slim bar per stage, in working days. */
+  const DT_COLOURS = { green: '#176b4d', amber: '#c98a12', red: '#c53030' };
+  function dtStageRow(icon, tint, colour, label, total, parts) {
+    const bar = parts
+      .filter((p) => p.n > 0)
+      .map((p) => `<span style="flex:${p.n} 1 0;background:${DT_COLOURS[p.c]}" title="${escapeHtml(p.text)}: ${p.n}"></span>`)
+      .join('');
+    const text = parts
+      .filter((p) => p.n > 0)
+      .map((p) => `${p.n} ${p.text}`)
+      .join(' · ');
+    return `<div class="dt-row"><div class="dt-row-name"><span class="dt-row-ico" style="background:${tint};color:${colour}">${dashIcon(icon, 14)}</span>${escapeHtml(label)} <b>${total}</b></div><div class="dt-bar" role="img" aria-label="${escapeHtml(label)}: ${escapeHtml(text || 'none')}">${bar}</div><div class="dt-row-text">${escapeHtml(text || 'None right now')}</div></div>`;
+  }
+
+  function renderDashTurnaround(board) {
     const host = $('#dashPipeline');
     if (!host) return;
-    const cols = board?.columns;
-    const st = board?.stats;
-    if (!cols || !st) {
+    const tat = board?.tat;
+    if (!tat) {
       host.innerHTML = '';
       return;
     }
-    const open = cols.filter((c) => c.key !== 'done');
-    const total = open.reduce((n, c) => n + c.count, 0);
-    const onTrack = Math.max(0, st.open - st.atRisk - st.late);
-    const seg = (n, cls) =>
-      n ? `<span class="dash-seg ${cls}" style="flex:${n} 1 0">${n}</span>` : '';
-    const bar = open
-      .map((c) =>
-        c.count
-          ? `<span class="dash-seg" style="flex:${c.count} 1 0;--col:${BOARD_COLOURS[c.key] || '#1769aa'}" title="${escapeHtml(c.label)}: ${c.count}">${c.count}</span>`
-          : '',
-      )
+    const g = tat.targets;
+    const s = tat.stages;
+    host.innerHTML = `<div class="dt-head"><div class="dt-title-line"><h3 class="dt-title">Turnaround by stage</h3><span class="dt-sub">Working days. Sundays and public holidays are not counted</span></div><div class="dt-legend"><span><i style="background:${DT_COLOURS.green}"></i>Within target</span><span><i style="background:${DT_COLOURS.amber}"></i>At risk</span><span><i style="background:${DT_COLOURS.red}"></i>Over</span></div></div>
+      ${dtStageRow('calendar', '#e0f1f3', '#0f7d8c', 'Appointments', s.appointments.total, [
+        { n: s.appointments.within, c: 'green', text: `within ${g.appointmentGreen} d` },
+        { n: s.appointments.over, c: 'red', text: `over ${g.appointmentGreen} d` },
+      ])}
+      ${dtStageRow('wrench', '#e3eef7', '#1769aa', 'Job cards in WIP', s.jobs.total, [
+        { n: s.jobs.green, c: 'green', text: `up to ${g.jobGreen} d` },
+        { n: s.jobs.amber, c: 'amber', text: `at ${g.jobGreen + 1}–${g.jobAmber} d` },
+        { n: s.jobs.red, c: 'red', text: `over ${g.jobAmber} d` },
+      ])}
+      ${dtStageRow('pause', '#ece6f7', '#6b46c1', 'On hold', s.hold.total, [
+        { n: s.hold.green, c: 'green', text: `up to ${g.holdGreen} d` },
+        { n: s.hold.red, c: 'red', text: `over ${g.holdGreen} d` },
+      ])}`;
+  }
+
+  /* On hold: follow up and close. Record approval / Spare received asks for the date and a remark. */
+  let dashHoldFilter = '';
+  let dashHoldShowAll = false;
+  const DT_HOLD_CHIP = {
+    'Spare pending': 'dt-chip-spare',
+    'Customer approval pending': 'dt-chip-approval',
+  };
+  function dtWeekdayDay(day) {
+    const d = new Date(day + 'T00:00:00Z');
+    return `${d.toLocaleString('en-GB', { weekday: 'short', timeZone: 'UTC' })} ${tatShortDay(day)}`;
+  }
+
+  function renderDashHold(board) {
+    const host = $('#dashHold');
+    if (!host) return;
+    const tat = board?.tat;
+    if (!tat) {
+      host.innerHTML = '';
+      return;
+    }
+    const all = tat.holdList || [];
+    const statuses = ['Customer approval pending', 'Spare pending'];
+    const counts = Object.fromEntries(statuses.map((s) => [s, all.filter((r) => r.waitingFor === s).length]));
+    const rows = dashHoldFilter ? all.filter((r) => r.waitingFor === dashHoldFilter) : all;
+    const shown = dashHoldShowAll ? rows : rows.slice(0, 5);
+    const chip = (key, label, n) =>
+      `<button type="button" class="dt-filter${dashHoldFilter === key ? ' on' : ''}" data-hold-filter="${escapeHtml(key)}">${escapeHtml(label)} ${n}</button>`;
+    const body = shown
+      .map((r) => {
+        const spare = r.waitingFor === 'Spare pending';
+        const who = [r.customerType || r.customerName || 'Customer'].filter(Boolean)[0];
+        return `<tr><td><b>${escapeHtml(r.reference)}</b></td><td>${escapeHtml(who)}<br><span class="dt-muted">${escapeHtml(r.item || '')}</span></td><td><span class="dt-chip ${DT_HOLD_CHIP[r.waitingFor] || ''}">${escapeHtml(r.waitingFor)}</span></td><td>${escapeHtml(dtWeekdayDay(r.since))}</td><td><span class="dt-chip ${r.over ? 'dt-chip-over' : 'dt-chip-ok'}">${r.holdDays} d${r.over ? ' · over' : ''}</span></td><td class="dt-remark" title="${escapeHtml(r.lastRemark || '')}">${escapeHtml(r.lastRemark || '')}</td><td class="dt-actions"><button type="button" class="dt-btn" data-hold-act="${spare ? 'spare' : 'approval'}" data-hold-id="${escapeHtml(r.id)}">${spare ? 'Spare received' : 'Record approval'}</button><button type="button" class="dt-link" data-hold-act="open" data-hold-id="${escapeHtml(r.id)}">Follow up</button></td></tr>`;
+      })
       .join('');
-    const legend = cols
-      .map(
-        (c) =>
-          `<div class="dash-pipe-cell" style="--col:${BOARD_COLOURS[c.key] || '#1769aa'}"><span class="dash-pipe-name"><span class="dash-pipe-ico">${dashIcon(DASH_COLUMN_ICONS[c.key], 15)}</span>${escapeHtml(c.label)}</span><span class="dash-pipe-count">${c.count}</span><span class="dash-pipe-meta">${escapeHtml([c.avgDays != null ? `Avg ${c.avgDays} d` : '', c.late ? `${c.late} late` : ''].filter(Boolean).join(' · '))}</span></div>`,
-      )
-      .join('');
-    host.innerHTML = `<div class="dash-pipe-head"><h3 class="dash-pipe-title">Case pipeline</h3><span class="dash-pipe-sub">Where all ${total} open cases sit right now</span><span class="dash-pipe-key"><span class="dash-key ok">On track ${onTrack}</span><span class="dash-key risk">At risk ${st.atRisk}</span><span class="dash-key late">Late ${st.late}</span></span></div>
-      <div class="dash-pipe-bar" role="img" aria-label="Open cases by stage">${bar}</div>
-      <div class="dash-pipe-cells">${legend}</div>
-      <div class="dash-tat-bar" aria-hidden="true">${seg(onTrack, 'ok')}${seg(st.atRisk, 'risk')}${seg(st.late, 'late')}</div>`;
+    const more = rows.length > 5
+      ? ` <button type="button" class="dt-link" data-hold-all="1">${dashHoldShowAll ? 'Show fewer' : 'Show all'}</button>`
+      : '';
+    host.innerHTML = `<div class="dt-head"><div class="dt-title-line"><h3 class="dt-title">On hold: follow up and close</h3><span class="dt-sub">Longest waiting first</span></div><div class="dt-filters">${chip('', 'All', all.length)}${chip('Customer approval pending', 'Customer approval pending', counts['Customer approval pending'])}${chip('Spare pending', 'Spare pending', counts['Spare pending'])}</div></div>
+      ${
+        rows.length
+          ? `<div class="dt-table-wrap"><table class="dt-table" data-no-sort><thead><tr><th>Job card</th><th>Customer and item</th><th>Waiting for</th><th>Since</th><th>On hold</th><th>Last remark</th><th>Action</th></tr></thead><tbody>${body}</tbody></table></div><div class="dt-foot">Showing ${shown.length} of ${rows.length}. Each action asks for the date and a remark.${more}</div>`
+          : '<div class="dt-foot">No job cards are on hold.</div>'
+      }`;
+  }
+
+  async function dashHoldAction(kind, id) {
+    const row = (dashboardBoard?.tat?.holdList || []).find((r) => r.id === id);
+    if (!row) return;
+    if (kind === 'open') {
+      setWorkspaceMode('job-cards');
+      loadJobCardDetail(id);
+      return;
+    }
+    const exit = await askPendingExit({ from: row.waitingFor, to: 'WIP', since: row.since });
+    if (!exit) return;
+    const payload = { jobFinalStatus: 'WIP', pendingExit: { date: exit.date, remark: exit.remark } };
+    if (exit.method) {
+      payload.approvalMethod = exit.method;
+      payload.approvalNotes = exit.remark;
+    }
+    try {
+      if (exit.file) {
+        const formData = new FormData();
+        formData.append('file', exit.file);
+        await apiUploadRequest('/api/job-cards/' + encodeURIComponent(id) + '/attachments', formData);
+      }
+      await apiRequest('/api/job-cards/' + encodeURIComponent(id), {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      await refreshDashboardQuiet();
+    } catch (error) {
+      if (error.status === 401) {
+        await signOut(false);
+        setMessage('#authMessage', 'Your session has expired. Please sign in again.');
+      } else {
+        await notifyDialog('Could not update the job card', error.message || 'Please try again.');
+      }
+    }
   }
 
   function boardCardMatches(card) {
@@ -10103,13 +10204,13 @@ ${bodyHtml}
     const percent = Math.min(100, Math.round((card.ageDays / Math.max(1, limits.late)) * 100));
     const due = boardDueLabel(card.dueDate);
     const dueText = due ? (card.kind === 'appointment' ? `Visit ${due}` : `Due ${due}`) : '';
-    return `<article class="kb-card tat-${card.tat}" tabindex="0" role="button" data-kb-kind="${card.kind}" data-kb-id="${escapeHtml(card.id)}" aria-label="${escapeHtml(`${kind} ${card.reference}, ${card.ageDays} days, ${TAT_LABEL[card.tat]}`)}">
+    return `<article class="kb-card tat-${card.tat}" tabindex="0" role="button" data-kb-kind="${card.kind}" data-kb-id="${escapeHtml(card.id)}" aria-label="${escapeHtml(`${kind} ${card.reference}, ${card.ageDays} days, ${card.clock === 'hold' ? 'on hold' : TAT_LABEL[card.tat]}`)}">
       <div class="kb-card-top"><span class="kb-ref">${escapeHtml(card.reference)}</span><span class="kb-kind">${kind}</span></div>
       <div class="kb-cust">${escapeHtml(card.customerName || 'Customer not recorded')}</div>
       ${card.item ? `<div class="kb-item">${escapeHtml(card.item)}</div>` : ''}
       ${chips ? `<div class="kb-chips">${chips}</div>` : ''}
       <div class="kb-meter" aria-hidden="true"><span style="width:${percent}%"></span></div>
-      <div class="kb-foot"><span class="kb-tech">${escapeHtml(card.technician || dueText || 'Unassigned')}</span><span class="kb-tat">${card.ageDays}d &middot; ${TAT_LABEL[card.tat]}</span></div>
+      <div class="kb-foot"><span class="kb-tech">${escapeHtml(card.technician || dueText || 'Unassigned')}</span><span class="kb-tat">${card.ageDays}d &middot; ${card.clock === 'hold' ? 'On hold' : TAT_LABEL[card.tat]}${card.migrated ? ' &middot; Migrated' : ''}</span></div>
     </article>`;
   }
 
@@ -10146,19 +10247,19 @@ ${bodyHtml}
     const st = board.stats;
     $('#dashBoardStats').innerHTML = [
       kpiHtml('Open cases', st.open, 'Not yet completed', '#1769aa', null),
-      kpiHtml('At risk', st.atRisk, `Over ${board.thresholds.target} days`, '#b5750a', null),
-      kpiHtml('Late', st.late, `${board.thresholds.late}+ days`, '#c53030', null),
+      kpiHtml('At risk', st.atRisk, `${board.thresholds.target + 1} to ${board.thresholds.late} working days in WIP`, '#b5750a', null),
+      kpiHtml('Late', st.late, `Over ${board.thresholds.late} working days in WIP`, '#c53030', null),
       kpiHtml(
         'Average TAT',
         st.avgTatDays != null ? `${st.avgTatDays} d` : '-',
-        'Completed, last 30 days',
+        'Completed, last 30 days. Migrated jobs left out',
         '#176b4d',
         null,
       ),
       kpiHtml(
         'On time',
         st.onTimePercent != null ? `${st.onTimePercent}%` : '-',
-        `Within ${board.thresholds.target} days`,
+        `Within ${board.thresholds.target} working days`,
         '#176b4d',
         null,
       ),
@@ -10187,8 +10288,8 @@ ${bodyHtml}
       })
       .join('');
     $('#dashBoardLegend').textContent =
-      `Turnaround counts calendar days (Dubai) from when the complaint was logged, or the walk-in was received. ` +
-      `On track up to ${board.thresholds.target} days, at risk after that, late from ${board.thresholds.late} days. ` +
+      `Turnaround counts working days (Sundays and public holidays skipped) from the visit date, or from the job card for a walk-in. ` +
+      `Time on Spare pending or Customer approval pending pauses the clock. Job cards: on track up to ${board.thresholds.target} days, at risk to ${board.thresholds.late}, late after that. Migrated jobs are tagged and left out of averages. ` +
       `Updates automatically every minute.`;
   }
 
@@ -10223,7 +10324,24 @@ ${bodyHtml}
       $('#dashBoardTat').value = 'late';
       setDashTab('board');
       renderKanban();
-    } else setDashTab('board');
+    } else if (action === 'hold') $('#dashHold')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else setDashTab('board');
+  });
+  $('#dashHold').addEventListener('click', (event) => {
+    const filter = event.target.closest('[data-hold-filter]');
+    if (filter) {
+      dashHoldFilter = filter.dataset.holdFilter;
+      dashHoldShowAll = false;
+      renderDashHold(dashboardBoard);
+      return;
+    }
+    if (event.target.closest('[data-hold-all]')) {
+      dashHoldShowAll = !dashHoldShowAll;
+      renderDashHold(dashboardBoard);
+      return;
+    }
+    const act = event.target.closest('[data-hold-act]');
+    if (act) dashHoldAction(act.dataset.holdAct, act.dataset.holdId);
   });
   $('#dashBoardSearch').addEventListener('input', (event) => {
     boardFilter.q = event.target.value.trim().toLowerCase();
@@ -10297,6 +10415,7 @@ ${bodyHtml}
     dashboardBoard = null;
     dashboardSummary = null;
     $('#dashHero').innerHTML = '';
+    if ($('#dashHold')) $('#dashHold').innerHTML = '';
     $('#dashBoard').innerHTML = '';
     $('#dashBoardStats').innerHTML = '';
     setDashTab('overview');
