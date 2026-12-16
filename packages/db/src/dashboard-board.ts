@@ -1,11 +1,14 @@
 import type { PoolClient } from 'pg';
+import { appointmentColour, holdColour, jobColour } from './tat-engine.js';
+import { appointmentDays, loadJobTat, type JobTat } from './tat-jobs.js';
+import type { TatSettings } from './tat.js';
 
 // Kanban board for the dashboard: every appointment and service job card that
 // is still moving through the service pipeline, one card per case, with its
-// turnaround time (TAT) counted in Dubai calendar days from when the complaint
-// was logged (else walk-in intake / booking date) -- the same definition the
-// reports use. Thresholds are settings, not code (revenue_settings keys
-// tat_target_days and tat_late_days).
+// turnaround time (TAT) counted in WORKING days (mod #400): job cards count only
+// the days spent in WIP, appointments count from the visit date, and Spare pending
+// or Customer approval pending pause the clock (tat-engine.ts, tat-jobs.ts).
+// Targets are Admin settings (revenue_settings, Admin > Masters > TAT).
 
 export const BOARD_COLUMNS = [
   { key: 'scheduled', label: 'Scheduled', hint: 'Appointment booked' },
@@ -34,10 +37,45 @@ export type BoardCard = {
   ageDays: number;
   source: string | null;
   tat: 'on_track' | 'at_risk' | 'late';
+  /** Job cards only: the clock is running (WIP), paused (on hold) or stopped. */
+  clock: 'run' | 'hold' | 'stop' | null;
+  migrated: boolean;
+};
+
+export type HoldRow = {
+  id: string;
+  reference: string;
+  customerName: string | null;
+  customerType: string | null;
+  item: string | null;
+  waitingFor: string;
+  since: string | null;
+  holdDays: number;
+  over: boolean;
+  lastRemark: string | null;
+};
+
+export type TatBoard = {
+  targets: { appointmentGreen: number; jobGreen: number; jobAmber: number; holdGreen: number };
+  late: number;
+  onHold: { count: number; over: number };
+  average: {
+    days: number | null;
+    onTimePercent: number | null;
+    done: number;
+    migratedLeftOut: number;
+  };
+  stages: {
+    appointments: { total: number; within: number; over: number };
+    jobs: { total: number; green: number; amber: number; red: number };
+    hold: { total: number; green: number; red: number };
+  };
+  holdList: HoldRow[];
 };
 
 export type BoardData = {
   thresholds: { target: number; late: number };
+  tat: TatBoard;
   columns: {
     key: string;
     label: string;
@@ -60,18 +98,15 @@ export type BoardData = {
 const DAY = (expr: string) => `timezone('Asia/Dubai', ${expr})::date`;
 const PER_COLUMN_LIMIT = 60;
 
-async function thresholds(client: PoolClient) {
-  const result = await client.query<{ key: string; value: unknown }>(
-    `SELECT key, value FROM revenue_settings WHERE key IN ('tat_target_days', 'tat_late_days')`,
-  );
-  const map = Object.fromEntries(result.rows.map((r) => [r.key, Number(r.value)]));
-  const target = Number.isFinite(map.tat_target_days) ? map.tat_target_days! : 3;
-  const late = Number.isFinite(map.tat_late_days) ? map.tat_late_days! : 5;
-  return { target, late };
-}
-
 export async function getDashboardBoard(client: PoolClient): Promise<BoardData> {
-  const limits = await thresholds(client);
+  const tatJobs = await loadJobTat(client, {
+    sql: `j.status IN ('Open', 'In Progress')
+          OR (j.status = 'Completed' AND j.finalized_at >= now() - interval '30 days')`,
+    params: [],
+  });
+  const settings: TatSettings = tatJobs.settings;
+  const targets = settings.targets;
+  const limits = { target: targets.jobGreen, late: targets.jobAmber };
   const rows = await client.query<{
     kind: 'appointment' | 'job_card';
     id: string;
@@ -111,23 +146,46 @@ export async function getDashboardBoard(client: PoolClient): Promise<BoardData> 
                        NULLIF(trim(concat_ws(' ', j.brand, j.model_no)), '')),
               COALESCE(j.customer_type, a.customer_type), j.warranty_status,
               j.technician_name, j.delivery_date::text,
-              ((CASE WHEN j.finalized_at IS NOT NULL THEN ${DAY('j.finalized_at')} ELSE ${DAY('now()')} END)
-                - COALESCE(${DAY('c.submitted_at')}, ${DAY('j.intake_at')}, j.job_card_date,
-                           ${DAY('j.created_at')}))::int,
+              0,
               j.source_type
        FROM service_job_cards j
        LEFT JOIN appointments a ON a.id = j.appointment_id
-       LEFT JOIN complaints c ON c.id = a.complaint_id
        WHERE j.status IN ('Open', 'In Progress')
           OR (j.status = 'Completed' AND j.finalized_at >= now() - interval '14 days')
      )
      SELECT * FROM appt UNION ALL SELECT * FROM jc
-     ORDER BY "ageDays" DESC, reference`,
+     ORDER BY reference`,
   );
-  const tatOf = (days: number): BoardCard['tat'] =>
-    days >= limits.late ? 'late' : days > limits.target ? 'at_risk' : 'on_track';
+  type Row = (typeof rows.rows)[number] & {
+    tatJob: JobTat | null;
+    clock: 'run' | 'hold' | 'stop' | null;
+  };
+  const withTat: Row[] = rows.rows.map((r) => {
+    if (r.kind === 'job_card') {
+      const job = tatJobs.jobs.get(r.id) ?? null;
+      const days = job ? (job.state === 'hold' ? job.holdDays : job.workingDays) : 0;
+      return { ...r, ageDays: days, tatJob: job, clock: job ? job.state : null };
+    }
+    const days =
+      r.col === 'awaiting_job_card'
+        ? r.ageDays
+        : r.dueDate
+          ? appointmentDays(r.dueDate, tatJobs.today, settings)
+          : 0;
+    return { ...r, ageDays: days, tatJob: null, clock: null };
+  });
+  withTat.sort((a, b) => b.ageDays - a.ageDays || (a.reference < b.reference ? -1 : 1));
+
+  const tatOf = (r: Row): BoardCard['tat'] => {
+    if (r.kind === 'appointment' && r.col !== 'awaiting_job_card') {
+      return appointmentColour(r.ageDays, targets) === 'green' ? 'on_track' : 'late';
+    }
+    if (r.clock === 'hold') return holdColour(r.ageDays, targets) === 'green' ? 'on_track' : 'late';
+    const colour = jobColour(r.ageDays, targets);
+    return colour === 'green' ? 'on_track' : colour === 'amber' ? 'at_risk' : 'late';
+  };
   const columns = BOARD_COLUMNS.map((def) => {
-    const all = rows.rows.filter((r) => r.col === def.key);
+    const all = withTat.filter((r) => r.col === def.key);
     const cards: BoardCard[] = all.slice(0, PER_COLUMN_LIMIT).map((r) => ({
       kind: r.kind,
       id: r.id,
@@ -141,10 +199,12 @@ export async function getDashboardBoard(client: PoolClient): Promise<BoardData> 
       dueDate: r.dueDate,
       ageDays: r.ageDays,
       source: r.source,
-      tat:
-        def.key === 'done' ? (r.ageDays > limits.target ? 'late' : 'on_track') : tatOf(r.ageDays),
+      tat: def.key === 'done' ? (r.ageDays > targets.jobGreen ? 'late' : 'on_track') : tatOf(r),
+      clock: r.clock,
+      migrated: Boolean(r.tatJob?.migrated),
     }));
-    const days = all.map((r) => r.ageDays);
+    const counted = def.key === 'done' ? all.filter((r) => !r.tatJob?.migrated) : all;
+    const days = counted.map((r) => r.ageDays);
     return {
       key: def.key,
       label: def.label,
@@ -153,37 +213,84 @@ export async function getDashboardBoard(client: PoolClient): Promise<BoardData> 
       avgDays: days.length
         ? Math.round((days.reduce((a, b) => a + b, 0) / days.length) * 10) / 10
         : null,
-      late: def.key === 'done' ? 0 : all.filter((r) => tatOf(r.ageDays) === 'late').length,
+      late: def.key === 'done' ? 0 : all.filter((r) => tatOf(r) === 'late').length,
       cards,
     };
   });
   const openColumns = columns.filter((c) => c.key !== 'done');
-  const completed = await client.query<{ n: string; avg: string | null; ontime: string }>(
-    `SELECT count(*)::text AS n,
-            avg(t.days)::text AS avg,
-            count(*) FILTER (WHERE t.days <= $1)::text AS ontime
-     FROM (
-       SELECT (${DAY('j.finalized_at')} - COALESCE(${DAY('c.submitted_at')}, ${DAY('j.intake_at')},
-                j.job_card_date, ${DAY('j.created_at')}))::int AS days
-       FROM service_job_cards j
-       LEFT JOIN appointments a ON a.id = j.appointment_id
-       LEFT JOIN complaints c ON c.id = a.complaint_id
-       WHERE j.status = 'Completed' AND j.finalized_at >= now() - interval '30 days'
-     ) t`,
-    [limits.target],
+
+  // Job cards still open: running (WIP) or on hold.
+  const openJobs = withTat.filter((r) => r.kind === 'job_card' && r.col !== 'done' && r.tatJob);
+  const running = openJobs.filter((r) => r.clock === 'run');
+  const held = openJobs.filter((r) => r.clock === 'hold');
+  const bandOf = (r: Row) => jobColour(r.ageDays, targets);
+  const jobsGreen = running.filter((r) => bandOf(r) === 'green').length;
+  const jobsAmber = running.filter((r) => bandOf(r) === 'amber').length;
+  const jobsRed = running.length - jobsGreen - jobsAmber;
+  const holdGreen = held.filter((r) => holdColour(r.ageDays, targets) === 'green').length;
+  const openAppts = withTat.filter(
+    (r) => r.kind === 'appointment' && r.col !== 'awaiting_job_card',
   );
-  const n = Number(completed.rows[0]!.n);
+  const apptWithin = openAppts.filter(
+    (r) => appointmentColour(r.ageDays, targets) === 'green',
+  ).length;
+
+  // Finished in the last 30 days, without the migrated jobs and the cancelled ones.
+  const finished = [...tatJobs.jobs.values()].filter((j) => j.finished && !j.cancelled);
+  const counted = finished.filter((j) => !j.migrated);
+  const doneDays = counted.map((j) => j.workingDays);
+  const n = doneDays.length;
+  const holdList: HoldRow[] = held
+    .map((r) => ({
+      id: r.id,
+      reference: r.reference,
+      customerName: r.customerName,
+      customerType: r.customerType,
+      item: r.item,
+      waitingFor: r.tatJob!.waitingFor ?? '',
+      since: r.tatJob!.holdSince,
+      holdDays: r.tatJob!.holdDays,
+      over: holdColour(r.tatJob!.holdDays, targets) === 'red',
+      lastRemark: r.tatJob!.lastRemark,
+    }))
+    .sort((a, b) => b.holdDays - a.holdDays || (a.reference < b.reference ? -1 : 1));
+  const round1 = (v: number) => Math.round(v * 10) / 10;
+  const late = jobsRed;
+  const atRisk = jobsAmber;
   return {
     thresholds: limits,
     columns,
+    tat: {
+      targets,
+      late,
+      onHold: { count: held.length, over: held.length - holdGreen },
+      average: {
+        days: n ? round1(doneDays.reduce((a, b) => a + b, 0) / n) : null,
+        onTimePercent: n
+          ? Math.round((doneDays.filter((d) => d <= targets.jobGreen).length / n) * 100)
+          : null,
+        done: n,
+        migratedLeftOut: finished.length - n,
+      },
+      stages: {
+        appointments: {
+          total: openAppts.length,
+          within: apptWithin,
+          over: openAppts.length - apptWithin,
+        },
+        jobs: { total: running.length, green: jobsGreen, amber: jobsAmber, red: jobsRed },
+        hold: { total: held.length, green: holdGreen, red: held.length - holdGreen },
+      },
+      holdList,
+    },
     stats: {
       open: openColumns.reduce((t, c) => t + c.count, 0),
-      late: openColumns.reduce((t, c) => t + c.late, 0),
-      atRisk: rows.rows.filter((r) => r.col !== 'done' && tatOf(r.ageDays) === 'at_risk').length,
-      avgTatDays: completed.rows[0]!.avg
-        ? Math.round(Number(completed.rows[0]!.avg) * 10) / 10
+      late,
+      atRisk,
+      avgTatDays: n ? round1(doneDays.reduce((a, b) => a + b, 0) / n) : null,
+      onTimePercent: n
+        ? Math.round((doneDays.filter((d) => d <= targets.jobGreen).length / n) * 100)
         : null,
-      onTimePercent: n ? Math.round((Number(completed.rows[0]!.ontime) / n) * 100) : null,
       completed30: n,
     },
   };

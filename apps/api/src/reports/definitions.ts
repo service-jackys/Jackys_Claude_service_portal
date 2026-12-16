@@ -12,6 +12,8 @@ export type ReportColumn = {
   // A SQL expression over the definition's FROM clause.
   expr: string;
   kind?: ReportColumnKind;
+  // Filled in after the query from the TAT engine (working days, holds), per job card.
+  computed?: 'tatDays' | 'holdDays';
 };
 
 export type ReportDefinition = {
@@ -57,15 +59,6 @@ const APPOINTMENT_TAT = `CASE WHEN appointments.closed_at IS NOT NULL AND appoin
   THEN ${dubaiDay('appointments.closed_at')} - ${dubaiDay(TAT_LOGGED)} END`;
 const APPOINTMENT_DAYS_OPEN = `CASE WHEN appointments.closed_at IS NULL AND appointments.status <> 'Cancelled'
   THEN ${dubaiDay('now()')} - ${dubaiDay(TAT_LOGGED)} END`;
-
-// Job card TAT: complaint logged (else walk-in intake, else job card date) to the job card being
-// finalised, in Dubai calendar days.
-const JOB_CARD_TAT = `CASE WHEN service_job_cards.finalized_at IS NOT NULL
-  THEN ${dubaiDay('service_job_cards.finalized_at')} - COALESCE(
-    ${dubaiDay('complaints.submitted_at')},
-    ${dubaiDay('service_job_cards.intake_at')},
-    service_job_cards.job_card_date,
-    ${dubaiDay('service_job_cards.created_at')}) END`;
 
 export const REPORT_DEFINITIONS: ReportDefinition[] = [
   {
@@ -400,7 +393,12 @@ export const REPORT_DEFINITIONS: ReportDefinition[] = [
       { label: 'Final Status Reason', expr: 'service_job_cards.final_status_reason' },
       { label: 'Intake At', expr: 'service_job_cards.intake_at', kind: 'datetime' },
       { label: 'Finalised At', expr: 'service_job_cards.finalized_at', kind: 'datetime' },
-      { label: 'TAT (days)', expr: JOB_CARD_TAT, kind: 'number' },
+      { label: 'TAT (days)', expr: 'NULL', kind: 'number', computed: 'tatDays' },
+      { label: 'Days on hold', expr: 'NULL', kind: 'number', computed: 'holdDays' },
+      {
+        label: 'Migrated',
+        expr: `CASE WHEN service_job_cards.migrated THEN 'Yes' ELSE 'No' END`,
+      },
       { label: 'Customer Type', expr: 'service_job_cards.customer_type' },
       { label: 'Customer Email', expr: 'service_job_cards.customer_email' },
       { label: 'Customer Number', expr: 'service_job_cards.customer_number' },
