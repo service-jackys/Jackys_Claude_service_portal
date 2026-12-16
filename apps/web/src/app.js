@@ -11319,78 +11319,141 @@ ${bodyHtml}
     return date.toISOString().slice(0, 10);
   }
 
-  function pendingExitVariant(from, to) {
-    if (from === 'Spare pending') {
-      return {
-        title: 'Spare parts received',
-        dateLabel: 'Date the spare parts were received',
-        remarkLabel: 'Remark (what arrived, from whom)',
-        confirm: 'Confirm and move to ' + to,
-      };
-    }
-    if (to === 'Rejected' || to === 'Cancelled') {
-      return {
-        title: 'Customer decision',
-        dateLabel: 'Date the customer decided',
-        remarkLabel: 'Remark (what the customer said)',
-        confirm: 'Confirm and move to ' + to,
-      };
-    }
-    return {
-      title: 'Customer approval received',
-      dateLabel: 'Date the customer approved',
-      remarkLabel: 'Remark (what was approved)',
-      confirm: 'Confirm and move to ' + to,
-    };
+  function tatPillClass(status) {
+    if (status === 'Spare pending') return 'tm-p-amber';
+    if (status === 'Customer approval pending' || status === 'WIP') return 'tm-p-blue';
+    if (status === 'Rejected' || status === 'BER') return 'tm-p-red';
+    if (status === 'Repair Completed') return 'tm-p-green';
+    return 'tm-p-grey';
   }
 
-  function askPendingExit({ from, to, since }) {
+  function tatShortDay(day) {
+    const date = new Date(day + 'T00:00:00Z');
+    return date.getUTCDate() + ' ' + date.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+  }
+
+  function tatLongDay(day) {
+    return tatShortDay(day) + ' ' + day.slice(0, 4);
+  }
+
+  // Working days from `from` up to (not including) `to`, skipping the weekly days off and holidays.
+  function tatWorkingDaysBetween(from, to, settings) {
+    if (!settings) return null;
+    const off = new Set(settings.daysOff || []);
+    const holidays = new Set();
+    for (const h of settings.holidays || []) {
+      for (let d = h.from; d <= h.to; d = shiftDay(d, 1)) holidays.add(d);
+    }
+    let count = 0;
+    for (let d = from; d < to; d = shiftDay(d, 1)) {
+      const weekday = new Date(d + 'T00:00:00Z').getUTCDay();
+      if (!off.has(weekday) && !holidays.has(d)) count += 1;
+    }
+    return count;
+  }
+
+  const TAT_ARROW =
+    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5e6d7e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+
+  async function askPendingExit({ from, to, since }) {
+    let tatSettings = null;
+    try {
+      tatSettings = await apiRequest('/api/job-cards/tat/settings');
+    } catch {
+      tatSettings = null;
+    }
     return new Promise((resolve) => {
-      const variant = pendingExitVariant(from, to);
       const today = dubaiToday();
       const min = since && since <= today ? since : today;
-      const needsMethod = from === 'Customer approval pending' && to === 'WIP';
-      const dialog = document.createElement('dialog');
-      dialog.className = 'pw-dialog tat-exit-dialog';
-      dialog.innerHTML = `<h3>${escapeHtml(variant.title)}</h3>
-        <p class="tat-exit-flow"><span class="status-pill">${escapeHtml(from)}</span> → <span class="status-pill">${escapeHtml(to)}</span></p>
-        <form method="dialog" novalidate>
-          <div class="field"><label for="peDate">${escapeHtml(variant.dateLabel)}</label>
-            <input type="date" id="peDate" min="${min}" max="${today}" value="${today}">
-            <div class="tat-exit-quick">
-              <button type="button" class="button button-outline" data-pe-day="${today}">Today</button>
-              <button type="button" class="button button-outline" data-pe-day="${shiftDay(today, -1)}">Yesterday</button>
-              ${min < today ? `<button type="button" class="button button-outline" data-pe-day="${min}">Day it went on hold</button>` : ''}
-            </div>
-            <p class="muted" id="peNote"></p></div>
-          <div class="field"><label for="peRemark">${escapeHtml(variant.remarkLabel)}</label>
-            <textarea id="peRemark" maxlength="1000"></textarea></div>
+      const yesterday = shiftDay(today, -1);
+      const kind = from === 'Spare pending' ? 'spare' : to === 'Rejected' || to === 'Cancelled' ? 'decision' : 'approval';
+      const needsMethod = kind === 'approval' && to === 'WIP';
+      const title = { spare: 'Spare parts received', approval: 'Customer approval received', decision: 'Customer decision' }[kind];
+      const dateLabel = { spare: 'Spare received on', approval: 'Approved on', decision: 'Decision date' }[kind];
+      const hint =
+        kind === 'spare'
+          ? 'Allowed from ' + tatShortDay(min) + ', when the job went on hold, up to today.'
+          : 'From ' + tatShortDay(min) + ' up to today.';
+      const flowExtra =
+        kind === 'spare'
+          ? '<small>Same question for Repair Completed and BER</small>'
+          : kind === 'approval'
+            ? '<small>Also Repair Completed, BER</small>'
+            : '';
+      const toPills =
+        kind === 'decision'
+          ? '<span class="tm-pill tm-p-red">Rejected</span><span class="tm-pill tm-p-grey">Cancelled</span>'
+          : `<span class="tm-pill ${tatPillClass(to)}">${escapeHtml(to)}</span>`;
+      const dateField = `<div><label class="tm-lb" for="peDate">${dateLabel}</label>
+          <input class="tm-in" id="peDate" type="date" min="${min}" max="${today}" value="${today}">
           ${
-            needsMethod
-              ? `<div class="field"><label for="caMethod">How did the customer approve?</label>
-            <select id="caMethod"><option value="">Select</option><option>Phone</option><option>Email</option><option>WhatsApp</option><option>In person</option><option>Other</option></select></div>
-          <div class="field"><label for="caFile">Attachment (optional)</label><input type="file" id="caFile"></div>`
+            kind === 'spare'
+              ? `<div class="tm-qk-row"><button type="button" class="tm-qk" data-pe-day="${today}">Today, ${tatShortDay(today)}</button>${
+                  yesterday >= min
+                    ? `<button type="button" class="tm-qk" data-pe-day="${yesterday}">Yesterday, ${tatShortDay(yesterday)}</button>`
+                    : ''
+                }${min < yesterday ? `<button type="button" class="tm-qk" data-pe-day="${min}">Pause start, ${tatShortDay(min)}</button>` : ''}</div>`
               : ''
           }
-          <p class="field-error" id="peError" role="alert"></p>
-          <div class="form-footer"><button type="button" class="button button-outline" data-pe-cancel>Cancel</button><button type="button" class="button button-primary" data-pe-confirm>${escapeHtml(variant.confirm)}</button></div>
-        </form>`;
+          <div class="tm-hint">${hint}</div></div>`;
+      const methodField = needsMethod
+        ? `<div><label class="tm-lb" for="caMethod">How the customer approved</label>
+            <select class="tm-in" id="caMethod"><option value="">Select</option><option>Phone</option><option>Email</option><option>WhatsApp</option><option>In person</option><option>Other</option></select></div>`
+        : '';
+      const outcomeField =
+        kind === 'decision'
+          ? `<div><span class="tm-lb">Outcome</span><div class="tm-seg" id="peOutcome"><button type="button" data-pe-out="Rejected" aria-pressed="${to === 'Rejected'}">Rejected</button><button type="button" data-pe-out="Cancelled" aria-pressed="${to === 'Cancelled'}">Cancelled</button></div></div>`
+          : '';
+      const dialog = document.createElement('dialog');
+      dialog.className = 'tm-dlg' + (kind === 'spare' ? '' : ' tm-wide');
+      dialog.innerHTML = `<div class="tm-dh"><div><div class="tm-dt">${title}</div>
+          <div class="tm-flow"><span class="tm-pill ${tatPillClass(from)}">${escapeHtml(from)}</span>${TAT_ARROW}${toPills}${flowExtra}</div></div>
+          <button class="tm-x" type="button" data-pe-cancel aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <form method="dialog" novalidate><div class="tm-body">
+          ${kind === 'spare' ? dateField : `<div class="tm-two">${dateField}${methodField || outcomeField}</div>`}
+          <div><label class="tm-lb" for="peRemark">Remarks (required)</label><textarea class="tm-in" id="peRemark" rows="2" maxlength="1000"></textarea></div>
+          ${needsMethod ? '<div><label class="tm-lb" for="caFile">Attachment (optional)</label><input type="file" id="caFile"></div>' : ''}
+          ${
+            kind === 'spare'
+              ? '<div class="tm-note"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><span id="peNote"></span></div>'
+              : ''
+          }
+          ${kind === 'decision' ? '<div class="tm-plain">The TAT does not change. The clock was already paused and it stops here.</div>' : ''}
+          <p class="tm-err" id="peError" role="alert"></p>
+        </div>
+        <div class="tm-df"><button type="button" class="tm-b1" data-pe-cancel>Cancel</button><button type="button" class="tm-b2" data-pe-confirm>Save and continue</button></div></form>`;
       const dateInput = dialog.querySelector('#peDate');
       const note = dialog.querySelector('#peNote');
       const updateNote = () => {
+        if (!note) return;
+        const date = dateInput.value;
+        if (!date) {
+          note.textContent = '';
+          return;
+        }
+        const held = date > min ? tatWorkingDaysBetween(min, date, tatSettings) : 0;
         note.textContent =
-          dateInput.value && dateInput.value < today
-            ? 'The clock restarts from ' + dateInput.value + ', not today.'
-            : 'The clock restarts today.';
+          (date === today ? 'The clock restarts today' : 'The clock restarts from ' + tatShortDay(date)) +
+          '.' +
+          (held
+            ? ' The ' + held + ' working day' + (held === 1 ? '' : 's') + ' on hold (' + tatShortDay(min) + ' to ' + tatShortDay(date) + ') ' + (held === 1 ? 'is' : 'are') + ' not counted.'
+            : '');
       };
       updateNote();
       dateInput.addEventListener('input', updateNote);
+      let outcome = to;
       let result = null;
       dialog.addEventListener('click', (event) => {
         const quick = event.target.closest('[data-pe-day]');
+        const out = event.target.closest('[data-pe-out]');
         if (quick) {
           dateInput.value = quick.dataset.peDay;
           updateNote();
+        } else if (out) {
+          outcome = out.dataset.peOut;
+          dialog.querySelectorAll('[data-pe-out]').forEach((button) =>
+            button.setAttribute('aria-pressed', String(button === out)),
+          );
         } else if (event.target.closest('[data-pe-cancel]')) {
           dialog.close();
         } else if (event.target.closest('[data-pe-confirm]')) {
@@ -11398,7 +11461,7 @@ ${bodyHtml}
           const date = dateInput.value;
           const remark = dialog.querySelector('#peRemark').value.trim();
           if (!date || date < min || date > today) {
-            error.textContent = 'Pick a date from ' + min + ' to ' + today + '.';
+            error.textContent = 'Pick a date from ' + tatLongDay(min) + ' to ' + tatLongDay(today) + '.';
             return;
           }
           if (!remark) {
@@ -11417,6 +11480,7 @@ ${bodyHtml}
             date,
             remark,
             method,
+            outcome: kind === 'decision' ? outcome : null,
             file: needsMethod ? dialog.querySelector('#caFile').files?.[0] || null : null,
           };
           dialog.close();
@@ -11460,6 +11524,7 @@ ${bodyHtml}
       });
       if (!exit) return;
       payload.pendingExit = { date: exit.date, remark: exit.remark };
+      if (exit.outcome) payload.jobFinalStatus = exit.outcome;
       if (exit.method) {
         payload.approvalMethod = exit.method;
         payload.approvalNotes = exit.remark;
@@ -18742,49 +18807,115 @@ ${bodyHtml}
   }
 
   // Walk-in settings tab (Admin > Masters): the most units one walk-in visit may open.
-  // Admin > Masters > TAT: targets (green / amber / red), the weekdays and public
-  // holidays that never count, the Mark migrated jobs tool (choose, preview,
-  // apply, undo) and the list of dates typed several days back.
+  // Admin > Masters > TAT, built from the approved Option 2 mockup: targets with colour
+  // bars, days not counted, and the Mark migrated jobs tool (Choose, Preview, Apply).
   async function renderTatSettingsTab(root) {
-    const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-    root.innerHTML = `<section class="detail-action-card tat-admin"><h4>Turnaround targets</h4>
-      <p class="form-note">Only working days count. Colours on the Dashboard and the job cards follow these numbers.</p>
-      <div class="field-grid">
-        <div class="field"><label for="tatApptGreen">Appointments: green up to (days)</label><input id="tatApptGreen" type="number" min="0" max="60"></div>
-        <div class="field"><label for="tatJobGreen">Job cards: green up to (days)</label><input id="tatJobGreen" type="number" min="0" max="60"></div>
-        <div class="field"><label for="tatJobAmber">Job cards: amber up to (days), red above</label><input id="tatJobAmber" type="number" min="0" max="60"></div>
-        <div class="field"><label for="tatHoldGreen">On hold: green up to (days)</label><input id="tatHoldGreen" type="number" min="0" max="60"></div>
-        <div class="field"><label for="tatFlagDays">List typed dates this many days back or more</label><input id="tatFlagDays" type="number" min="0" max="60"></div>
+    const WEEK = [
+      [1, 'Mon'],
+      [2, 'Tue'],
+      [3, 'Wed'],
+      [4, 'Thu'],
+      [5, 'Fri'],
+      [6, 'Sat'],
+      [0, 'Sun'],
+    ];
+    const X_ICON =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    const CHECK_ICON =
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>';
+    root.innerHTML = `<div class="tm-adm">
+      <div class="tm-left">
+        <div class="tm-card"><h2 class="tm-h2">Targets, in working days</h2>
+          <div class="tm-sub">One service-level target for each stage. Not by warranty type. The bar shows how the colours split.</div>
+          <div style="margin-top:8px">
+            <div class="tm-row"><div class="tm-rn">Appointments<div class="tm-rs">Scheduled, until Completed or Cancelled</div></div><div class="tm-bar" id="tmBarAppt"></div>
+              <div class="tm-nl"><span>Green up to</span><input class="tm-num" id="tatApptGreen" type="text" inputmode="numeric" aria-label="Appointments green up to"></div></div>
+            <div class="tm-row"><div class="tm-rn">Job cards and walk-in<div class="tm-rs">Only days in WIP count</div></div><div class="tm-bar" id="tmBarJob"></div>
+              <div style="display:flex;flex-direction:column;gap:6px"><div class="tm-nl"><span>Green up to</span><input class="tm-num" id="tatJobGreen" type="text" inputmode="numeric" aria-label="Job cards green up to"></div>
+              <div class="tm-nl"><span>Amber up to</span><input class="tm-num" id="tatJobAmber" type="text" inputmode="numeric" aria-label="Job cards amber up to"></div></div></div>
+            <div class="tm-row"><div class="tm-rn">On hold<div class="tm-rs">Spare pending, Customer approval pending</div></div><div class="tm-bar" id="tmBarHold"></div>
+              <div class="tm-nl"><span>Green up to</span><input class="tm-num" id="tatHoldGreen" type="text" inputmode="numeric" aria-label="On hold green up to"></div></div>
+            <div class="tm-row"><div class="tm-rn">Typed-date check<div class="tm-rs">Flag a date typed this many days back or more</div></div><div class="tm-rs">Entries appear in an Admin audit list with the user's name.</div>
+              <div class="tm-nl"><span>Days</span><input class="tm-num" id="tatFlagDays" type="text" inputmode="numeric" aria-label="Backdated entry limit in days"></div></div>
+          </div></div>
+        <div class="tm-card"><h2 class="tm-h2">Days not counted</h2>
+          <div class="tm-sub">Applied to every job. Tick the weekly days off, then list the public holidays.</div>
+          <div id="tatDays" style="display:flex;gap:6px;margin-top:12px;flex-wrap:wrap"></div>
+          <div id="tatHolidays" style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap"></div>
+          <div class="tm-hol-add"><input class="tm-in" id="tatHolName" placeholder="Holiday name" aria-label="Holiday name" maxlength="120" style="flex:1;min-width:140px"><input class="tm-in" id="tatHolFrom" type="date" aria-label="Holiday date" style="width:150px"><input class="tm-in" id="tatHolTo" type="date" aria-label="Last day, if more than one day" title="Last day, only if the holiday lasts more than one day" style="width:150px"><button type="button" class="tm-b2" id="tatHolAdd">Add holiday</button></div>
+          <div class="tm-sub" style="margin-top:10px">Eid and other moon-sighting holidays are added by an Admin when announced.</div>
+          <div class="tm-df" style="background:none;border:0;padding:12px 0 0"><span class="tm-sub" id="tatStatus" role="status" style="margin:0 auto 0 0;align-self:center"></span><button type="button" class="tm-b2" id="tatSave">Save</button></div>
+        </div>
       </div>
-      <div class="field"><label>Days that never count</label><div class="tat-days" id="tatDays"></div></div>
-      <div class="field"><label>Public holidays</label><div id="tatHolidays"></div>
-        <div class="tat-holiday-add"><input id="tatHolName" placeholder="Name" maxlength="120"><input id="tatHolFrom" type="date"><input id="tatHolTo" type="date"><button type="button" class="button button-outline" id="tatHolAdd">Add</button></div></div>
-      <div class="form-footer"><span class="form-note" id="tatStatus" role="status"></span><button class="button button-primary" type="button" id="tatSave">Save</button></div></section>
-      <section class="detail-action-card tat-admin"><h4>Mark migrated jobs</h4>
-      <p class="form-note">Jobs brought over from the old portal were finalised in bulk, so their days say nothing about today's service. Marked jobs stay in the records but are left out of the averages, Late counts and on-time %.</p>
-      <div id="tatGroups"></div>
-      <div id="tatPreview" class="form-note" role="status"></div>
-      <div class="form-footer"><button class="button button-outline" type="button" id="tatPreviewBtn">Preview</button><button class="button button-primary" type="button" id="tatApplyBtn" disabled>Mark as migrated</button><button class="button button-outline" type="button" id="tatUndoBtn">Remove the mark</button></div></section>
-      <section class="detail-action-card tat-admin"><h4>Dates typed several days back</h4><div id="tatAudit" class="form-note">Loading…</div></section>`;
+      <div class="tm-right">
+        <div class="tm-card" style="padding:0;overflow:hidden">
+          <div style="padding:18px 20px 14px">
+            <div style="display:flex;align-items:center;gap:10px"><h2 class="tm-h2">Mark migrated jobs</h2><span class="tm-pill tm-p-purple">NEW TOOL</span></div>
+            <div class="tm-sub">Jobs moved from the old Google Sheet portal keep their records and show a Migrated tag. They are left out of TAT averages, late counts and the on-time figure.</div>
+            <div class="tm-steps" id="tmSteps"></div>
+          </div>
+          <div id="tatGroups" style="padding:0 20px 14px;display:flex;flex-direction:column;gap:8px"></div>
+          <div id="tatPreview"></div>
+          <div id="tatMigFoot"></div>
+        </div>
+      </div>
+    </div>
+    <div class="tm-card" style="margin-top:20px"><h2 class="tm-h2">Dates typed several days back</h2><div id="tatAudit" class="tm-sub">Loading…</div></div>
+    <div class="tm-strip">
+      <div><b>Reports</b><span>Service Job Cards: the TAT (days) column follows the new rule. New columns: Days on hold and Migrated.</span></div>
+      <div><b>Admin audit list</b><span>Entries where the typed date was 3 days back or more, with who typed it.</span></div>
+      <div><b>Jobs on hold today</b><span>They start their pause on their last status change.</span></div>
+      <div><b>Rescheduled visits</b><span>Each job keeps a list of its earlier visit dates from now on.</span></div>
+    </div>`;
     const $q = (selector) => root.querySelector(selector);
     const status = $q('#tatStatus');
     let holidays = [];
     let daysOff = [];
+
+    const num = (id) => {
+      const raw = $q(id).value.trim();
+      return /^\d+$/.test(raw) ? Number(raw) : NaN;
+    };
+    const renderBars = () => {
+      const appt = Math.max(0, num('#tatApptGreen') || 0);
+      const green = Math.max(0, num('#tatJobGreen') || 0);
+      const amber = Math.max(green, num('#tatJobAmber') || 0);
+      const hold = Math.max(0, num('#tatHoldGreen') || 0);
+      const bar = (parts) =>
+        parts.map(([cls, n]) => `<span class="${cls}" style="flex:${Math.max(1, n)} 1 0"></span>`).join('');
+      $q('#tmBarAppt').innerHTML = bar([['', appt], ['tm-red', Math.max(1, 7 - appt)]]);
+      $q('#tmBarJob').innerHTML = bar([['', green], ['tm-amb', amber - green], ['tm-red', Math.max(1, 8 - amber)]]);
+      $q('#tmBarHold').innerHTML = bar([['', hold], ['tm-red', Math.max(1, 8 - hold)]]);
+    };
+    ['#tatApptGreen', '#tatJobGreen', '#tatJobAmber', '#tatHoldGreen'].forEach((id) =>
+      $q(id).addEventListener('input', renderBars),
+    );
     const renderDays = () => {
-      $q('#tatDays').innerHTML = DAY_NAMES.map(
-        (name, index) =>
-          `<button type="button" class="button ${daysOff.includes(index) ? 'button-primary' : 'button-outline'}" data-tat-day="${index}" aria-pressed="${daysOff.includes(index)}">${name}</button>`,
+      $q('#tatDays').innerHTML = WEEK.map(
+        ([index, name]) =>
+          `<button type="button" class="tm-wd" data-tat-day="${index}" aria-pressed="${daysOff.includes(index)}">${name}</button>`,
       ).join('');
+    };
+    const holidayText = (h) => {
+      const from = new Date(h.from + 'T00:00:00Z');
+      const to = new Date(h.to + 'T00:00:00Z');
+      const month = (d) => d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+      if (h.from === h.to) return `${tatLongDay(h.from)}`;
+      const sameMonth = h.from.slice(0, 7) === h.to.slice(0, 7);
+      const joiner = (to - from) / 86400000 === 1 ? ' and ' : ' to ';
+      return sameMonth
+        ? `${from.getUTCDate()}${joiner}${to.getUTCDate()} ${month(to)} ${h.to.slice(0, 4)}`
+        : `${tatShortDay(h.from)}${joiner}${tatLongDay(h.to)}`;
     };
     const renderHolidays = () => {
       $q('#tatHolidays').innerHTML = holidays.length
         ? holidays
             .map(
               (h, index) =>
-                `<span class="tat-chip">${escapeHtml(h.name)} · ${escapeHtml(h.from)}${h.to !== h.from ? ' to ' + escapeHtml(h.to) : ''}<button type="button" aria-label="Remove ${escapeHtml(h.name)}" data-tat-hol-remove="${index}">×</button></span>`,
+                `<span class="tm-hc">${escapeHtml(h.name)} · ${escapeHtml(holidayText(h))}<button class="tm-hx" type="button" aria-label="Remove ${escapeHtml(h.name)}" data-tat-hol-remove="${index}">${X_ICON}</button></span>`,
             )
             .join('')
-        : '<span class="form-note">No holidays listed.</span>';
+        : '<span class="tm-sub">No holidays listed.</span>';
     };
     const showSettings = (v) => {
       $q('#tatApptGreen').value = v.appointmentGreen;
@@ -18794,6 +18925,7 @@ ${bodyHtml}
       $q('#tatFlagDays').value = v.backdateFlagDays;
       daysOff = [...v.daysOff];
       holidays = v.holidays.map((h) => ({ ...h }));
+      renderBars();
       renderDays();
       renderHolidays();
     };
@@ -18815,14 +18947,15 @@ ${bodyHtml}
       const from = $q('#tatHolFrom').value;
       const to = $q('#tatHolTo').value || from;
       if (!name || !from || to < from) {
-        status.textContent = 'Enter the holiday name and its dates.';
+        status.textContent = 'Enter the holiday name and its date.';
         return;
       }
       holidays.push({ name, from, to });
-      holidays.sort((a, b) => a.from.localeCompare(b.from));
+      holidays.sort((x, y) => x.from.localeCompare(y.from));
       $q('#tatHolName').value = '';
       $q('#tatHolFrom').value = '';
       $q('#tatHolTo').value = '';
+      status.textContent = '';
       renderHolidays();
     });
     try {
@@ -18831,7 +18964,6 @@ ${bodyHtml}
       status.textContent = error.message || 'The settings could not be loaded.';
     }
     $q('#tatSave').addEventListener('click', async () => {
-      const num = (id) => Number($q(id).value);
       const body = {
         appointmentGreen: num('#tatApptGreen'),
         jobGreen: num('#tatJobGreen'),
@@ -18841,7 +18973,7 @@ ${bodyHtml}
         daysOff,
         holidays,
       };
-      if (Object.values(body).some((v) => typeof v === 'number' && !Number.isInteger(v))) {
+      if ([body.appointmentGreen, body.jobGreen, body.jobAmber, body.holdGreen, body.backdateFlagDays].some(Number.isNaN)) {
         status.textContent = 'Targets must be whole numbers.';
         return;
       }
@@ -18851,10 +18983,7 @@ ${bodyHtml}
       }
       try {
         showSettings(
-          await apiRequest('/api/job-cards/tat/settings', {
-            method: 'PUT',
-            body: JSON.stringify(body),
-          }),
+          await apiRequest('/api/job-cards/tat/settings', { method: 'PUT', body: JSON.stringify(body) }),
         );
         status.textContent = 'Saved.';
       } catch (error) {
@@ -18862,88 +18991,159 @@ ${bodyHtml}
       }
     });
 
-    // Mark migrated jobs
+    // Mark migrated jobs: Choose, Preview, Apply
     let groups = [];
+    let step = 1;
+    let previewData = null;
+    let doneText = '';
+    const picked = new Set();
     const selections = () =>
-      [...root.querySelectorAll('[data-tat-group]:checked')].map((box) => {
-        const group = groups[Number(box.dataset.tatGroup)];
-        return group.suggestion === 'older-than-30'
-          ? { finalisedOn: group.finalisedOn, olderThanDays: 30 }
-          : { finalisedOn: group.finalisedOn };
+      [...picked].map((index) => {
+        const g = groups[index];
+        return g.suggestion === 'older-than-30'
+          ? { finalisedOn: g.finalisedOn, olderThanDays: 30 }
+          : { finalisedOn: g.finalisedOn };
       });
-    const preview = $q('#tatPreview');
-    try {
-      groups = (await apiRequest('/api/job-cards/tat/migrated/groups')).groups;
+    const renderSteps = () => {
+      const cls = (n) => (step > n ? 'is-done' : step === n ? 'is-now' : '');
+      const dot = (n) => (step > n ? CHECK_ICON : String(n));
+      $q('#tmSteps').innerHTML = `<span class="tm-step ${cls(1)}"><i>${dot(1)}</i>Choose</span><span class="tm-line"></span><span class="tm-step ${cls(2)}"><i>${dot(2)}</i>Preview</span><span class="tm-line"></span><span class="tm-step ${step === 3 ? 'is-now' : ''}"><i>3</i>Apply</span>`;
+    };
+    const renderGroups = () => {
       $q('#tatGroups').innerHTML = groups.length
         ? groups
-            .map(
-              (g, index) =>
-                `<label class="tat-group"><input type="checkbox" data-tat-group="${index}" ${g.unmarked || g.oldUnmarked ? 'checked' : ''}> <strong>${escapeHtml(g.finalisedOn)}</strong>: ${g.total} jobs finalised that day, average ${g.avgDays} days${g.suggestion === 'older-than-30' ? ' (only the ' + g.oldCount + ' older than 30 days)' : ''}${g.unmarked === 0 && g.oldUnmarked === 0 ? ' · already marked' : ''}</label>`,
-            )
+            .map((g, index) => {
+              const clean = g.suggestion === 'all';
+              const left = clean ? g.unmarked : g.oldUnmarked;
+              const count = clean ? g.total : g.oldCount;
+              return `<label class="tm-grp${picked.has(index) ? ' is-on' : ''}"><input type="checkbox" data-tat-group="${index}" ${picked.has(index) ? 'checked' : ''} ${step > 1 ? 'disabled' : ''} aria-label="Finalised on ${escapeHtml(tatLongDay(g.finalisedOn))}"><span><b>Finalised on ${escapeHtml(tatLongDay(g.finalisedOn))}${clean ? '' : ', old business jobs'}</b> · ${count} job cards<br><small>${clean ? `Average ${g.avgDays} d` : `Only the ${g.oldCount} older than 30 days`}${left === 0 ? ' · already marked' : ''}</small></span><span class="tm-pill ${clean ? 'tm-p-green' : 'tm-p-amber'}">${clean ? 'Migration clean-up' : 'Your decision'}</span></label>`;
+            })
             .join('')
-        : '<p class="form-note">No day with a bulk of old jobs was found.</p>';
-    } catch (error) {
-      $q('#tatGroups').innerHTML = `<p class="form-note pg-error">${escapeHtml(error.message || 'Could not load.')}</p>`;
-    }
-    $q('#tatPreviewBtn').addEventListener('click', async () => {
-      const picked = selections();
-      if (!picked.length) {
-        preview.textContent = 'Tick at least one day.';
+        : '<div class="tm-sub">No day with a bulk of old jobs was found.</div>';
+    };
+    const renderPreview = () => {
+      if (!previewData) {
+        $q('#tatPreview').innerHTML = '';
         return;
       }
+      const r = previewData;
+      const n = r.count - r.alreadyMarked;
+      const d = (x) => (x.avgDays === null ? '–' : x.avgDays.toFixed(1) + ' d');
+      const pct = (x) => (x.onTimePercent === null ? '–' : x.onTimePercent + '%');
+      $q('#tatPreview').innerHTML = `<div style="border-top:1px solid #d9e2eb;padding:12px 20px 4px">
+          <div style="font-weight:700">Preview: ${n} jobs will be marked Migrated <span style="font-weight:400;color:#5e6d7e">(sample rows)</span></div>
+          <table class="tm-table" data-no-sort><thead><tr><th>Job card</th><th>Customer</th><th>Finalised</th><th>TAT today</th><th>After</th></tr></thead><tbody>${r.sample
+            .map(
+              (j) =>
+                `<tr><td><b>${escapeHtml(j.reference)}</b></td><td>${escapeHtml(j.customerType || '–')}</td><td>${escapeHtml(tatShortDay(j.finalisedOn))}</td><td>${j.days} d</td><td><span class="tm-pill tm-p-grey">Migrated</span></td></tr>`,
+            )
+            .join('')}</tbody></table>
+          <div class="tm-sub" style="padding:6px 0 10px">Showing ${r.sample.length} of ${n}.</div></div>
+        <div class="tm-eff"><div><div class="tm-k">Average TAT, last 30 days</div><div class="tm-v">${d(r.before)} <em>to</em> <b>${d(r.after)}</b></div></div>
+          <div><div class="tm-k">On time, last 30 days</div><div class="tm-v">${pct(r.before)} <em>to</em> <b>${pct(r.after)}</b></div></div></div>
+        <div class="tm-sub" style="padding:8px 20px 0;background:#f4f7fa;margin:0">Today's formula applied to the last 30 days (${r.before.jobs} jobs, ${r.after.jobs} after the migrated ones are left out).</div>`;
+    };
+    const renderFoot = () => {
+      const n = previewData ? previewData.count - previewData.alreadyMarked : 0;
+      let right = '';
+      if (step === 1)
+        right = `<button type="button" class="tm-b1" data-tat-undo>Remove the mark</button><button type="button" class="tm-b2" data-tat-preview>Preview</button>`;
+      else if (step === 2)
+        right = `<button type="button" class="tm-b1" data-tat-back>Back</button><button type="button" class="tm-b2" data-tat-apply ${n === 0 ? 'disabled' : ''}>Mark ${n} as migrated</button>`;
+      else right = `<button type="button" class="tm-b1" data-tat-back>Done</button>`;
+      $q('#tatMigFoot').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 20px 14px;background:#f4f7fa;${step === 2 ? '' : 'border-top:1px solid #d9e2eb;'}flex-wrap:wrap"><div class="tm-sub" id="tatMigMsg" style="margin:0" role="status">${escapeHtml(doneText) || 'Reversible from this screen. Every change is logged.'}</div><div style="display:flex;gap:10px">${right}</div></div>`;
+    };
+    const renderMig = () => {
+      renderSteps();
+      renderGroups();
+      renderPreview();
+      renderFoot();
+    };
+    const say = (text) => {
+      const el = $q('#tatMigMsg');
+      if (el) el.textContent = text;
+    };
+    const loadGroups = async () => {
       try {
-        const r = await apiRequest('/api/job-cards/tat/migrated/preview', {
-          method: 'POST',
-          body: JSON.stringify({ selections: picked }),
+        groups = (await apiRequest('/api/job-cards/tat/migrated/groups')).groups;
+        picked.clear();
+        groups.forEach((g, index) => {
+          if (g.suggestion === 'all' && g.unmarked > 0) picked.add(index);
         });
-        const fmt = (x) =>
-          (x.avgDays === null ? '–' : x.avgDays + ' d') +
-          ', ' +
-          (x.onTimePercent === null ? '–' : x.onTimePercent + '% on time') +
-          ' (' +
-          x.jobs +
-          ' jobs)';
-        preview.innerHTML = `<strong>${r.count} jobs</strong> match${r.alreadyMarked ? ', ' + r.alreadyMarked + ' already marked' : ''}. Last 30 days: now ${escapeHtml(fmt(r.before))} → after ${escapeHtml(fmt(r.after))}.${r.sample.length ? '<br>Examples: ' + r.sample.map((j) => escapeHtml(j.reference + ' (' + j.days + ' d)')).join(', ') : ''}`;
-        $q('#tatApplyBtn').disabled = r.count - r.alreadyMarked === 0;
       } catch (error) {
-        preview.textContent = error.message || 'Preview failed.';
-      }
-    });
-    const run = async (path, doneText) => {
-      const picked = selections();
-      if (!picked.length) {
-        preview.textContent = 'Tick at least one day.';
-        return;
-      }
-      try {
-        const r = await apiRequest(path, {
-          method: 'POST',
-          body: JSON.stringify({ selections: picked }),
-        });
-        preview.textContent = r.changed + ' jobs ' + doneText + '.';
-        $q('#tatApplyBtn').disabled = true;
-      } catch (error) {
-        preview.textContent = error.message || 'It could not be done.';
+        groups = [];
+        doneText = error.message || 'The list could not be loaded.';
       }
     };
-    $q('#tatApplyBtn').addEventListener('click', () =>
-      run('/api/job-cards/tat/migrated/apply', 'marked as migrated'),
-    );
-    $q('#tatUndoBtn').addEventListener('click', () =>
-      run('/api/job-cards/tat/migrated/undo', 'unmarked'),
-    );
+    await loadGroups();
+    renderMig();
+    $q('.tm-right').addEventListener('change', (event) => {
+      const box = event.target.closest('[data-tat-group]');
+      if (!box) return;
+      const index = Number(box.dataset.tatGroup);
+      if (box.checked) picked.add(index);
+      else picked.delete(index);
+      box.closest('.tm-grp').classList.toggle('is-on', box.checked);
+    });
+    $q('.tm-right').addEventListener('click', async (event) => {
+      if (event.target.closest('[data-tat-preview]')) {
+        if (!picked.size) return say('Tick at least one day.');
+        try {
+          previewData = await apiRequest('/api/job-cards/tat/migrated/preview', {
+            method: 'POST',
+            body: JSON.stringify({ selections: selections() }),
+          });
+          step = 2;
+          doneText = '';
+          renderMig();
+        } catch (error) {
+          say(error.message || 'Preview failed.');
+        }
+      } else if (event.target.closest('[data-tat-back]')) {
+        step = 1;
+        previewData = null;
+        doneText = '';
+        await loadGroups();
+        renderMig();
+      } else if (event.target.closest('[data-tat-apply]')) {
+        try {
+          const r = await apiRequest('/api/job-cards/tat/migrated/apply', {
+            method: 'POST',
+            body: JSON.stringify({ selections: selections() }),
+          });
+          step = 3;
+          doneText = r.changed + ' jobs marked as migrated.';
+          previewData = null;
+          renderMig();
+        } catch (error) {
+          say(error.message || 'It could not be done.');
+        }
+      } else if (event.target.closest('[data-tat-undo]')) {
+        if (!picked.size) return say('Tick at least one day.');
+        try {
+          const r = await apiRequest('/api/job-cards/tat/migrated/undo', {
+            method: 'POST',
+            body: JSON.stringify({ selections: selections() }),
+          });
+          doneText = r.changed + ' jobs unmarked.';
+          renderMig();
+        } catch (error) {
+          say(error.message || 'It could not be done.');
+        }
+      }
+    });
 
     // Typed-date audit
     try {
       const audit = await apiRequest('/api/job-cards/tat/audit');
       $q('#tatAudit').innerHTML = audit.entries.length
-        ? `<p>Dates typed ${audit.flagDays} or more days back when a job left a pending status.</p><table class="data-table"><thead><tr><th>Job card</th><th>Change</th><th>Typed date</th><th>Entered</th><th>Days back</th><th>Remark</th><th>By</th></tr></thead><tbody>${audit.entries
+        ? `<p style="margin:6px 0 0">Dates typed ${audit.flagDays} or more days back when a job left a pending status.</p><table class="tm-table" data-no-sort><thead><tr><th>Job card</th><th>Change</th><th>Typed date</th><th>Entered</th><th>Days back</th><th>Remark</th><th>By</th></tr></thead><tbody>${audit.entries
             .map(
               (e) =>
-                `<tr><td>${escapeHtml(e.jobCard)}</td><td>${escapeHtml(e.fromStatus)} → ${escapeHtml(e.toStatus)}</td><td>${escapeHtml(e.typedDate)}</td><td>${escapeHtml(e.enteredOn)}</td><td>${e.daysBack}</td><td>${escapeHtml(e.remark)}</td><td>${escapeHtml(e.enteredBy || '')}</td></tr>`,
+                `<tr><td><b>${escapeHtml(e.jobCard)}</b></td><td>${escapeHtml(e.fromStatus)} → ${escapeHtml(e.toStatus)}</td><td>${escapeHtml(tatLongDay(e.typedDate))}</td><td>${escapeHtml(tatLongDay(e.enteredOn))}</td><td>${e.daysBack}</td><td>${escapeHtml(e.remark)}</td><td>${escapeHtml(e.enteredBy || '')}</td></tr>`,
             )
             .join('')}</tbody></table>`
-        : '<p>No dates typed that far back.</p>';
+        : 'No dates typed that far back.';
     } catch (error) {
       $q('#tatAudit').textContent = error.message || 'The list could not be loaded.';
     }
