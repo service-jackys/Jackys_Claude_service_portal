@@ -269,7 +269,7 @@ export function createTatAdmin(pool: Pool) {
         actorProfileId: profileId,
         action: undo ? 'job_card.migrated_unmarked' : 'job_card.migrated_marked',
         targetType: 'service_job_card',
-        targetId: 'bulk',
+        targetId: '0',
         metadata: { selections, count: result.rows.length },
         requestId: randomUUID(),
       });
