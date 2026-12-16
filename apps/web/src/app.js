@@ -299,6 +299,7 @@
   let pendingInvoiceJobId = null;
   let currentJobCardId = null;
   let currentJobCard = null;
+  let currentJobCardPendingSince = null;
   let lastLoadedJobCards = [];
   let lastLoadedAppointments = [];
   let workspaceMode = 'complaints';
@@ -10954,6 +10955,7 @@ ${bodyHtml}
       const jobCard = result.jobCard;
       currentJobCardId = jobCard.id;
       currentJobCard = jobCard;
+      currentJobCardPendingSince = result.pendingSince || null;
       renderJobCardActions(jobCard);
       if (!$('#jobCardActions').hidden) applyMasterContext('jce', result);
       renderJobCardGuide(jobCard);
@@ -11302,36 +11304,120 @@ ${bodyHtml}
     }
   }
 
-  // Pop-up shown when a job is moved from Customer approval pending to WIP by
-  // hand: how the customer approved, an optional note and an optional attachment
-  // (the email, message screenshot or signed approval).
-  function askCustomerApproval() {
+  // Pop-up shown when a job leaves Spare pending or Customer approval pending:
+  // the date it really happened (from the day the job went on hold up to today),
+  // a required remark, and, when moving from Customer approval pending to WIP,
+  // how the customer approved plus an optional attachment. The date and remark
+  // feed the TAT clock and are added under Service rendered.
+  function dubaiToday() {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(new Date());
+  }
+
+  function shiftDay(day, delta) {
+    const date = new Date(day + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() + delta);
+    return date.toISOString().slice(0, 10);
+  }
+
+  function pendingExitVariant(from, to) {
+    if (from === 'Spare pending') {
+      return {
+        title: 'Spare parts received',
+        dateLabel: 'Date the spare parts were received',
+        remarkLabel: 'Remark (what arrived, from whom)',
+        confirm: 'Confirm and move to ' + to,
+      };
+    }
+    if (to === 'Rejected' || to === 'Cancelled') {
+      return {
+        title: 'Customer decision',
+        dateLabel: 'Date the customer decided',
+        remarkLabel: 'Remark (what the customer said)',
+        confirm: 'Confirm and move to ' + to,
+      };
+    }
+    return {
+      title: 'Customer approval received',
+      dateLabel: 'Date the customer approved',
+      remarkLabel: 'Remark (what was approved)',
+      confirm: 'Confirm and move to ' + to,
+    };
+  }
+
+  function askPendingExit({ from, to, since }) {
     return new Promise((resolve) => {
+      const variant = pendingExitVariant(from, to);
+      const today = dubaiToday();
+      const min = since && since <= today ? since : today;
+      const needsMethod = from === 'Customer approval pending' && to === 'WIP';
       const dialog = document.createElement('dialog');
-      dialog.className = 'pw-dialog';
-      dialog.innerHTML = `<h3>Customer approval ${tipHtml('Record how the customer approved the work before the job moves to WIP. Attach the email, message screenshot or signed approval if you have one; the attachment is optional.')}</h3>
+      dialog.className = 'pw-dialog tat-exit-dialog';
+      dialog.innerHTML = `<h3>${escapeHtml(variant.title)}</h3>
+        <p class="tat-exit-flow"><span class="status-pill">${escapeHtml(from)}</span> → <span class="status-pill">${escapeHtml(to)}</span></p>
         <form method="dialog" novalidate>
-          <div class="field"><label for="caMethod">How did the customer approve?</label>
+          <div class="field"><label for="peDate">${escapeHtml(variant.dateLabel)}</label>
+            <input type="date" id="peDate" min="${min}" max="${today}" value="${today}">
+            <div class="tat-exit-quick">
+              <button type="button" class="button button-outline" data-pe-day="${today}">Today</button>
+              <button type="button" class="button button-outline" data-pe-day="${shiftDay(today, -1)}">Yesterday</button>
+              ${min < today ? `<button type="button" class="button button-outline" data-pe-day="${min}">Day it went on hold</button>` : ''}
+            </div>
+            <p class="muted" id="peNote"></p></div>
+          <div class="field"><label for="peRemark">${escapeHtml(variant.remarkLabel)}</label>
+            <textarea id="peRemark" maxlength="1000"></textarea></div>
+          ${
+            needsMethod
+              ? `<div class="field"><label for="caMethod">How did the customer approve?</label>
             <select id="caMethod"><option value="">Select</option><option>Phone</option><option>Email</option><option>WhatsApp</option><option>In person</option><option>Other</option></select></div>
-          <div class="field"><label for="caNotes">Notes</label><textarea id="caNotes" maxlength="2000"></textarea></div>
-          <div class="field"><label for="caFile">Attachment (optional)</label><input type="file" id="caFile"></div>
-          <p class="field-error" id="caError" role="alert"></p>
-          <div class="form-footer"><button type="button" class="button button-outline" data-ca-cancel>Cancel</button><button type="button" class="button button-primary" data-ca-confirm>Confirm and move to WIP</button></div>
+          <div class="field"><label for="caFile">Attachment (optional)</label><input type="file" id="caFile"></div>`
+              : ''
+          }
+          <p class="field-error" id="peError" role="alert"></p>
+          <div class="form-footer"><button type="button" class="button button-outline" data-pe-cancel>Cancel</button><button type="button" class="button button-primary" data-pe-confirm>${escapeHtml(variant.confirm)}</button></div>
         </form>`;
+      const dateInput = dialog.querySelector('#peDate');
+      const note = dialog.querySelector('#peNote');
+      const updateNote = () => {
+        note.textContent =
+          dateInput.value && dateInput.value < today
+            ? 'The clock restarts from ' + dateInput.value + ', not today.'
+            : 'The clock restarts today.';
+      };
+      updateNote();
+      dateInput.addEventListener('input', updateNote);
       let result = null;
       dialog.addEventListener('click', (event) => {
-        if (event.target.closest('[data-ca-cancel]')) {
+        const quick = event.target.closest('[data-pe-day]');
+        if (quick) {
+          dateInput.value = quick.dataset.peDay;
+          updateNote();
+        } else if (event.target.closest('[data-pe-cancel]')) {
           dialog.close();
-        } else if (event.target.closest('[data-ca-confirm]')) {
-          const method = dialog.querySelector('#caMethod').value;
-          if (!method) {
-            dialog.querySelector('#caError').textContent = 'Choose how the customer approved.';
+        } else if (event.target.closest('[data-pe-confirm]')) {
+          const error = dialog.querySelector('#peError');
+          const date = dateInput.value;
+          const remark = dialog.querySelector('#peRemark').value.trim();
+          if (!date || date < min || date > today) {
+            error.textContent = 'Pick a date from ' + min + ' to ' + today + '.';
             return;
           }
+          if (!remark) {
+            error.textContent = 'Enter a remark.';
+            return;
+          }
+          let method = '';
+          if (needsMethod) {
+            method = dialog.querySelector('#caMethod').value;
+            if (!method) {
+              error.textContent = 'Choose how the customer approved.';
+              return;
+            }
+          }
           result = {
+            date,
+            remark,
             method,
-            notes: dialog.querySelector('#caNotes').value.trim(),
-            file: dialog.querySelector('#caFile').files?.[0] || null,
+            file: needsMethod ? dialog.querySelector('#caFile').files?.[0] || null : null,
           };
           dialog.close();
         }
@@ -11363,15 +11449,22 @@ ${bodyHtml}
       return;
     }
     let approvalFile = null;
-    if (
-      currentJobCard?.jobFinalStatus === 'Customer approval pending' &&
-      payload.jobFinalStatus === 'WIP'
-    ) {
-      const approval = await askCustomerApproval();
-      if (!approval) return;
-      payload.approvalMethod = approval.method;
-      if (approval.notes) payload.approvalNotes = approval.notes;
-      approvalFile = approval.file;
+    const fromStatus = currentJobCard?.jobFinalStatus;
+    const toStatus = payload.jobFinalStatus;
+    const pendingStatuses = ['Spare pending', 'Customer approval pending'];
+    if (pendingStatuses.includes(fromStatus) && toStatus && !pendingStatuses.includes(toStatus)) {
+      const exit = await askPendingExit({
+        from: fromStatus,
+        to: toStatus,
+        since: currentJobCardPendingSince,
+      });
+      if (!exit) return;
+      payload.pendingExit = { date: exit.date, remark: exit.remark };
+      if (exit.method) {
+        payload.approvalMethod = exit.method;
+        payload.approvalNotes = exit.remark;
+      }
+      approvalFile = exit.file;
     }
     const button = $('#saveJobCardContentButton');
     setBusy(button, true, 'Saving…');
@@ -11399,7 +11492,7 @@ ${bodyHtml}
         $('#jobCardContentAction').hidden = true;
         setMessage('#workspaceMessage', 'You are not authorized to edit service job cards.');
       } else if (
-        /^(Choose the reason this BER|Choose the sales channel this job|Choose the salesman|This job is waiting for manager approval|This job carries spare parts)/.test(
+        /^(Enter the date and a remark|The date must be between|Choose the reason this BER|Choose the sales channel this job|Choose the salesman|This job is waiting for manager approval|This job carries spare parts)/.test(
           error.message || '',
         )
       ) {
@@ -18610,6 +18703,7 @@ ${bodyHtml}
     if (hasPermission('pricing_config.read')) tabs.push(['appliances', 'Appliances']);
     if (hasPermission('ai_settings.manage')) tabs.push(['ai', 'AI settings']);
     if (hasPermission('admin.users')) tabs.push(['walkin', 'Walk-in']);
+    if (hasPermission('admin.users')) tabs.push(['tat', 'TAT']);
     if (!tabs.some(([key]) => key === mastersTab)) mastersTab = tabs[0][0];
     root.innerHTML =
       '<div class="ws-tabs" role="tablist" aria-label="Masters">' +
@@ -18638,6 +18732,7 @@ ${bodyHtml}
     if (mastersTab === 'customers') await renderCustomerMasterPage(body);
     else if (mastersTab === 'appliances') await renderApplianceMasterTab(body);
     else if (mastersTab === 'walkin') await renderWalkInSettingsTab(body);
+    else if (mastersTab === 'tat') await renderTatSettingsTab(body);
     else if (mastersTab === 'ai') {
       body.innerHTML =
         '<p class="form-note">Optional. Connects an AI service that can put the Thomson Smart advice into words. Prices, days and margins are always worked out by the portal; the AI only writes the sentences. With no key, or if the AI fails, the calculator shows its own computed advice. The key is stored encrypted and is never shown again.</p>' +
@@ -18647,6 +18742,213 @@ ${bodyHtml}
   }
 
   // Walk-in settings tab (Admin > Masters): the most units one walk-in visit may open.
+  // Admin > Masters > TAT: targets (green / amber / red), the weekdays and public
+  // holidays that never count, the Mark migrated jobs tool (choose, preview,
+  // apply, undo) and the list of dates typed several days back.
+  async function renderTatSettingsTab(root) {
+    const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    root.innerHTML = `<section class="detail-action-card tat-admin"><h4>Turnaround targets</h4>
+      <p class="form-note">Only working days count. Colours on the Dashboard and the job cards follow these numbers.</p>
+      <div class="field-grid">
+        <div class="field"><label for="tatApptGreen">Appointments: green up to (days)</label><input id="tatApptGreen" type="number" min="0" max="60"></div>
+        <div class="field"><label for="tatJobGreen">Job cards: green up to (days)</label><input id="tatJobGreen" type="number" min="0" max="60"></div>
+        <div class="field"><label for="tatJobAmber">Job cards: amber up to (days), red above</label><input id="tatJobAmber" type="number" min="0" max="60"></div>
+        <div class="field"><label for="tatHoldGreen">On hold: green up to (days)</label><input id="tatHoldGreen" type="number" min="0" max="60"></div>
+        <div class="field"><label for="tatFlagDays">List typed dates this many days back or more</label><input id="tatFlagDays" type="number" min="0" max="60"></div>
+      </div>
+      <div class="field"><label>Days that never count</label><div class="tat-days" id="tatDays"></div></div>
+      <div class="field"><label>Public holidays</label><div id="tatHolidays"></div>
+        <div class="tat-holiday-add"><input id="tatHolName" placeholder="Name" maxlength="120"><input id="tatHolFrom" type="date"><input id="tatHolTo" type="date"><button type="button" class="button button-outline" id="tatHolAdd">Add</button></div></div>
+      <div class="form-footer"><span class="form-note" id="tatStatus" role="status"></span><button class="button button-primary" type="button" id="tatSave">Save</button></div></section>
+      <section class="detail-action-card tat-admin"><h4>Mark migrated jobs</h4>
+      <p class="form-note">Jobs brought over from the old portal were finalised in bulk, so their days say nothing about today's service. Marked jobs stay in the records but are left out of the averages, Late counts and on-time %.</p>
+      <div id="tatGroups"></div>
+      <div id="tatPreview" class="form-note" role="status"></div>
+      <div class="form-footer"><button class="button button-outline" type="button" id="tatPreviewBtn">Preview</button><button class="button button-primary" type="button" id="tatApplyBtn" disabled>Mark as migrated</button><button class="button button-outline" type="button" id="tatUndoBtn">Remove the mark</button></div></section>
+      <section class="detail-action-card tat-admin"><h4>Dates typed several days back</h4><div id="tatAudit" class="form-note">Loading…</div></section>`;
+    const $q = (selector) => root.querySelector(selector);
+    const status = $q('#tatStatus');
+    let holidays = [];
+    let daysOff = [];
+    const renderDays = () => {
+      $q('#tatDays').innerHTML = DAY_NAMES.map(
+        (name, index) =>
+          `<button type="button" class="button ${daysOff.includes(index) ? 'button-primary' : 'button-outline'}" data-tat-day="${index}" aria-pressed="${daysOff.includes(index)}">${name}</button>`,
+      ).join('');
+    };
+    const renderHolidays = () => {
+      $q('#tatHolidays').innerHTML = holidays.length
+        ? holidays
+            .map(
+              (h, index) =>
+                `<span class="tat-chip">${escapeHtml(h.name)} · ${escapeHtml(h.from)}${h.to !== h.from ? ' to ' + escapeHtml(h.to) : ''}<button type="button" aria-label="Remove ${escapeHtml(h.name)}" data-tat-hol-remove="${index}">×</button></span>`,
+            )
+            .join('')
+        : '<span class="form-note">No holidays listed.</span>';
+    };
+    const showSettings = (v) => {
+      $q('#tatApptGreen').value = v.appointmentGreen;
+      $q('#tatJobGreen').value = v.jobGreen;
+      $q('#tatJobAmber').value = v.jobAmber;
+      $q('#tatHoldGreen').value = v.holdGreen;
+      $q('#tatFlagDays').value = v.backdateFlagDays;
+      daysOff = [...v.daysOff];
+      holidays = v.holidays.map((h) => ({ ...h }));
+      renderDays();
+      renderHolidays();
+    };
+    root.addEventListener('click', (event) => {
+      const day = event.target.closest('[data-tat-day]');
+      if (day) {
+        const n = Number(day.dataset.tatDay);
+        daysOff = daysOff.includes(n) ? daysOff.filter((d) => d !== n) : [...daysOff, n].sort();
+        renderDays();
+      }
+      const remove = event.target.closest('[data-tat-hol-remove]');
+      if (remove) {
+        holidays.splice(Number(remove.dataset.tatHolRemove), 1);
+        renderHolidays();
+      }
+    });
+    $q('#tatHolAdd').addEventListener('click', () => {
+      const name = $q('#tatHolName').value.trim();
+      const from = $q('#tatHolFrom').value;
+      const to = $q('#tatHolTo').value || from;
+      if (!name || !from || to < from) {
+        status.textContent = 'Enter the holiday name and its dates.';
+        return;
+      }
+      holidays.push({ name, from, to });
+      holidays.sort((a, b) => a.from.localeCompare(b.from));
+      $q('#tatHolName').value = '';
+      $q('#tatHolFrom').value = '';
+      $q('#tatHolTo').value = '';
+      renderHolidays();
+    });
+    try {
+      showSettings(await apiRequest('/api/job-cards/tat/settings'));
+    } catch (error) {
+      status.textContent = error.message || 'The settings could not be loaded.';
+    }
+    $q('#tatSave').addEventListener('click', async () => {
+      const num = (id) => Number($q(id).value);
+      const body = {
+        appointmentGreen: num('#tatApptGreen'),
+        jobGreen: num('#tatJobGreen'),
+        jobAmber: num('#tatJobAmber'),
+        holdGreen: num('#tatHoldGreen'),
+        backdateFlagDays: num('#tatFlagDays'),
+        daysOff,
+        holidays,
+      };
+      if (Object.values(body).some((v) => typeof v === 'number' && !Number.isInteger(v))) {
+        status.textContent = 'Targets must be whole numbers.';
+        return;
+      }
+      if (body.jobAmber < body.jobGreen) {
+        status.textContent = 'Amber must be the same as or above green.';
+        return;
+      }
+      try {
+        showSettings(
+          await apiRequest('/api/job-cards/tat/settings', {
+            method: 'PUT',
+            body: JSON.stringify(body),
+          }),
+        );
+        status.textContent = 'Saved.';
+      } catch (error) {
+        status.textContent = error.message || 'The settings could not be saved.';
+      }
+    });
+
+    // Mark migrated jobs
+    let groups = [];
+    const selections = () =>
+      [...root.querySelectorAll('[data-tat-group]:checked')].map((box) => {
+        const group = groups[Number(box.dataset.tatGroup)];
+        return group.suggestion === 'older-than-30'
+          ? { finalisedOn: group.finalisedOn, olderThanDays: 30 }
+          : { finalisedOn: group.finalisedOn };
+      });
+    const preview = $q('#tatPreview');
+    try {
+      groups = (await apiRequest('/api/job-cards/tat/migrated/groups')).groups;
+      $q('#tatGroups').innerHTML = groups.length
+        ? groups
+            .map(
+              (g, index) =>
+                `<label class="tat-group"><input type="checkbox" data-tat-group="${index}" ${g.unmarked || g.oldUnmarked ? 'checked' : ''}> <strong>${escapeHtml(g.finalisedOn)}</strong>: ${g.total} jobs finalised that day, average ${g.avgDays} days${g.suggestion === 'older-than-30' ? ' (only the ' + g.oldCount + ' older than 30 days)' : ''}${g.unmarked === 0 && g.oldUnmarked === 0 ? ' · already marked' : ''}</label>`,
+            )
+            .join('')
+        : '<p class="form-note">No day with a bulk of old jobs was found.</p>';
+    } catch (error) {
+      $q('#tatGroups').innerHTML = `<p class="form-note pg-error">${escapeHtml(error.message || 'Could not load.')}</p>`;
+    }
+    $q('#tatPreviewBtn').addEventListener('click', async () => {
+      const picked = selections();
+      if (!picked.length) {
+        preview.textContent = 'Tick at least one day.';
+        return;
+      }
+      try {
+        const r = await apiRequest('/api/job-cards/tat/migrated/preview', {
+          method: 'POST',
+          body: JSON.stringify({ selections: picked }),
+        });
+        const fmt = (x) =>
+          (x.avgDays === null ? '–' : x.avgDays + ' d') +
+          ', ' +
+          (x.onTimePercent === null ? '–' : x.onTimePercent + '% on time') +
+          ' (' +
+          x.jobs +
+          ' jobs)';
+        preview.innerHTML = `<strong>${r.count} jobs</strong> match${r.alreadyMarked ? ', ' + r.alreadyMarked + ' already marked' : ''}. Last 30 days: now ${escapeHtml(fmt(r.before))} → after ${escapeHtml(fmt(r.after))}.${r.sample.length ? '<br>Examples: ' + r.sample.map((j) => escapeHtml(j.reference + ' (' + j.days + ' d)')).join(', ') : ''}`;
+        $q('#tatApplyBtn').disabled = r.count - r.alreadyMarked === 0;
+      } catch (error) {
+        preview.textContent = error.message || 'Preview failed.';
+      }
+    });
+    const run = async (path, doneText) => {
+      const picked = selections();
+      if (!picked.length) {
+        preview.textContent = 'Tick at least one day.';
+        return;
+      }
+      try {
+        const r = await apiRequest(path, {
+          method: 'POST',
+          body: JSON.stringify({ selections: picked }),
+        });
+        preview.textContent = r.changed + ' jobs ' + doneText + '.';
+        $q('#tatApplyBtn').disabled = true;
+      } catch (error) {
+        preview.textContent = error.message || 'It could not be done.';
+      }
+    };
+    $q('#tatApplyBtn').addEventListener('click', () =>
+      run('/api/job-cards/tat/migrated/apply', 'marked as migrated'),
+    );
+    $q('#tatUndoBtn').addEventListener('click', () =>
+      run('/api/job-cards/tat/migrated/undo', 'unmarked'),
+    );
+
+    // Typed-date audit
+    try {
+      const audit = await apiRequest('/api/job-cards/tat/audit');
+      $q('#tatAudit').innerHTML = audit.entries.length
+        ? `<p>Dates typed ${audit.flagDays} or more days back when a job left a pending status.</p><table class="data-table"><thead><tr><th>Job card</th><th>Change</th><th>Typed date</th><th>Entered</th><th>Days back</th><th>Remark</th><th>By</th></tr></thead><tbody>${audit.entries
+            .map(
+              (e) =>
+                `<tr><td>${escapeHtml(e.jobCard)}</td><td>${escapeHtml(e.fromStatus)} → ${escapeHtml(e.toStatus)}</td><td>${escapeHtml(e.typedDate)}</td><td>${escapeHtml(e.enteredOn)}</td><td>${e.daysBack}</td><td>${escapeHtml(e.remark)}</td><td>${escapeHtml(e.enteredBy || '')}</td></tr>`,
+            )
+            .join('')}</tbody></table>`
+        : '<p>No dates typed that far back.</p>';
+    } catch (error) {
+      $q('#tatAudit').textContent = error.message || 'The list could not be loaded.';
+    }
+  }
+
   // Everyone can read the limit; only an administrator can change it.
   async function renderWalkInSettingsTab(root) {
     root.innerHTML =

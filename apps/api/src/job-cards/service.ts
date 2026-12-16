@@ -2085,7 +2085,13 @@ export function createServiceJobCardService(pool: Pool) {
       const history = await listServiceJobCardHistory(client, id);
       const master = await masterContextFor(client, jobCard);
       const approval = await findLatestApprovalForJobCard(client, id);
-      return { jobCard, history, approval, ...master };
+      const pending = ['Spare pending', 'Customer approval pending'].includes(
+        jobCard.jobFinalStatus ?? '',
+      );
+      const pendingSince = pending
+        ? await pausedOnFor(client, id, jobCard.jobFinalStatus as string)
+        : null;
+      return { jobCard, history, approval, pendingSince, ...master };
     } finally {
       client.release();
     }

@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 399,
+    "title": "Turnaround time (TAT) on working days: engine, status-change question, Admin tools (part 1 of 2)",
+    "area": "Permissions",
+    "date": "2026-12-16",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Job cards (status change), Admin > Masters > TAT, reschedule history. The Dashboard tiles, the On hold board and the report columns follow in part 2; until then the Dashboard and the Excel report still show the old TAT.",
+    "changes": [
+      "What changed:",
+      "Not changed yet:: the Dashboard Average TAT, Late cases and the Excel TAT column (part 2)."
+    ],
+    "needsYou": "pull, run the migration, restart the API, hard-refresh. Open Admin > Masters > TAT, tick the two bulk days (19 Nov and 14 Dec), press Preview and check the numbers before Mark as migrated.",
+    "migrations": [
+      "125_tat_working_days.sql"
+    ],
+    "files": "packages/db (tat-engine.ts, tat.ts, appointments.ts, job-cards.ts, migrations/125_tat_working_days.sql), packages/contracts, apps/api/src (job-cards/service.ts, tat-admin.ts, routes.ts…"
+  },
+  {
     "id": 398,
     "title": "Out Warranty note keeps its italic when the email is copied",
     "area": "Complaints",

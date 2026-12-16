@@ -826,11 +826,15 @@ test.describe('customer approval workflow', () => {
     const dialog = page.locator('dialog[open].pw-dialog');
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: /Confirm/ }).click();
-    await expect(dialog.locator('#caError')).toHaveText('Choose how the customer approved.');
+    await expect(dialog.locator('#peError')).toHaveText('Enter a remark.');
+    expect(patched).toBeNull();
+
+    await dialog.locator('#peRemark').fill('Mail from the principal');
+    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await expect(dialog.locator('#peError')).toHaveText('Choose how the customer approved.');
     expect(patched).toBeNull();
 
     await dialog.locator('#caMethod').selectOption('Email');
-    await dialog.locator('#caNotes').fill('Mail from the principal');
     await dialog.locator('#caFile').setInputFiles({
       name: 'approval.txt',
       mimeType: 'text/plain',
@@ -842,8 +846,78 @@ test.describe('customer approval workflow', () => {
       jobFinalStatus: 'WIP',
       approvalMethod: 'Email',
       approvalNotes: 'Mail from the principal',
+      pendingExit: { remark: 'Mail from the principal' },
     });
     expect(uploads).toBe(1);
+  });
+
+  test('moving a job out of Spare pending asks for the date the spare parts arrived and a remark', async ({
+    page,
+  }) => {
+    let card: Record<string, unknown> = {
+      id: '812',
+      jobCardReference: 'JBC-2026-00812',
+      customerName: 'Spare Customer',
+      contactNumber: '0500000812',
+      status: 'Open',
+      jobFinalStatus: 'Spare pending',
+      parts: [],
+      createdAt: '2026-10-05T08:00:00.000Z',
+      updatedAt: '2026-10-05T08:00:00.000Z',
+    };
+    let patched: Record<string, unknown> | null = null;
+    await page.route('**/api/**', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (
+        await routeCommonAuth(
+          route,
+          url,
+          ['service_job_card.read', 'service_job_card.write'],
+          'Job Operator',
+          'jobs@jackys.com',
+        )
+      )
+        return;
+      const json = (body: unknown) =>
+        route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+      if (url.pathname === '/api/job-cards' && request.method() === 'GET') {
+        await json({
+          jobCards: [card],
+          pagination: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
+        });
+        return;
+      }
+      if (url.pathname === '/api/job-cards/812' && request.method() === 'GET') {
+        await json({ jobCard: card, history: [], approval: null, pendingSince: '2020-01-01' });
+        return;
+      }
+      if (url.pathname === '/api/job-cards/812' && request.method() === 'PATCH') {
+        patched = request.postDataJSON();
+        card = { ...card, jobFinalStatus: 'WIP' };
+        await json({ jobCard: card });
+        return;
+      }
+      await route.continue();
+    });
+    await signIn(page, 'jobs@jackys.com');
+    await page.getByRole('button', { name: 'JBC-2026-00812' }).click();
+    await page.locator('#jceJobFinalStatus').selectOption('WIP');
+    await page.locator('#jobCardContentForm').getByRole('button', { name: /Save/ }).click();
+    const dialog = page.locator('dialog[open].pw-dialog');
+    await expect(dialog).toContainText('Spare parts received');
+    await expect(dialog.locator('#caMethod')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Day it went on hold' }).click();
+    await expect(dialog.locator('#peDate')).toHaveValue('2020-01-01');
+    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await expect(dialog.locator('#peError')).toHaveText('Enter a remark.');
+    await dialog.locator('#peRemark').fill('Burner set arrived');
+    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await expect.poll(() => patched).not.toBeNull();
+    expect(patched).toMatchObject({
+      jobFinalStatus: 'WIP',
+      pendingExit: { date: '2020-01-01', remark: 'Burner set arrived' },
+    });
   });
 
   test('quotation list and detail show the customer approval status', async ({ page }) => {
