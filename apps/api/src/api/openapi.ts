@@ -408,6 +408,80 @@ const requestBodies = {
       },
     },
   },
+  tatSettingsBody: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          required: [
+            'appointmentGreen',
+            'jobGreen',
+            'jobAmber',
+            'holdGreen',
+            'backdateFlagDays',
+            'daysOff',
+            'holidays',
+          ],
+          properties: {
+            appointmentGreen: { type: 'integer', minimum: 0, maximum: 60 },
+            jobGreen: { type: 'integer', minimum: 0, maximum: 60 },
+            jobAmber: { type: 'integer', minimum: 0, maximum: 60 },
+            holdGreen: { type: 'integer', minimum: 0, maximum: 60 },
+            backdateFlagDays: { type: 'integer', minimum: 0, maximum: 60 },
+            daysOff: {
+              type: 'array',
+              maxItems: 7,
+              items: { type: 'integer', minimum: 0, maximum: 6 },
+            },
+            holidays: {
+              type: 'array',
+              maxItems: 200,
+              items: {
+                type: 'object',
+                required: ['name', 'from', 'to'],
+                properties: {
+                  name: { type: 'string', minLength: 1, maxLength: 120 },
+                  from: { type: 'string', format: 'date' },
+                  to: { type: 'string', format: 'date' },
+                },
+                additionalProperties: false,
+              },
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+  },
+  tatMigratedBody: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: {
+          type: 'object',
+          required: ['selections'],
+          properties: {
+            selections: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 20,
+              items: {
+                type: 'object',
+                required: ['finalisedOn'],
+                properties: {
+                  finalisedOn: { type: 'string', format: 'date' },
+                  olderThanDays: { type: 'integer', minimum: 1, maximum: 2000 },
+                },
+                additionalProperties: false,
+              },
+            },
+          },
+          additionalProperties: false,
+        },
+      },
+    },
+  },
   walkInSettingsBody: {
     required: true,
     content: {
@@ -1371,6 +1445,15 @@ export function createOpenApiDocument(routes: RouteDefinition[]) {
               enum: ['Phone', 'Email', 'WhatsApp', 'In person', 'Other'],
             },
             approvalNotes: { type: 'string', minLength: 1, maxLength: 2000 },
+            pendingExit: {
+              type: 'object',
+              required: ['date', 'remark'],
+              properties: {
+                date: { type: 'string', format: 'date' },
+                remark: { type: 'string', minLength: 1, maxLength: 1000 },
+              },
+              additionalProperties: false,
+            },
             jobFinalStatus: {
               type: 'string',
               enum: [

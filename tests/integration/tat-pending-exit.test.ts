@@ -83,7 +83,10 @@ test(
       const after = await jobs.detail(job.id);
       assert.equal(after.jobCard.jobFinalStatus, 'WIP');
       assert.match(after.jobCard.serviceRendered ?? '', /^Checked the burner\./);
-      assert.match(after.jobCard.serviceRendered ?? '', /Spare received \d+ \w+ \d{4}: Burner set fitted \(Latif,/);
+      assert.match(
+        after.jobCard.serviceRendered ?? '',
+        /Spare received \d+ \w+ \d{4}: Burner set fitted \(Latif,/,
+      );
       const events = await pool.query(
         'SELECT from_status, to_status, remark, event_date::text AS d, paused_on::text AS p FROM service_job_card_tat_events WHERE job_card_id = $1',
         [job.id],

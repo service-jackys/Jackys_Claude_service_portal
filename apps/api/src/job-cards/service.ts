@@ -101,6 +101,7 @@ import {
   saveWalkInSettings,
 } from '../../../../packages/db/src/walk-in-settings.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { createTatAdmin } from './tat-admin.js';
 import {
   appendServiceRendered,
   insertPendingExit,
@@ -2352,7 +2353,9 @@ export function createServiceJobCardService(pool: Pool) {
     });
   }
 
+  const tat = createTatAdmin(pool);
   return {
+    tat,
     list,
     exportXlsx,
     create,

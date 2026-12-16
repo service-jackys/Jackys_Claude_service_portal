@@ -55,7 +55,11 @@ export function expandHolidayRange(from: string, to?: string | null): string[] {
   return out;
 }
 
-export function isWorkingDay(day: number, calendar: TatCalendar, holidaySet?: Set<string>): boolean {
+export function isWorkingDay(
+  day: number,
+  calendar: TatCalendar,
+  holidaySet?: Set<string>,
+): boolean {
   // 1970-01-01 (day 0) was a Thursday (4).
   const weekday = (((day + 4) % 7) + 7) % 7;
   if (calendar.daysOff.includes(weekday)) return false;

@@ -163,6 +163,82 @@ export function createServiceJobCardHandlers(
         }
       },
     ],
+    tatSettings: [
+      requirePermission('service_job_card.read'),
+      async (_request, response, next) => {
+        try {
+          response.setHeader('Cache-Control', 'no-store');
+          response.json(await service.tat.settings());
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    tatSettingsSave: [
+      requirePermission('admin.users'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json(await service.tat.saveSettings(request.body, auth.profileId));
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    tatMigratedGroups: [
+      requirePermission('admin.users'),
+      async (_request, response, next) => {
+        try {
+          response.setHeader('Cache-Control', 'no-store');
+          response.json(await service.tat.migratedGroups());
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    tatMigratedPreview: [
+      requirePermission('admin.users'),
+      async (request, response, next) => {
+        try {
+          response.json(await service.tat.migratedPreview(request.body));
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    tatMigratedApply: [
+      requirePermission('admin.users'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json(await service.tat.migratedApply(request.body, auth.profileId));
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    tatMigratedUndo: [
+      requirePermission('admin.users'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json(await service.tat.migratedApply(request.body, auth.profileId, true));
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    tatAudit: [
+      requirePermission('admin.users'),
+      async (_request, response, next) => {
+        try {
+          response.setHeader('Cache-Control', 'no-store');
+          response.json(await service.tat.audit());
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
     walkInSettings: [
       requirePermission('service_job_card.write'),
       async (_request, response, next) => {
