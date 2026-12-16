@@ -823,14 +823,14 @@ test.describe('customer approval workflow', () => {
 
     await page.locator('#jceJobFinalStatus').selectOption('WIP');
     await page.locator('#jobCardContentForm').getByRole('button', { name: /Save/ }).click();
-    const dialog = page.locator('dialog[open].pw-dialog');
+    const dialog = page.locator('dialog[open].tm-dlg');
     await expect(dialog).toBeVisible();
-    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await dialog.getByRole('button', { name: /Save and continue/ }).click();
     await expect(dialog.locator('#peError')).toHaveText('Enter a remark.');
     expect(patched).toBeNull();
 
     await dialog.locator('#peRemark').fill('Mail from the principal');
-    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await dialog.getByRole('button', { name: /Save and continue/ }).click();
     await expect(dialog.locator('#peError')).toHaveText('Choose how the customer approved.');
     expect(patched).toBeNull();
 
@@ -840,7 +840,7 @@ test.describe('customer approval workflow', () => {
       mimeType: 'text/plain',
       buffer: Buffer.from('approved'),
     });
-    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await dialog.getByRole('button', { name: /Save and continue/ }).click();
     await expect.poll(() => patched).not.toBeNull();
     expect(patched).toMatchObject({
       jobFinalStatus: 'WIP',
@@ -904,15 +904,15 @@ test.describe('customer approval workflow', () => {
     await page.getByRole('button', { name: 'JBC-2026-00812' }).click();
     await page.locator('#jceJobFinalStatus').selectOption('WIP');
     await page.locator('#jobCardContentForm').getByRole('button', { name: /Save/ }).click();
-    const dialog = page.locator('dialog[open].pw-dialog');
+    const dialog = page.locator('dialog[open].tm-dlg');
     await expect(dialog).toContainText('Spare parts received');
     await expect(dialog.locator('#caMethod')).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Day it went on hold' }).click();
+    await dialog.getByRole('button', { name: /Pause start/ }).click();
     await expect(dialog.locator('#peDate')).toHaveValue('2020-01-01');
-    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await dialog.getByRole('button', { name: /Save and continue/ }).click();
     await expect(dialog.locator('#peError')).toHaveText('Enter a remark.');
     await dialog.locator('#peRemark').fill('Burner set arrived');
-    await dialog.getByRole('button', { name: /Confirm/ }).click();
+    await dialog.getByRole('button', { name: /Save and continue/ }).click();
     await expect.poll(() => patched).not.toBeNull();
     expect(patched).toMatchObject({
       jobFinalStatus: 'WIP',
