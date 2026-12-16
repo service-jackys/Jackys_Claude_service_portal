@@ -714,13 +714,14 @@ export async function insertServiceJobCardHistory(
   changedBy: string | null,
   reason: string | undefined,
   requestId: string,
-): Promise<void> {
-  await client.query(
+): Promise<string> {
+  const result = await client.query<{ id: string }>(
     `INSERT INTO service_job_card_status_history
        (job_card_id, from_status, to_status, changed_by, reason, request_id)
-     VALUES ($1, $2, $3, $4, $5, $6)`,
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id::text AS id`,
     [jobCardId, fromStatus, toStatus, changedBy, reason ?? null, requestId],
   );
+  return result.rows[0]!.id;
 }
 
 export async function listServiceJobCardHistory(

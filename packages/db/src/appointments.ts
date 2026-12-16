@@ -220,10 +220,23 @@ export async function updateAppointmentSchedule(
   appointmentDate: string,
   profileId: string,
 ): Promise<AppointmentRecord | null> {
+  const before = await client.query<{ date: string }>(
+    'SELECT appointment_date::text AS date FROM appointments WHERE id = $1 FOR UPDATE',
+    [id],
+  );
   const result = await client.query<AppointmentRecord>(
     `UPDATE appointments SET appointment_date = $2, updated_by = $3, updated_at = now() WHERE id = $1 RETURNING ${columns}, NULL::text AS "complaintReference"`,
     [id, appointmentDate, profileId],
   );
+  // Keep the earlier visit date (TAT restarts from the new one; mod #399).
+  const previous = before.rows[0]?.date;
+  if (result.rows[0] && previous && previous !== appointmentDate) {
+    await client.query(
+      `INSERT INTO appointment_visit_dates (appointment_id, previous_date, new_date, changed_by)
+       VALUES ($1, $2, $3, $4)`,
+      [id, previous, appointmentDate, profileId],
+    );
+  }
   return result.rows[0] ?? null;
 }
 

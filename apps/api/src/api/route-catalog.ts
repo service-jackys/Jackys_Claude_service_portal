@@ -149,6 +149,8 @@ export type RouteDefinition = {
     | 'walkInVisitCreate'
     | 'walkInSerialCheck'
     | 'walkInSettingsBody'
+    | 'tatSettingsBody'
+    | 'tatMigratedBody'
     | 'userNoteBody'
     | 'serviceJobCardUpdate'
     | 'serviceJobCardStatus'
@@ -730,6 +732,34 @@ export function createRouteCatalog(
             providerUnavailable(response),
         ],
         walkInSerialCheck: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatSettings: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatSettingsSave: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatMigratedGroups: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatMigratedPreview: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatMigratedApply: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatMigratedUndo: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        tatAudit: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
@@ -2927,6 +2957,80 @@ export function createRouteCatalog(
         requestBody: 'walkInSerialCheck' as const,
         responses: [200, 400, 401, 403, 500],
         handlers: serviceJobCardHandlers.walkInSerialCheck,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/job-cards/tat/settings',
+        operationId: 'getTatSettings',
+        tags: ['Service Job Cards'],
+        summary: 'TAT settings: targets, days off and public holidays',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatSettings,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/job-cards/tat/settings',
+        operationId: 'saveTatSettings',
+        tags: ['Service Job Cards'],
+        summary: 'Change the TAT settings (administrators only)',
+        security: 'bearerAuth' as const,
+        requestBody: 'tatSettingsBody' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatSettingsSave,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/job-cards/tat/migrated/groups',
+        operationId: 'getTatMigratedGroups',
+        tags: ['Service Job Cards'],
+        summary: 'Days when many old jobs were finalised together (suggestions for Mark migrated jobs)',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatMigratedGroups,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/job-cards/tat/migrated/preview',
+        operationId: 'previewTatMigrated',
+        tags: ['Service Job Cards'],
+        summary: 'Preview marking jobs as migrated and the effect on the 30-day average',
+        security: 'bearerAuth' as const,
+        requestBody: 'tatMigratedBody' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatMigratedPreview,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/job-cards/tat/migrated/apply',
+        operationId: 'applyTatMigrated',
+        tags: ['Service Job Cards'],
+        summary: 'Mark the selected jobs as migrated (administrators only)',
+        security: 'bearerAuth' as const,
+        requestBody: 'tatMigratedBody' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatMigratedApply,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/job-cards/tat/migrated/undo',
+        operationId: 'undoTatMigrated',
+        tags: ['Service Job Cards'],
+        summary: 'Remove the migrated mark from the selected jobs (administrators only)',
+        security: 'bearerAuth' as const,
+        requestBody: 'tatMigratedBody' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatMigratedUndo,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/job-cards/tat/audit',
+        operationId: 'getTatAudit',
+        tags: ['Service Job Cards'],
+        summary: 'Dates typed several days back when a job left a pending status',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: serviceJobCardHandlers.tatAudit,
       },
       {
         method: 'get' as const,

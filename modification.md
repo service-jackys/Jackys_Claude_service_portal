@@ -5205,6 +5205,25 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #399 — Turnaround time (TAT) on working days: engine, status-change question, Admin tools (part 1 of 2)
+
+- **Date:** 2026-12-16
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate, adds 125), restart the API, hard-refresh.
+- **Scope:** Job cards (status change), Admin > Masters > TAT, reschedule history. The Dashboard tiles, the On hold board and the report columns follow in part 2; until then the Dashboard and the Excel report still show the old TAT.
+
+**What changed:**
+1. **TAT engine.** One clock per job, working days only (Sundays and the public holidays in Admin are skipped). Only time in WIP counts. Spare pending and Customer approval pending pause the clock (counted separately as days on hold); BER, Rejected, Repair Completed and Cancelled stop it. Scheduled jobs start at the appointment visit date, walk-ins at job card creation; a reschedule restarts the clock.
+2. **Question when a job leaves a pending status.** Moving a job out of Spare pending or Customer approval pending now asks for the date it really happened (from the day it went on hold up to today; quick buttons Today, Yesterday, Day it went on hold) and a required remark. The Customer approval to WIP case also asks how the customer approved, as before. The date, remark and who entered it are saved as history, and a line is added under Service rendered. Moving between the two pending statuses asks nothing. The server refuses the change without a date and remark.
+3. **Admin > Masters > TAT.** Targets (appointments green up to 3 days; job cards green up to 3, amber up to 5, red above; on hold green up to 5), the weekdays and public holidays that never count (UAE National Day 2 to 3 Dec 2026 and New Year 1 Jan 2027 are pre-loaded), **Mark migrated jobs** (choose the bulk days, preview the effect on the 30-day average, apply, or remove the mark) and a list of dates typed 3 or more days back.
+4. **Reschedule history.** Every reschedule keeps the earlier visit date (migration 125 table appointment_visit_dates).
+5. Migration 125 also adds the migrated flag on job cards and the TAT events table.
+
+**Not changed yet:** the Dashboard Average TAT, Late cases and the Excel TAT column (part 2).
+
+**Files.** packages/db (tat-engine.ts, tat.ts, appointments.ts, job-cards.ts, migrations/125_tat_working_days.sql), packages/contracts, apps/api/src (job-cards/service.ts, tat-admin.ts, routes.ts; api/route-catalog.ts, openapi.ts), apps/web/src (app.js, index.html), tests (unit/tat-engine, integration/tat-pending-exit, tat-admin, customer-approval-flow; e2e/phase5-records), modification.md.
+
+**Needs you:** pull, run the migration, restart the API, hard-refresh. Open Admin > Masters > TAT, tick the two bulk days (19 Nov and 14 Dec), press Preview and check the numbers before Mark as migrated.
+
 ## Modification #398 — Out Warranty note keeps its italic when the email is copied
 
 - **Date:** 2026-12-15
