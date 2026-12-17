@@ -7582,6 +7582,21 @@
         font-weight: 600;
         vertical-align: middle;
       }
+      /* In a narrow column the label, its (i) tooltip and the full 'auto-filled' badge do not fit on one line
+         (Model no. (item code) is the longest). The badge then wrapped to a second line, which made that label
+         row taller and pushed its box lower than the neighbouring boxes. The field measures its own width and,
+         when it is narrow, shows the badge as a small tick, so every label row stays one line high. */
+      .field-grid > .sm-autofilled,
+      .form-grid > .sm-autofilled {
+        container-type: inline-size;
+      }
+      @container (max-width: 255px) {
+        .sm-autofilled > label::after {
+          content: '\2713';
+          margin-left: 6px;
+          padding: 1px 6px;
+        }
+      }
       .tooltip[data-kind='found'] .tooltip-icon {
         background: #166534;
       }
