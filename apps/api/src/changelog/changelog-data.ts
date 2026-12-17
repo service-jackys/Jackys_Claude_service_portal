@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 401,
+    "title": "Model no. (item code) and Purchase date boxes no longer drop lower than their neighbours",
+    "area": "Stock & masters",
+    "date": "2026-12-17",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "every form that shows the green \"auto-filled\" badge on a label or the \"warranty days left\" pill (Service job card Product step, walk-in job card, new request, quotation, inspection, Delivery + Installation New job).",
+    "changes": [
+      "What changed:",
+      "Not changed:: font sizes, colours, the (i) tooltip text, and the layout of every other field."
+    ],
+    "needsYou": "pull, hard-refresh, open Create service job card from a completed appointment and check that Item description, Model no. and Brand line up. Try a smaller browser window or a higher Windows display scale to see the tick badge.",
+    "migrations": [],
+    "files": "apps/web/src/index.html"
+  },
+  {
     "id": 400,
     "title": "Turnaround time on the Dashboard: On hold board, Turnaround by stage, Excel report (part 2 of 2)",
     "area": "Portal look & feel",

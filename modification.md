@@ -5205,6 +5205,24 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #401 — Model no. (item code) and Purchase date boxes no longer drop lower than their neighbours
+
+- **Date:** 2026-12-17
+- **Status:** Code complete — pull, hard-refresh (front end only, no migration, no API restart).
+- **Scope:** every form that shows the green "auto-filled" badge on a label or the "warranty days left" pill (Service job card Product step, walk-in job card, new request, quotation, inspection, Delivery + Installation New job).
+
+**What changed:**
+1. **The cause.** In a narrow column the label "Model no. (item code)", its (i) tooltip and the "auto-filled" badge do not fit on one line. The badge wrapped to a second line, so that label row became taller and the Model no. box sat lower than Item description and Brand.
+2. **The fix.** Each field that carries the badge now measures its own width. When the column is narrow (about 255 px or less) the badge shows as a small green tick instead of the words, so every label row stays one line high and the boxes line up. In a wide column nothing changes: the full "auto-filled" badge shows as before.
+
+3. **Purchase date.** The green "364 warranty days left" pill sat inside the Purchase date label; once a date was entered it wrapped to a second line and pushed the date box lower than Serial number. The pill now sits under the date box (like the "Default for this group" hint under Service type), so the label row never changes height.
+
+**Not changed:** font sizes, colours, the (i) tooltip text, and the layout of every other field.
+
+**Files.** apps/web/src/index.html
+
+**Needs you:** pull, hard-refresh, open Create service job card from a completed appointment and check that Item description, Model no. and Brand line up. Try a smaller browser window or a higher Windows display scale to see the tick badge.
+
 ## Modification #400 — Turnaround time on the Dashboard: On hold board, Turnaround by stage, Excel report (part 2 of 2)
 
 - **Date:** 2026-12-16
