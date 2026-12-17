@@ -2211,7 +2211,7 @@
         <div class="field"><label for="${prefix}SubGroup">Sub group</label><input type="text" id="${prefix}SubGroup" maxlength="120"></div>
         <div class="field" id="${prefix}ServiceTypeField"><label for="${prefix}ServiceType">Service type (required) ${tipHtml(`Decides the automatic service charge from the Rate card, with the warranty status. It comes from the model master. For a new model choose it here: the job still saves, and Admin or Service Head verify it later.`)}</label><select id="${prefix}ServiceType"><option value="">Select&hellip;</option>${SERVICE_TYPE_OPTIONS.map((t) => `<option value="${t}">${t}</option>`).join('')}</select><small class="st-field-note" id="${prefix}ServiceTypeNote"></small></div>
         <div class="field"><label for="${prefix}SerialNo">Serial number</label><input type="text" id="${prefix}SerialNo" maxlength="120"></div>
-        <div class="field"><label for="${prefix}PurchaseDate">Purchase date <span class="warranty-pill" id="${prefix}WarrantyDaysPill" hidden></span></label><input type="date" id="${prefix}PurchaseDate"></div>
+        <div class="field"><label for="${prefix}PurchaseDate">Purchase date</label><input type="date" id="${prefix}PurchaseDate"><span class="warranty-pill" id="${prefix}WarrantyDaysPill" hidden></span></div>
         <input type="hidden" id="${prefix}ItemCode">
         <div class="field"><label for="${prefix}WarrantyStatus">Warranty status</label><input type="text" id="${prefix}WarrantyStatus" maxlength="50"></div>
       </div>

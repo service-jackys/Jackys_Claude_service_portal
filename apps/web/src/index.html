@@ -10905,6 +10905,12 @@
       .warranty-pill[hidden] {
         display: none;
       }
+      /* The days-left pill sits under the date box (like the 'Default for this group' hint), not after the label:
+         in the label it wrapped to a second line once a date was entered and pushed the date box lower. */
+      .field > .warranty-pill {
+        justify-self: start;
+        margin-left: 0;
+      }
       .detail-actions[hidden] {
         display: none;
       }

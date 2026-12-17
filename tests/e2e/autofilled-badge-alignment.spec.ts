@@ -26,3 +26,41 @@ test('auto-filled badge never makes a label row taller, so the boxes line up', a
     expect(new Set(tops).size, `boxes line up at a column width of ${width}px`).toBe(1);
   }
 });
+
+// The "NNN warranty days left" pill used to sit inside the Purchase date label; once a date was entered it
+// wrapped to a second line and pushed the date box lower than Serial number. It now sits under the box.
+test('warranty days pill never pushes the Purchase date box lower than Serial number', async ({
+  page,
+}) => {
+  await page.goto('/portal/');
+  for (const width of [200, 248, 300, 400]) {
+    const tops = await page.evaluate((w) => {
+      document.getElementById('pill-fixture')?.remove();
+      const field = (id: string) =>
+        (document.getElementById(id) as HTMLElement)
+          .closest('.field')!
+          .cloneNode(true) as HTMLElement;
+      const serial = field('jccSerialNo');
+      const purchase = field('jccPurchaseDate');
+      purchase.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      serial.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+      const pill = purchase.querySelector('.warranty-pill') as HTMLElement;
+      pill.hidden = false;
+      pill.textContent = '364 warranty days left';
+      const box = document.createElement('div');
+      box.id = 'pill-fixture';
+      box.style.cssText = 'position:absolute;left:0;top:0;background:#fff;padding:14px';
+      const grid = document.createElement('div');
+      grid.className = 'field-grid';
+      grid.style.gridTemplateColumns = `repeat(2,${w}px)`;
+      grid.append(serial, purchase);
+      box.append(grid);
+      document.body.appendChild(box);
+      return [...grid.querySelectorAll('input')].map((i) =>
+        Math.round(i.getBoundingClientRect().top),
+      );
+    }, width);
+    expect(tops).toHaveLength(2);
+    expect(new Set(tops).size, `boxes line up at a column width of ${width}px`).toBe(1);
+  }
+});
