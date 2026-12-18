@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 405,
+    "title": "Petty cash for the service center",
+    "area": "General",
+    "date": "2026-12-18",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "There was no petty cash record. Staff buy spare parts with their own money and are reimbursed later on a paper voucher. Management will give the service center a float (AED 2,000 or 3,000, not confirmed), and the service center reports its spending at month end.",
+    "changes": [
+      "What changed:",
+      "Assumptions taken (tell me if any should change):: page is under Records; five default categories (Spare parts, Tools and consumables, Fuel and parking, Courier and transport, Other); float amount is an Admin setting; A/c. Head names are…",
+      "Data / API: Migration 128 (petty_cash_settings, categories, vouchers, expenses, files, five permissions), additive only. Routes under /api/petty-cash; receipt downloads use signed links.",
+      "Tests: tests/integration/petty-cash.test.ts and tests/e2e/petty-cash.spec.ts, passing."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 404,
     "title": "Annual leave planner for the service center staff",
     "area": "General",

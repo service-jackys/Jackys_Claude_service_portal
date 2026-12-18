@@ -5205,6 +5205,32 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #405 — Petty cash for the service center
+
+- **Date:** 2026-12-18
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate, migration 128), restart the API, hard-refresh, give the new permissions to the roles, then in Admin > Masters > Petty cash set the float, custodian and categories.
+- **Scope:** New page Records > Petty cash and a new tab Admin > Masters > Petty cash. Mockup "Petty cash mockup" approved 18 Dec (Option B cards with Option A as a Table view).
+
+**Why.** There was no petty cash record. Staff buy spare parts with their own money and are reimbursed later on a paper voucher. Management will give the service center a float (AED 2,000 or 3,000, not confirmed), and the service center reports its spending at month end.
+
+**What changed:**
+
+1. **Expenses with proof.** Every expense needs its invoice or receipt attached (PDF or photo). If the bill has a supplier TRN it is entered (15 digits). With a TRN the 5% input VAT is worked out (total / 21); with no TRN the entry shows "No TRN, no VAT claim".
+2. **Two ways to pay.** From the float, or from the staff member's own money (name required). Own-money entries are listed as owed to staff until the voucher is released.
+3. **Cards home (Option B).** Cash in hand, a to-do strip, filter chips (All, Float, Own money, Missing receipt), the expense cards and the voucher progress. A Table view switch shows the same month as a table with the totals tiles.
+4. **Add expense in 3 steps.** Receipt, what was bought, who paid. Save stays off until all three are done. An expense above the largest single expense (default AED 500) needs a note for Management.
+5. **One monthly voucher (PCV-YYYY-MM).** Draft, Submitted, Checked (Dept. Head), Approved (Management), Released (Accounts). Submit needs every entry to have a receipt and the counted cash entered (with a reason if it differs from the book). Entries lock on submit; an approver can reopen with a reason. The signed scan can be uploaded.
+6. **Voucher print** in the same style as the quote and job card prints: Jacky's header, details, expense table with DHS and FILS, total in words, settlement, the four signature lines (Dept. Head, Receiver, Accounts, Management), the For Accounts Use Only box with A/c. Head, Dept., Amount and stamp, then the attached invoice images.
+7. **Admin settings.** Float, low cash alert, custodian, largest single expense, and the categories with their A/c. Head (names to be given by Accounts).
+8. **Download .xlsx** of the month.
+9. **Five new permissions** (all given to Admin): petty_cash.read, .write (custodian), .check (Dept. Head), .approve (Management and Accounts steps), .manage (settings).
+
+**Assumptions taken (tell me if any should change):** page is under Records; five default categories (Spare parts, Tools and consumables, Fuel and parking, Courier and transport, Other); float amount is an Admin setting; A/c. Head names are blank until Accounts gives them.
+
+**Data / API.** Migration 128 (petty_cash_settings, categories, vouchers, expenses, files, five permissions), additive only. Routes under /api/petty-cash; receipt downloads use signed links.
+
+**Tests.** tests/integration/petty-cash.test.ts and tests/e2e/petty-cash.spec.ts, passing.
+
 ## Modification #404 — Annual leave planner for the service center staff
 
 - **Date:** 2026-12-18
