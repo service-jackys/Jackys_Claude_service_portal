@@ -7,14 +7,21 @@ import {
   roiImportSchema,
   roiReportLogSchema,
   roiSettingsSchema,
+  roiTaskLinkSchema,
   roiTaskListQuerySchema,
+  roiTaskSimilarQuerySchema,
   roiTaskPatchSchema,
   roiTaskWriteSchema,
 } from '../../../../packages/contracts/src/index.js';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
+  assignRoiTask,
   deleteRoiTask,
+  deleteRoiTaskLink,
   findRoiTask,
+  findRoiTaskLink,
+  insertRoiTaskLink,
+  listLinkableRoiTasks,
   importRoiTasks,
   insertRoiReport,
   findRoiLinkedRecord,
@@ -46,6 +53,68 @@ export class RoiServiceError extends Error {
 
 type RoiTaskWriteRecord = Parameters<typeof insertRoiTask>[2]['record'];
 const isAdmin = (auth: ApplicationAuth) => auth.permissions.includes('*');
+
+// Who may link a task (modification #402): an administrator any task; everyone else only a task
+// they created and that is assigned to them.
+const canLinkTask = (
+  auth: ApplicationAuth,
+  task: { ownerProfileId: string; createdByProfileId: string | null },
+) =>
+  isAdmin(auth) ||
+  (task.ownerProfileId === auth.profileId && task.createdByProfileId === auth.profileId);
+
+const SIMILAR_STOP = new Set([
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'that',
+  'this',
+  'are',
+  'has',
+  'have',
+  'not',
+  'all',
+  'new',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'by',
+  'or',
+  'is',
+  'be',
+  'as',
+  'an',
+  'it',
+  'its',
+  'into',
+  'than',
+  'then',
+  'when',
+  'will',
+  'shall',
+  'task',
+  'issue',
+  'work',
+  'related',
+  'relative',
+]);
+
+// Words of a title that carry meaning: 3+ letters, or a 2-letter code typed in capitals (DN, PO).
+export function similarWords(title: string): string[] {
+  const words = title.match(/[A-Za-z0-9]+/g) ?? [];
+  const out = new Map<string, string>();
+  for (const word of words) {
+    const key = word.toLowerCase();
+    if (SIMILAR_STOP.has(key)) continue;
+    if (word.length < 2 || (word.length === 2 && word !== word.toUpperCase())) continue;
+    if (!out.has(key)) out.set(key, word);
+  }
+  return [...out.values()];
+}
 
 export type UploadedSheet = { originalname: string; size: number; buffer: Buffer };
 export const MAX_ROI_IMPORT_BYTES = 8 * 1024 * 1024;
@@ -192,7 +261,11 @@ export function createRoiService(pool: Pool) {
           throw new RoiServiceError('forbidden', 'You cannot open that record.');
         record = { type: data.recordType, id: data.recordId, label: found.label };
       }
-      const id = await insertRoiTask(client, owner, { ...data, record });
+      const id = await insertRoiTask(client, owner, {
+        ...data,
+        record,
+        createdByProfileId: auth.profileId,
+      });
       return (await findRoiTask(client, id))!;
     });
   }
@@ -221,6 +294,116 @@ export function createRoiService(pool: Pool) {
       }
       await updateRoiTask(client, id, patch, current);
       return (await findRoiTask(client, id))!;
+    });
+  }
+
+  // ---- links between tasks (modification #402) ----------------------------------------------
+  async function linkable(auth: ApplicationAuth, id: string) {
+    return withTransaction(pool, async (client) => {
+      const task = await findRoiTask(client, id);
+      if (!task || !canLinkTask(auth, task))
+        throw new RoiServiceError('forbidden', 'You can only link tasks you created and own.');
+      return listLinkableRoiTasks(client, id, isAdmin(auth) ? null : auth.profileId);
+    });
+  }
+
+  async function similar(auth: ApplicationAuth, input: unknown) {
+    const query = roiTaskSimilarQuerySchema.parse(input);
+    if ((query.recordType === undefined) !== (query.recordId === undefined))
+      throw new RoiServiceError('invalid', 'Pick the record type and the record together.');
+    const words = similarWords(query.title);
+    const tasks = await withClient((client) =>
+      listRoiTasks(client, { owner: isAdmin(auth) ? null : auth.profileId }),
+    );
+    const found: Array<{ task: (typeof tasks)[number]; matched: string[]; sameRecord: boolean }> =
+      [];
+    for (const task of tasks) {
+      if (task.archivedAt || task.status === 'completed') continue;
+      const haystack = new Set(similarWords(task.title).map((w) => w.toLowerCase()));
+      const matched = words.filter((w) => haystack.has(w.toLowerCase()));
+      const sameRecord =
+        !!query.recordType &&
+        task.recordType === query.recordType &&
+        task.recordId === query.recordId;
+      if (matched.length >= 2 || sameRecord) found.push({ task, matched, sameRecord });
+    }
+    found.sort((a, b) => b.matched.length - a.matched.length);
+    return found.slice(0, 5).map((f) => ({
+      id: f.task.id,
+      title: f.task.title,
+      ownerName: f.task.ownerName,
+      status: f.task.status,
+      matched: f.matched,
+      sameRecord: f.sameRecord,
+      linkable: canLinkTask(auth, f.task),
+    }));
+  }
+
+  async function link(
+    auth: ApplicationAuth,
+    id: string,
+    input: unknown,
+    requestId: string = randomUUID(),
+  ) {
+    const data = roiTaskLinkSchema.parse(input);
+    if (data.targetId === id) throw new RoiServiceError('invalid', 'A task cannot link to itself.');
+    return withTransaction(pool, async (client) => {
+      const first = await findRoiTask(client, id, true);
+      const second = await findRoiTask(client, data.targetId, true);
+      if (!first || !second) throw new RoiServiceError('not-found', 'The task was not found.');
+      if (!canLinkTask(auth, first) || !canLinkTask(auth, second))
+        throw new RoiServiceError('forbidden', 'You can only link tasks you created and own.');
+      if (data.assignToProfileId !== undefined) {
+        if (!isAdmin(auth))
+          throw new RoiServiceError('forbidden', 'Only administrators can assign the linked task.');
+        const exists = await client.query('SELECT 1 FROM profiles WHERE id = $1 AND active', [
+          data.assignToProfileId,
+        ]);
+        if (!exists.rowCount) throw new RoiServiceError('not-found', 'That user was not found.');
+      }
+      if (!(await insertRoiTaskLink(client, id, data.targetId, auth.profileId)))
+        throw new RoiServiceError('invalid', 'These tasks are already linked.');
+      if (data.assignToProfileId !== undefined)
+        await assignRoiTask(client, data.targetId, data.assignToProfileId, auth.profileId);
+      await insertAuditEvent(client, {
+        actorProfileId: auth.profileId,
+        action: 'roi.task_linked',
+        targetType: 'roi_task',
+        targetId: id,
+        metadata: { other: data.targetId, assignedTo: data.assignToProfileId ?? null },
+        requestId,
+      });
+      return {
+        task: (await findRoiTask(client, id))!,
+        other: (await findRoiTask(client, data.targetId))!,
+      };
+    });
+  }
+
+  async function unlink(
+    auth: ApplicationAuth,
+    id: string,
+    otherId: string,
+    requestId: string = randomUUID(),
+  ) {
+    return withTransaction(pool, async (client) => {
+      const existing = await findRoiTaskLink(client, id, otherId);
+      if (!existing) throw new RoiServiceError('not-found', 'These tasks are not linked.');
+      // Only whoever made the link, or an administrator, can remove it.
+      if (!isAdmin(auth) && existing.linkedBy !== auth.profileId)
+        throw new RoiServiceError(
+          'forbidden',
+          'Only the person who linked them, or an administrator, can unlink.',
+        );
+      await deleteRoiTaskLink(client, id, otherId);
+      await insertAuditEvent(client, {
+        actorProfileId: auth.profileId,
+        action: 'roi.task_unlinked',
+        targetType: 'roi_task',
+        targetId: id,
+        metadata: { other: otherId },
+        requestId,
+      });
     });
   }
 
@@ -381,6 +564,10 @@ export function createRoiService(pool: Pool) {
     create,
     update,
     remove,
+    linkable,
+    similar,
+    link,
+    unlink,
     settings,
     saveSettings,
     logReport,

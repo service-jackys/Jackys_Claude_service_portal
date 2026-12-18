@@ -14892,12 +14892,308 @@
         width: 26%;
       }
       .tk-group:not(.tk-g-archive) .tk-table th:nth-child(8) {
-        width: 48px;
+        width: 84px;
       }
       .tk-c-act {
         width: 1%;
         white-space: nowrap;
         text-align: right;
+      }
+      /* Linked tasks (modification #402): violet marks that two tasks are related. */
+      .tk-ldot {
+        flex: none;
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #6d4fd6;
+      }
+      .tk-lchip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        max-width: 100%;
+        margin-top: 0.2rem;
+        padding: 0.12rem 0.55rem;
+        border-radius: 999px;
+        background: #e8e0ff;
+        color: #4b2fb0;
+        font-size: 0.74rem;
+        font-weight: 600;
+        line-height: 1.4;
+        vertical-align: middle;
+      }
+      .tk-c-title .tk-lchip {
+        display: flex;
+        width: max-content;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .tk-lchip-sm {
+        margin-top: 0;
+        margin-left: 0.4rem;
+      }
+      .tk-assigned {
+        display: block;
+        margin-top: 0.15rem;
+        color: var(--muted);
+        font-size: 0.74rem;
+        font-style: italic;
+      }
+      .tk-card-link {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.25rem 0.5rem;
+        margin-top: 0.4rem;
+      }
+      .tk-card-link .tk-lchip-sm {
+        margin-left: 0;
+      }
+      .tk-bar-linked::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        right: 6px;
+        width: 8px;
+        height: 8px;
+        margin-top: -4px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 2px #6d4fd6;
+      }
+      .tk-linkbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1.4rem;
+        margin: 0 0 0.75rem;
+        font-size: 0.86rem;
+      }
+      .tk-sw {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        cursor: pointer;
+        color: var(--navy);
+      }
+      .tk-sw input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .tk-sw-track {
+        position: relative;
+        width: 34px;
+        height: 20px;
+        border-radius: 10px;
+        background: #aab8c8;
+        transition: background 0.15s ease;
+      }
+      .tk-sw-track::after {
+        content: '';
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        transition: transform 0.15s ease;
+      }
+      .tk-sw input:checked + .tk-sw-track {
+        background: #4b2fb0;
+      }
+      .tk-sw input:checked + .tk-sw-track::after {
+        transform: translateX(14px);
+      }
+      .tk-sw input:focus-visible + .tk-sw-track {
+        outline: 2px solid #4b2fb0;
+        outline-offset: 2px;
+      }
+      .tk-linkcount {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      .tk-linkbtn.tk-on {
+        opacity: 1;
+        border-color: #cdbff5;
+        background: #e8e0ff;
+        color: #4b2fb0;
+      }
+      .tk-lgroup td {
+        padding: 0.5rem 0.6rem;
+        border-top: 2px solid #cdbff5;
+        border-bottom: 1px solid #cdbff5;
+        background: #e4dcff;
+      }
+      .tk-lgroup td,
+      .tk-row:hover.tk-lgroup td {
+        background: #e4dcff;
+      }
+      .tk-lgroup td > * {
+        vertical-align: middle;
+      }
+      .tk-lg-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        color: #3b2394;
+        font-size: 0.86rem;
+        font-weight: 700;
+      }
+      .tk-lg-by {
+        margin-left: 0.9rem;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+      .tk-lg-edit {
+        float: right;
+        min-height: 30px;
+        padding: 0 0.8rem;
+        border: 1px solid #b8a8f0;
+        border-radius: 8px;
+        background: #fff;
+        color: #3b2394;
+        font-size: 0.8rem;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .tk-lrow td {
+        background: #f6f2ff;
+        border-bottom-color: #ddd3f7;
+      }
+      .tk-row.tk-lrow:hover td {
+        background: #efe9ff;
+      }
+      .tk-lrow td:first-child {
+        box-shadow: inset 4px 0 0 #8c74e6;
+      }
+      .tk-linkrow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.4rem 0.6rem;
+      }
+      .tk-linkrow .tk-lchip {
+        margin-top: 0;
+      }
+      .tk-similar {
+        margin: 0 0 1rem;
+        padding: 0.75rem 0.9rem;
+        border: 1px solid #cdbff5;
+        border-radius: 12px;
+        background: #f6f2ff;
+      }
+      .tk-sim-head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.5rem;
+        color: #3b2394;
+        font-size: 0.88rem;
+      }
+      .tk-sim-item,
+      .tk-lk-now {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 0.5rem 0;
+        border-top: 1px solid #ddd3f7;
+      }
+      .tk-sim-item small,
+      .tk-lk-now small,
+      .tk-lk-item small,
+      .tk-lk-from small {
+        display: block;
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+      .tk-sim-item .tk-btn.tk-on {
+        border-color: #4b2fb0;
+        background: #4b2fb0;
+        color: #fff;
+      }
+      .tk-similar .tk-link-btn {
+        margin-top: 0.4rem;
+      }
+      .tk-modal-lg {
+        width: min(640px, 96vw);
+      }
+      .tk-lk-from {
+        margin: 0.75rem 0 0.9rem;
+        padding: 0.7rem 0.9rem;
+        border-radius: 10px;
+        background: #f1f6fd;
+      }
+      .tk-lk-from .tk-label {
+        display: block;
+        margin-bottom: 0.2rem;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #7a8aa0;
+      }
+      .tk-lk-list {
+        max-height: 260px;
+        margin-bottom: 0.9rem;
+        overflow-y: auto;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .tk-lk-item {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.65rem;
+        padding: 0.6rem 0.8rem;
+        border-bottom: 1px solid #eef2f6;
+        cursor: pointer;
+      }
+      .tk-lk-item:last-child {
+        border-bottom: 0;
+      }
+      .tk-lk-item:has(input:checked) {
+        background: #efe9ff;
+      }
+      .tk-lk-item input {
+        margin-top: 0.2rem;
+      }
+      .tk-lk-list .tk-hint {
+        padding: 0.7rem 0.8rem;
+      }
+      .tk-lk-item input[type='radio'] {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: 0.15rem 0 0;
+        padding: 0;
+        accent-color: #4b2fb0;
+      }
+      .tk-lk-item > span {
+        min-width: 0;
+      }
+      .tk-modal .tk-compose-actions {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 0.6rem;
+        margin-top: 0.9rem;
+      }
+      .tk-modal .tk-compose-actions .button,
+      .tk-lk-now .button,
+      .tk-sim-item .button {
+        width: auto;
+        flex: none;
+      }
+      .tk-tl-name .tk-lchip {
+        display: flex;
+        width: max-content;
+        max-width: 100%;
+        margin: 0.15rem 0 0;
       }
       .tk-archive-toggle {
         display: inline-flex;

@@ -53,6 +53,8 @@
       archive: false,
       panel: null,
       collapsed: { completed: true },
+      group: pref('tk-group', '0') === '1',
+      linkedOnly: pref('tk-linked-only', '0') === '1',
       loadError: '',
     };
 
@@ -419,6 +421,8 @@
         calendar:
           '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
         link: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+        chain:
+          '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
         search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
         record:
           '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
@@ -529,12 +533,92 @@
         card('Issues / ideas', issues.length, 'open items');
     }
 
+    // ------------------------------------------------- linked tasks (modification #402)
+    // A link only relates two tasks; each keeps its own owner, status, dates and progress.
+    const me = () => String((deps.getUser && deps.getUser().id) || '');
+    const linksOf = (t) => (t && t.links) || [];
+    const canLinkTask = (t) =>
+      isAdmin() || (String(t.ownerProfileId) === me() && String(t.createdByProfileId) === me());
+    const canUnlink = (l) => isAdmin() || String(l.linkedById) === me();
+    function linkNames(t) {
+      return linksOf(t)
+        .map((l) => l.title)
+        .join('; ');
+    }
+    // Small violet chip: "Linked: <other task>" (list) or just "Linked" (board and timeline).
+    function linkChip(t, compact) {
+      const links = linksOf(t);
+      if (!links.length) return '';
+      return (
+        '<span class="tk-lchip' +
+        (compact ? ' tk-lchip-sm' : '') +
+        '" title="Linked with: ' +
+        esc(linkNames(t)) +
+        '"><span class="tk-ldot"></span>' +
+        (compact
+          ? 'Linked'
+          : 'Linked: ' +
+            esc(links[0].title) +
+            (links.length > 1 ? ' +' + (links.length - 1) : '')) +
+        '</span>'
+      );
+    }
+    function assignedNote(t) {
+      return t.assignedByName && String(t.assignedByProfileId) !== String(t.ownerProfileId)
+        ? '<span class="tk-assigned">Assigned by ' + esc(t.assignedByName) + '</span>'
+        : '';
+    }
+    // Connected sets of two or more tasks, among the given tasks only.
+    function linkGroups(tasks) {
+      const byId = new Map(tasks.map((t) => [t.id, t]));
+      const seen = new Set();
+      const groups = [];
+      for (const t of tasks) {
+        if (seen.has(t.id) || !linksOf(t).length) continue;
+        const members = [];
+        const stack = [t.id];
+        seen.add(t.id);
+        while (stack.length) {
+          const x = byId.get(stack.pop());
+          members.push(x);
+          for (const l of linksOf(x))
+            if (byId.has(l.taskId) && !seen.has(l.taskId)) {
+              seen.add(l.taskId);
+              stack.push(l.taskId);
+            }
+        }
+        if (members.length > 1) groups.push(members);
+      }
+      return groups;
+    }
+    function linkBtn(t) {
+      if (!canLinkTask(t) && !linksOf(t).length) return '';
+      const on = linksOf(t).length > 0;
+      const label = on ? 'Edit links' : 'Link task';
+      return (
+        '<button type="button" class="tk-icon-btn tk-linkbtn' +
+        (on ? ' tk-on' : '') +
+        '" data-tk-link data-id="' +
+        t.id +
+        '" title="' +
+        label +
+        '" aria-label="' +
+        label +
+        ': ' +
+        esc(t.title) +
+        '">' +
+        icon('chain') +
+        '</button>'
+      );
+    }
+
     // ------------------------------------------------------------------ list
-    function rowHtml(t) {
+    function rowHtml(t, inGroup) {
       const done = t.status === 'completed';
       return (
         '<tr class="tk-row' +
         (done ? ' tk-done' : '') +
+        (inGroup ? ' tk-lrow' : '') +
         '" data-id="' +
         t.id +
         '">' +
@@ -548,6 +632,7 @@
         '</button>' +
         kindChip(t.kind) +
         recordChip(t) +
+        assignedNote(t) +
         '</td>' +
         '<td><select class="tk-inline tk-p-' +
         t.priority +
@@ -571,6 +656,7 @@
         esc(t.remarks || '') +
         '</td>' +
         '<td class="tk-c-act">' +
+        linkBtn(t) +
         (done
           ? '<button type="button" class="tk-icon-btn" data-tk-archive title="Move to archive" aria-label="Move ' +
             esc(t.title) +
@@ -583,9 +669,70 @@
       );
     }
 
+    // The two list switches and the count of linked tasks (shown once any task is linked).
+    function linkBarHtml() {
+      const live = st.tasks.filter((t) => !t.archivedAt);
+      const linked = live.filter((t) => linksOf(t).length).length;
+      if (!linked) return '';
+      const sw = (attr, on, label) =>
+        '<label class="tk-sw"><input type="checkbox" ' +
+        attr +
+        (on ? ' checked' : '') +
+        '><span class="tk-sw-track" aria-hidden="true"></span><span>' +
+        label +
+        '</span></label>';
+      return (
+        '<div class="tk-linkbar">' +
+        sw('data-tk-linkedonly', st.linkedOnly, 'Linked only') +
+        sw('data-tk-grouped', st.group, 'Group linked tasks together') +
+        '<span class="tk-linkcount">' +
+        linked +
+        ' of ' +
+        live.length +
+        ' tasks are linked</span></div>'
+      );
+    }
+    function groupRowsHtml(rows) {
+      if (!st.group) return rows.map((t) => rowHtml(t, false)).join('');
+      const groups = linkGroups(rows);
+      const groupOf = new Map();
+      groups.forEach((members) => members.forEach((m) => groupOf.set(m.id, members)));
+      const done = new Set();
+      let out = '';
+      for (const t of rows) {
+        const members = groupOf.get(t.id);
+        if (!members) {
+          out += rowHtml(t, false);
+          continue;
+        }
+        if (done.has(members)) continue;
+        done.add(members);
+        const first = linksOf(members[0])[0];
+        out +=
+          '<tr class="tk-lgroup"><td colspan="8"><span class="tk-lg-title"><span class="tk-ldot"></span>Linked tasks &middot; ' +
+          members.length +
+          '</span>' +
+          (first && first.linkedByName
+            ? '<span class="tk-lg-by">Linked by ' +
+              esc(first.linkedByName) +
+              (first.linkedAt ? ' on ' + esc(fmtDate(Roi.dubaiDay(first.linkedAt))) : '') +
+              '</span>'
+            : '') +
+          '<button type="button" class="tk-lg-edit" data-tk-link data-id="' +
+          members[0].id +
+          '">Edit links</button></td></tr>';
+        out += rows
+          .filter((r) => members.includes(r))
+          .map((r) => rowHtml(r, true))
+          .join('');
+      }
+      return out;
+    }
+
     function listHtml() {
-      const tasks = st.tasks.filter(visible);
+      const tasks = st.tasks.filter(visible).filter((t) => !st.linkedOnly || linksOf(t).length);
       let html =
+        linkBarHtml() +
         '<form class="tk-quickadd" data-tk-quickadd><input type="text" maxlength="500" placeholder="Add a task and press Enter" aria-label="New task title"><button class="button button-outline tk-btn" type="submit">Add</button></form>';
       if (!tasks.length) {
         return (
@@ -626,7 +773,7 @@
           (closed
             ? ''
             : '<div class="tk-table-wrap"><table class="tk-table"><thead><tr><th class="tk-c-check"></th><th>Item</th><th>Priority</th><th>Start</th><th>Due</th><th>Progress</th><th>Remarks / next action</th><th class="tk-c-act"></th></tr></thead><tbody>' +
-              rows.map(rowHtml).join('') +
+              groupRowsHtml(rows) +
               '</tbody></table></div>') +
           '</section>'
         );
@@ -730,6 +877,9 @@
           : '') +
         '</div>' +
         (t.recordType ? '<div class="tk-card-rec">' + recordChip(t) + '</div>' : '') +
+        (linksOf(t).length || assignedNote(t)
+          ? '<div class="tk-card-link">' + linkChip(t, true) + assignedNote(t) + '</div>'
+          : '') +
         (t.remarks ? '<p class="tk-card-remarks">' + esc(t.remarks) + '</p>' : '') +
         '<div class="tk-card-foot">' +
         progressBar(t) +
@@ -819,6 +969,7 @@
               '<button type="button" class="tk-bar tk-bs-' +
               t.status +
               (isOverdue(t) ? ' tk-bar-overdue' : '') +
+              (linksOf(t).length ? ' tk-bar-linked' : '') +
               (cutL ? ' tk-cut-l' : '') +
               (cutR ? ' tk-cut-r' : '') +
               '" data-tk-open style="left:' +
@@ -842,6 +993,7 @@
             '</button>' +
             kindChip(t.kind) +
             recordChip(t) +
+            linkChip(t, true) +
             '<span class="tk-tl-sub">' +
             esc([fmtDate(t.startDate), fmtDate(t.dueDate)].filter(Boolean).join(' → ')) +
             '</span></div>' +
@@ -937,6 +1089,33 @@
         '<div class="tk-field"><label for="tkTitle">Title</label><textarea id="tkTitle" name="title" rows="2" maxlength="500" required>' +
         esc(t.title) +
         '</textarea></div>' +
+        (isNew ? '<div data-tk-similar hidden></div>' : '') +
+        (!isNew
+          ? '<div class="tk-field"><span class="tk-label">Linked tasks</span><div class="tk-linkrow">' +
+            (linksOf(t).length
+              ? linksOf(t)
+                  .map(
+                    (l) =>
+                      '<span class="tk-lchip" title="' +
+                      esc(l.ownerName + ' \u00B7 ' + statusLabel(l.status)) +
+                      '"><span class="tk-ldot"></span>' +
+                      esc(l.title) +
+                      '</span>',
+                  )
+                  .join('')
+              : '<span class="tk-hint">Not linked to another task.</span>') +
+            (canLinkTask(t) || linksOf(t).length
+              ? '<button type="button" class="button button-outline tk-btn" data-tk-link data-id="' +
+                t.id +
+                '">' +
+                icon('chain') +
+                (linksOf(t).length ? 'Edit links' : 'Link task') +
+                '</button>'
+              : '') +
+            '</div>' +
+            (assignedNote(t) ? '<p class="tk-hint">' + assignedNote(t) + '</p>' : '') +
+            '</div>'
+          : '') +
         (t.recordType
           ? '<div class="tk-field"><span class="tk-label">Linked record</span><div class="tk-rec-row">' +
             recordChip(t) +
@@ -1033,7 +1212,14 @@
         notes: '',
         ownerProfileId: st.owner !== 'me' && st.owner !== 'all' ? st.owner : '',
       };
-      st.panel = { mode, task: Object.assign(base, task || {}), opener: document.activeElement };
+      st.panel = {
+        mode,
+        task: Object.assign(base, task || {}),
+        opener: document.activeElement,
+        pendingLinks: [],
+        similar: [],
+        similarOff: false,
+      };
       const host = st.root.querySelector('[data-tk-overlay]');
       host.innerHTML = panelHtml(st.panel);
       const first = host.querySelector('#tkTitle');
@@ -1101,7 +1287,26 @@
             body: JSON.stringify(body),
           });
           replaceTask(task);
-          toast('Added.');
+          // Similar tasks the user chose to link while typing the title (modification #402).
+          let linkFailed = false;
+          for (const otherId of st.panel.pendingLinks || []) {
+            try {
+              await deps.apiRequest('/api/roi/tasks/' + task.id + '/links', {
+                method: 'POST',
+                body: JSON.stringify({ targetId: otherId }),
+              });
+            } catch {
+              linkFailed = true;
+            }
+          }
+          toast(
+            linkFailed
+              ? 'Added, but a link could not be made.'
+              : (st.panel.pendingLinks || []).length
+                ? 'Added and linked.'
+                : 'Added.',
+            linkFailed,
+          );
         } else {
           if (owner && isAdmin()) body.ownerProfileId = owner;
           await patchTask(st.panel.task.id, body, { noPrompt: true });
@@ -1405,6 +1610,270 @@
       st.owner = 'me';
     }
 
+    // ------------------------------------------------ link dialog and similar hint (#402)
+    async function openLinkDialog(taskId) {
+      const task = st.tasks.find((t) => t.id === String(taskId));
+      if (!task) return;
+      const mayLink = canLinkTask(task);
+      let candidates = [];
+      let loadError = '';
+      if (mayLink) {
+        try {
+          candidates = (await deps.apiRequest('/api/roi/tasks/' + task.id + '/linkable')).tasks;
+        } catch (error) {
+          loadError = error.message || 'Could not load the tasks.';
+        }
+      }
+      const mount = document.createElement('div');
+      mount.className = 'tk-modal-host';
+      (window.tkModalHost_ ? window.tkModalHost_() : document.body).appendChild(mount);
+      const view = { q: '', pick: '', assign: '' };
+      const close = () => {
+        mount.remove();
+        document.removeEventListener('keydown', onKey);
+      };
+      const onKey = (e) => e.key === 'Escape' && close();
+      document.addEventListener('keydown', onKey);
+      const meta = (t) =>
+        (isAdmin() ? esc(t.ownerName) + ' \u00B7 ' : '') +
+        esc(statusLabel(t.status)) +
+        (t.dueDate ? ' \u00B7 due ' + esc(fmtDate(t.dueDate)) : '');
+      const listHtmlInner = () => {
+        const q = view.q.trim().toLowerCase();
+        const rows = candidates.filter(
+          (t) => !q || (t.title + ' ' + t.ownerName).toLowerCase().includes(q),
+        );
+        if (loadError) return '<p class="tk-error">' + esc(loadError) + '</p>';
+        if (!rows.length)
+          return (
+            '<p class="tk-hint">' +
+            (candidates.length ? 'No task matches that search.' : 'No other task can be linked.') +
+            '</p>'
+          );
+        return rows
+          .map(
+            (t) =>
+              '<label class="tk-lk-item"><input type="radio" name="tkLinkPick" value="' +
+              t.id +
+              '"' +
+              (view.pick === t.id ? ' checked' : '') +
+              '><span><strong>' +
+              esc(t.title) +
+              '</strong><small>' +
+              meta(t) +
+              '</small></span></label>',
+          )
+          .join('');
+      };
+      const render = () => {
+        mount.innerHTML =
+          '<div class="tk-backdrop" data-l-close></div><div class="tk-modal tk-modal-lg" role="dialog" aria-modal="true" aria-labelledby="tkLinkTitle"><header><h4 id="tkLinkTitle">' +
+          (mayLink ? 'Link task' : 'Linked tasks') +
+          '</h4><button type="button" class="tk-x" data-l-close aria-label="Close">' +
+          icon('close') +
+          '</button></header><div class="tk-modal-body">' +
+          '<p class="tk-hint">Linking only shows that two tasks are related. Both stay separate, each keeps its own owner, status, dates and progress, and completing or deleting one never changes the other.</p>' +
+          '<div class="tk-lk-from"><span class="tk-label">Linking from</span><strong>' +
+          esc(task.title) +
+          '</strong><small>' +
+          esc(task.ownerName) +
+          ' \u00B7 ' +
+          esc(statusLabel(task.status)) +
+          '</small></div>' +
+          (linksOf(task).length
+            ? '<div class="tk-field"><span class="tk-label">Linked now</span>' +
+              linksOf(task)
+                .map(
+                  (l) =>
+                    '<div class="tk-lk-now"><span><strong>' +
+                    esc(l.title) +
+                    '</strong><small>' +
+                    esc(l.ownerName) +
+                    ' \u00B7 ' +
+                    esc(statusLabel(l.status)) +
+                    (l.linkedByName ? ' \u00B7 linked by ' + esc(l.linkedByName) : '') +
+                    '</small></span>' +
+                    (canUnlink(l)
+                      ? '<button type="button" class="button button-outline tk-btn" data-l-unlink="' +
+                        l.taskId +
+                        '">Unlink</button>'
+                      : '') +
+                    '</div>',
+                )
+                .join('') +
+              '</div>'
+            : '') +
+          (mayLink
+            ? '<div class="tk-field"><label for="tkLinkSearch">Link to another task</label><input id="tkLinkSearch" type="search" data-l-search placeholder="Search by title' +
+              (isAdmin() ? ' or owner' : '') +
+              '" value="' +
+              esc(view.q) +
+              '"></div><div class="tk-lk-list" data-l-list>' +
+              listHtmlInner() +
+              '</div>' +
+              (isAdmin() && st.owners.length
+                ? '<div class="tk-field"><label for="tkLinkAssign">Assign the linked task to <span class="tk-opt">optional</span></label><select id="tkLinkAssign" data-l-assign><option value="">Keep the current owner</option>' +
+                  st.owners
+                    .map(
+                      (o) =>
+                        '<option value="' +
+                        o.id +
+                        '"' +
+                        (view.assign === String(o.id) ? ' selected' : '') +
+                        '>' +
+                        esc(o.name) +
+                        (String(o.id) === me() ? ' (me)' : '') +
+                        '</option>',
+                    )
+                    .join('') +
+                  '</select><p class="tk-hint">The new owner sees a small \u201CAssigned by\u201D note. Nothing else about the task changes.</p></div>'
+                : '<p class="tk-hint">You see only tasks you created and own. An administrator can link any task.</p>')
+            : '<p class="tk-hint">Only the person who created and owns a task, or an administrator, can link it.</p>') +
+          '<p class="tk-error" data-l-error role="alert" hidden></p>' +
+          '<div class="tk-compose-actions"><button type="button" class="button button-outline tk-btn" data-l-close>' +
+          (mayLink ? 'Cancel' : 'Close') +
+          '</button>' +
+          (mayLink
+            ? '<button type="button" class="button button-primary tk-btn" data-l-ok>Link tasks</button>'
+            : '') +
+          '</div></div></div>';
+        const search = mount.querySelector('[data-l-search]');
+        if (search && view.focusSearch) {
+          search.focus();
+          search.setSelectionRange(view.q.length, view.q.length);
+        }
+      };
+      const fail = (message) => {
+        const el = mount.querySelector('[data-l-error]');
+        el.textContent = message;
+        el.hidden = false;
+      };
+      mount.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-l-search]')) return;
+        view.q = e.target.value;
+        mount.querySelector('[data-l-list]').innerHTML = listHtmlInner();
+      });
+      mount.addEventListener('change', (e) => {
+        if (e.target.matches('[name=tkLinkPick]')) view.pick = e.target.value;
+        if (e.target.matches('[data-l-assign]')) view.assign = e.target.value;
+      });
+      mount.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-l-close]')) return close();
+        const unlink = e.target.closest('[data-l-unlink]');
+        const ok = e.target.closest('[data-l-ok]');
+        if (!unlink && !ok) return;
+        const button = unlink || ok;
+        if (ok && !view.pick) return fail('Pick the task to link.');
+        button.disabled = true;
+        try {
+          if (unlink) {
+            await deps.apiRequest(
+              '/api/roi/tasks/' + task.id + '/links/' + unlink.dataset.lUnlink,
+              { method: 'DELETE' },
+            );
+          } else {
+            await deps.apiRequest('/api/roi/tasks/' + task.id + '/links', {
+              method: 'POST',
+              body: JSON.stringify(
+                Object.assign(
+                  { targetId: view.pick },
+                  view.assign ? { assignToProfileId: view.assign } : {},
+                ),
+              ),
+            });
+          }
+          close();
+          const reopen = st.panel && st.panel.mode === 'edit' ? st.panel.task.id : null;
+          await load();
+          draw();
+          if (reopen) {
+            const fresh = st.tasks.find((t) => t.id === reopen);
+            if (fresh) openPanel(fresh, 'edit');
+          }
+          toast(
+            unlink
+              ? 'Unlinked. Both tasks stay as they were.'
+              : 'Linked. Both tasks stay separate.',
+          );
+        } catch (error) {
+          button.disabled = false;
+          fail(error.message || 'Could not save the link.');
+        }
+      });
+      render();
+    }
+
+    // While a new task title is typed, show open tasks that look like it so the user can link
+    // instead of adding the same work twice. It only suggests; nothing is linked unless Link is pressed.
+    let similarTimer = 0;
+    let similarSeq = 0;
+    function drawSimilar() {
+      const host = st.root && st.root.querySelector('[data-tk-similar]');
+      if (!host || !st.panel) return;
+      const list = st.panel.similar || [];
+      if (st.panel.similarOff || !list.length) {
+        host.hidden = true;
+        host.innerHTML = '';
+        return;
+      }
+      const chosen = new Set(st.panel.pendingLinks || []);
+      host.hidden = false;
+      host.innerHTML =
+        '<div class="tk-similar"><div class="tk-sim-head"><span class="tk-ldot"></span><strong>Similar tasks already exist</strong></div>' +
+        list
+          .map(
+            (t) =>
+              '<div class="tk-sim-item"><span><strong>' +
+              esc(t.title) +
+              '</strong><small>' +
+              esc(t.ownerName) +
+              ' \u00B7 ' +
+              esc(statusLabel(t.status)) +
+              '</small><small>' +
+              (t.matched.length ? 'Matched on: ' + esc(t.matched.join(', ')) : 'Same record') +
+              '</small></span>' +
+              (t.linkable
+                ? '<button type="button" class="button button-outline tk-btn' +
+                  (chosen.has(t.id) ? ' tk-on' : '') +
+                  '" data-tk-sim-link="' +
+                  t.id +
+                  '">' +
+                  (chosen.has(t.id) ? 'Will be linked' : 'Link') +
+                  '</button>'
+                : '') +
+              '</div>',
+          )
+          .join('') +
+        '<button type="button" class="tk-link-btn" data-tk-sim-ignore>Ignore and keep adding</button></div>';
+    }
+    function scheduleSimilar() {
+      window.clearTimeout(similarTimer);
+      if (!st.panel || st.panel.mode !== 'new') return;
+      similarTimer = window.setTimeout(async () => {
+        const input = st.root && st.root.querySelector('#tkTitle');
+        if (!input || !st.panel || st.panel.mode !== 'new') return;
+        const title = input.value.trim();
+        const seq = ++similarSeq;
+        if (title.length < 3) {
+          st.panel.similar = [];
+          return drawSimilar();
+        }
+        try {
+          const qs = new URLSearchParams({ title });
+          if (st.panel.task.recordType && st.panel.task.recordId) {
+            qs.set('recordType', st.panel.task.recordType);
+            qs.set('recordId', String(st.panel.task.recordId));
+          }
+          const data = await deps.apiRequest('/api/roi/tasks/similar?' + qs);
+          if (seq !== similarSeq || !st.panel) return;
+          st.panel.similar = data.tasks || [];
+          drawSimilar();
+        } catch {
+          /* the hint is optional */
+        }
+      }, 350);
+    }
+
     // ----------------------------------------------------------------- events
     function wire(root) {
       root.addEventListener('click', async (event) => {
@@ -1427,6 +1896,19 @@
         }
         if (target.matches('[data-tk-discuss]') && st.panel && deps.openChatRecord)
           return deps.openChatRecord('task', st.panel.task.id);
+        if (target.matches('[data-tk-link]')) return openLinkDialog(target.dataset.id);
+        if (target.matches('[data-tk-sim-link]') && st.panel) {
+          const sid = target.dataset.tkSimLink;
+          const set = new Set(st.panel.pendingLinks || []);
+          if (set.has(sid)) set.delete(sid);
+          else set.add(sid);
+          st.panel.pendingLinks = [...set];
+          return drawSimilar();
+        }
+        if (target.matches('[data-tk-sim-ignore]') && st.panel) {
+          st.panel.similarOff = true;
+          return drawSimilar();
+        }
         if (target.matches('[data-tk-record]'))
           return openRecord(target.dataset.rtype, target.dataset.rid);
         if (target.matches('[data-tk-from-record]')) return openRecordPicker();
@@ -1527,6 +2009,16 @@
         const row = el.closest('[data-id]');
         const id = row && row.dataset.id;
         try {
+          if (el.matches('[data-tk-linkedonly]')) {
+            st.linkedOnly = el.checked;
+            setPref('tk-linked-only', st.linkedOnly ? '1' : '0');
+            return draw();
+          }
+          if (el.matches('[data-tk-grouped]')) {
+            st.group = el.checked;
+            setPref('tk-group', st.group ? '1' : '0');
+            return draw();
+          }
           if (el.matches('[data-tk-filter]')) {
             st.f[el.dataset.tkFilter] = el.value;
             return draw();
@@ -1584,6 +2076,8 @@
           const again = root.querySelector('[data-tk-search]');
           again.focus();
           again.setSelectionRange(pos, pos);
+        } else if (el.matches('#tkTitle')) {
+          scheduleSimilar();
         } else if (el.matches('[data-tk-percent]')) {
           el.nextElementSibling.textContent = el.value + '%';
         } else if (el.matches('#tkPct')) {

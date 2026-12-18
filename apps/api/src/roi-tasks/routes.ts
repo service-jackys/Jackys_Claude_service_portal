@@ -72,6 +72,45 @@ export function createRoiHandlers(
         response.status(204).end();
       }),
     ],
+    linkable: [
+      use,
+      wrap(async (auth, request, response) => {
+        response.json({ tasks: await service.linkable(auth, String(request.params.id)) });
+      }),
+    ],
+    similar: [
+      use,
+      wrap(async (auth, request, response) => {
+        response.json({ tasks: await service.similar(auth, request.query) });
+      }),
+    ],
+    link: [
+      use,
+      wrap(async (auth, request, response) => {
+        response
+          .status(201)
+          .json(
+            await service.link(
+              auth,
+              String(request.params.id),
+              request.body,
+              request.header('x-request-id') ?? undefined,
+            ),
+          );
+      }),
+    ],
+    unlink: [
+      use,
+      wrap(async (auth, request, response) => {
+        await service.unlink(
+          auth,
+          String(request.params.id),
+          String(request.params.otherId),
+          request.header('x-request-id') ?? undefined,
+        );
+        response.status(204).end();
+      }),
+    ],
     settings: [
       use,
       wrap(async (auth, _request, response) => {
