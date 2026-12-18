@@ -83,6 +83,14 @@ export function createLeaveService(pool: Pool) {
     if (has(auth, 'leave_planner.read')) return staff.filter((s) => !s.managementOnly || mine(s));
     return staff.filter(mine);
   }
+  // Adding or changing leave: with the write permission for anyone visible, with only the
+  // own-leave permission for the person's own row.
+  function actableStaffOrThrow(auth: ApplicationAuth, staff: ServiceStaffRecord) {
+    if (has(auth, 'leave_planner.write')) return;
+    const own = staff.profileId !== null && staff.profileId === auth.profileId;
+    if (!(has(auth, 'leave_planner.self') && own))
+      throw new LeaveServiceError('forbidden', 'You can add or change only your own leave.');
+  }
   async function visibleStaffOrThrow(client: PoolClient, auth: ApplicationAuth, staffId: string) {
     const staff = await findServiceStaff(client, staffId);
     if (!staff || !visible(auth, [staff]).length)
@@ -217,6 +225,10 @@ export function createLeaveService(pool: Pool) {
         staff: rows,
         limits: await readRoleLimits(client),
         canWrite: has(auth, 'leave_planner.write'),
+        ownStaffId: has(auth, 'leave_planner.self')
+          ? (allStaff.find((item) => item.profileId !== null && item.profileId === auth.profileId)
+              ?.id ?? null)
+          : null,
         canApprove: has(auth, 'leave_planner.approve'),
       };
     } finally {
@@ -229,6 +241,7 @@ export function createLeaveService(pool: Pool) {
     const client = await pool.connect();
     try {
       const staff = await visibleStaffOrThrow(client, auth, data.staffId);
+      actableStaffOrThrow(auth, staff);
       return await runCheck(client, staff, data.startsOn, data.endsOn, data.excludeLeaveId);
     } finally {
       client.release();
@@ -239,6 +252,7 @@ export function createLeaveService(pool: Pool) {
     const data = leaveCreateSchema.parse(input);
     return withTransaction(pool, async (client) => {
       const staff = await visibleStaffOrThrow(client, auth, data.staffId);
+      actableStaffOrThrow(auth, staff);
       const result = await runCheck(client, staff, data.startsOn, data.endsOn);
       const approver = has(auth, 'leave_planner.approve');
       let status: 'planned' | 'approved' = data.approve && approver ? 'approved' : 'planned';
@@ -299,6 +313,7 @@ export function createLeaveService(pool: Pool) {
       const current = await findLeave(client, id);
       if (!current) throw new LeaveServiceError('not-found', 'Leave not found.');
       const staff = await visibleStaffOrThrow(client, auth, current.staffId);
+      actableStaffOrThrow(auth, staff);
       const approver = has(auth, 'leave_planner.approve');
       if (current.status === 'cancelled')
         throw new LeaveServiceError('invalid', 'That leave is cancelled.');

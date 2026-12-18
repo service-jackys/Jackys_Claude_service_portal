@@ -29,7 +29,8 @@ export function createLeaveHandlers(
     'leave_planner.self',
     'leave_planner.write',
   ]);
-  const write = requirePermission('leave_planner.write');
+  // Own-leave users pass here; the service lets them act on their own row only.
+  const write = requireAnyPermission(['leave_planner.write', 'leave_planner.self']);
   const manage = requirePermission('leave_planner.manage');
   const wrap =
     (
