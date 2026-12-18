@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 403,
+    "title": "Click-to-sort column headings in the Tasks list",
+    "area": "Tasks",
+    "date": "2026-12-18",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Every other tab sorts when a column heading is clicked; the Tasks list did not. Mockup \"Tasks sort mockup\" approved 18 Dec.",
+    "changes": [
+      "What changed:",
+      "Data / API: None.",
+      "Tests: tests/e2e/tasks-sort.spec.ts (sort, reverse, blanks last, priority order, per-group, remembered) plus the linked-tasks and task-record-link specs, all passing."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 402,
     "title": "Linked tasks in the Tasks tab",
     "area": "Tasks",
