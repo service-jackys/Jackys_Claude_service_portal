@@ -212,6 +212,50 @@ test(
         [h1.id],
       );
 
+      // Own leave: a user with only the own-leave permission adds and changes his own row, nobody else's
+      const self = authFor(profileId, ['leave_planner.self']);
+      assert.equal(own.ownStaffId, h1.id);
+      assert.equal(own.canWrite, false);
+      const mine = await service.create(self, {
+        staffId: h1.id,
+        startsOn: '2031-09-01',
+        endsOn: '2031-09-05',
+      });
+      assert.equal(mine.status, 'planned');
+      await assert.rejects(
+        service.create(self, { staffId: h2.id, startsOn: '2031-09-01', endsOn: '2031-09-02' }),
+        /not found|only your own/i,
+      );
+      // Someone who also sees others (read) still cannot act on another row
+      const readSelf = authFor(profileId, ['leave_planner.read', 'leave_planner.self']);
+      await assert.rejects(
+        service.create(readSelf, { staffId: h2.id, startsOn: '2031-09-01', endsOn: '2031-09-02' }),
+        /only your own/,
+      );
+      // Past the role limit he cannot save; an approver must
+      await assert.rejects(
+        service.create(self, { staffId: h1.id, startsOn: '2031-06-05', endsOn: '2031-06-06' }),
+        /same team role/,
+      );
+      // He can change and cancel his planned leave, but not approve it
+      const moved = await service.update(self, mine.id, { endsOn: '2031-09-07' });
+      assert.equal(moved.endsOn, '2031-09-07');
+      await assert.rejects(
+        service.update(self, mine.id, { status: 'approved' }),
+        /Only an approver/,
+      );
+      const dropped = await service.update(self, mine.id, { status: 'cancelled' });
+      assert.equal(dropped.status, 'cancelled');
+      // Read-only users still cannot add
+      await assert.rejects(
+        service.create(authFor(profileId, ['leave_planner.read']), {
+          staffId: h1.id,
+          startsOn: '2031-10-01',
+          endsOn: '2031-10-02',
+        }),
+        /only your own/,
+      );
+
       // The Excel download follows the same visibility
       const file = await service.downloadPlanner(planner, 2031);
       assert.match(file.fileName, /Leave_planner_2031\.xlsx/);
