@@ -5205,6 +5205,25 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #407 — Petty cash: look and feel matched to the approved mockup
+
+- **Date:** 2026-12-18
+- **Status:** Code complete — pull, restart the API, hard-refresh. Front end only, no migration.
+- **Scope:** Records > Petty cash (all views), the voucher print and Admin > Masters > Petty cash.
+
+**Why.** The built screens were checked side by side against the approved mockup boards and differed in many small ways.
+
+**What changed:**
+
+1. Cards home: green cash bar, to-do line with a "Fix now" link, filled grey filter chips, "Dec" date tile, 4-step filled voucher stepper (Draft, Checked, Approved, Released).
+2. Add expense: three side-by-side steps (receipt, what you bought, who paid) with a done/active look, and Save inside step 3. Label "Total on the bill (AED)".
+3. Table view: breadcrumb, title "Petty cash book", Download .xlsx, Month voucher, oldest entry first, dark rule above the total, footnote sentence.
+4. Month close: title "December close (Service Head and Admin)" with a status chip, filled step circles, TRN wording, Prepare voucher button, sign-off wording, and an Admin settings panel.
+5. Voucher print: footer at the bottom of page 1 (printed date, page count), "For accounts use only" underlines and stamp box, each attached receipt on its own page.
+6. Settings: two-column layout, regular-weight inputs, amounts with commas, permissions note.
+
+**Kept on purpose (not in the mockup):** view switch and month arrows, Snap a receipt, Date / Description / Invoice no. fields, Largest single expense row, editable categories with Active tick, Print voucher and Upload scan buttons.
+
 ## Modification #406 — Leave planner: users with a login add and change their own leave
 
 - **Date:** 2026-12-18

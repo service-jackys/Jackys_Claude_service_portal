@@ -142,7 +142,7 @@ test('Cards home shows cash in hand, chips per entry, filters and the voucher st
   await expect(page.locator('.pc-big')).toHaveText('2,665.00');
   await expect(page.locator('.pc-card')).toHaveCount(3);
   await expect(page.locator('.pc-todo')).toContainText('no receipt');
-  await page.locator('[data-pcc-filter="missing"]').click();
+  await page.locator('.pc-pill[data-pcc-filter="missing"]').click();
   await expect(page.locator('.pc-card')).toHaveCount(1);
   await expect(page.locator('.pc-card')).toContainText('Corner Stationery');
   await expect(page.locator('.pc-card')).toContainText('No TRN, no VAT claim');
@@ -208,8 +208,12 @@ test('Month close shows the checklist, the sign-offs and prints the voucher', as
   await expect(page.locator('.pc-info')).toContainText('335.00');
   await page.screenshot({ path: 'test-results/petty-close.png' });
   await page.locator('[data-pcc-step="check"]').click();
-  const step = calls.find((c) => c.path.startsWith('/api/petty-cash/vouchers/2026-12'));
-  expect(step?.body).toMatchObject({ action: 'check' });
+  await expect
+    .poll(
+      () =>
+        calls.find((c) => c.path.startsWith('/api/petty-cash/vouchers/2026-12') && c.body)?.body,
+    )
+    .toMatchObject({ action: 'check' });
   const popup = page.waitForEvent('popup');
   await page.locator('[data-pcc-print]').click();
   const printed = await popup;
@@ -224,7 +228,7 @@ test('Petty cash settings are in Admin > Masters', async ({ page }) => {
   const calls = await openPetty(page);
   await page.locator('#mastersNav').dispatchEvent('click');
   await page.getByRole('tab', { name: 'Petty cash' }).click();
-  await expect(page.locator('[data-set="floatAmount"]')).toHaveValue('3000.00');
+  await expect(page.locator('[data-set="floatAmount"]')).toHaveValue('3,000.00');
   await page.locator('[data-set="floatAmount"]').fill('2000');
   await page.locator('[data-set-save]').click();
   const put = calls.find((c) => c.method === 'PUT' && c.path === '/api/petty-cash/settings');

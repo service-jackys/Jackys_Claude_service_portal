@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 407,
+    "title": "Petty cash: look and feel matched to the approved mockup",
+    "area": "General",
+    "date": "2026-12-18",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The built screens were checked side by side against the approved mockup boards and differed in many small ways.",
+    "changes": [
+      "What changed:",
+      "Kept on purpose (not in the mockup):: view switch and month arrows, Snap a receipt, Date / Description / Invoice no. fields, Largest single expense row, editable categories with Active tick, Print voucher and Upload scan buttons."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 406,
     "title": "Leave planner: users with a login add and change their own leave",
     "area": "Permissions",
