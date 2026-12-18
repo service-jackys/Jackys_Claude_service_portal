@@ -5205,6 +5205,26 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #403 — Click-to-sort column headings in the Tasks list
+
+- **Date:** 2026-12-18
+- **Status:** Code complete — pull, restart the API, hard-refresh. No migration.
+- **Scope:** Tasks tab, List view only. Board, Timeline, Archive and the weekly ROI email are unchanged.
+
+**Why.** Every other tab sorts when a column heading is clicked; the Tasks list did not. Mockup "Tasks sort mockup" approved 18 Dec.
+
+**What changed:**
+
+1. **Same look and behaviour as the other tabs.** Click a heading to sort, click again to reverse. A faint arrow shows on each sortable heading and turns into a navy up or down arrow on the active one.
+2. **Columns.** Item, Priority, Start, Due, Progress and Remarks / next action. The tick box and the edit column do not sort.
+3. **Order rules.** Priority sorts Urgent, High, Medium, Low on the first click. Dates sort by real date (31 Dec 2026 before 31 Jan 2027). Blank dates and blank remarks always go last, in both directions.
+4. **Inside each status group.** Not started, In progress and Completed each sort on their own and keep their order. A linked group stays together under its violet header and sits where its first task lands.
+5. **Remembered.** The chosen column and direction are kept on that screen (browser preference `tk-sort`), like the Group and Linked-only toggles.
+
+**Data / API.** None.
+
+**Tests.** tests/e2e/tasks-sort.spec.ts (sort, reverse, blanks last, priority order, per-group, remembered) plus the linked-tasks and task-record-link specs, all passing.
+
 ## Modification #402 — Linked tasks in the Tasks tab
 
 - **Date:** 2026-12-18

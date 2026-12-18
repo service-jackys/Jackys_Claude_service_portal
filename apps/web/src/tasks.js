@@ -37,6 +37,42 @@
     }
   }
 
+  const SORT_KEYS = ['title', 'priority', 'start', 'due', 'progress', 'remarks'];
+  function readSort() {
+    try {
+      const v = JSON.parse(pref('tk-sort', 'null'));
+      if (v && SORT_KEYS.includes(v.key) && (v.dir === 1 || v.dir === -1)) return v;
+    } catch {
+      /* no saved sort */
+    }
+    return null;
+  }
+  const PRIORITY_RANK = { urgent: 3, high: 2, medium: 1, low: 0 };
+  // Value of one task for a column; null means blank, which always sorts last.
+  function sortValue(t, key) {
+    if (key === 'title') return String(t.title || '').trim() || null;
+    if (key === 'priority') return t.priority in PRIORITY_RANK ? -PRIORITY_RANK[t.priority] : null;
+    if (key === 'start') return t.startDate || null;
+    if (key === 'due') return t.dueDate || null;
+    if (key === 'progress')
+      return Number.isFinite(Number(t.percentComplete)) ? Number(t.percentComplete) : null;
+    return String(t.remarks || '').trim() || null;
+  }
+  function sortRows(rows, sort) {
+    if (!sort) return rows;
+    const keyed = rows.map((t, order) => ({ t, order, v: sortValue(t, sort.key) }));
+    const cmp = (a, b) =>
+      typeof a === 'number' && typeof b === 'number'
+        ? a - b
+        : String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' });
+    keyed.sort((a, b) => {
+      if (a.v === null || b.v === null)
+        return a.v === b.v ? a.order - b.order : a.v === null ? 1 : -1;
+      return sort.dir * cmp(a.v, b.v) || a.order - b.order;
+    });
+    return keyed.map((k) => k.t);
+  }
+
   function create(deps) {
     const esc = deps.escapeHtml;
     const today = () => Roi.dubaiDay(new Date());
@@ -55,6 +91,7 @@
       collapsed: { completed: true },
       group: pref('tk-group', '0') === '1',
       linkedOnly: pref('tk-linked-only', '0') === '1',
+      sort: readSort(),
       loadError: '',
     };
 
@@ -729,6 +766,19 @@
       return out;
     }
 
+    function sortTh(key, label) {
+      const on = st.sort && st.sort.key === key;
+      return (
+        '<th aria-sort="' +
+        (on ? (st.sort.dir === 1 ? 'ascending' : 'descending') : 'none') +
+        '"><button type="button" class="tk-sort-btn" data-tk-sort="' +
+        key +
+        '">' +
+        label +
+        '<span class="tk-sort-arrow" aria-hidden="true"></span></button></th>'
+      );
+    }
+
     function listHtml() {
       const tasks = st.tasks.filter(visible).filter((t) => !st.linkedOnly || linksOf(t).length);
       let html =
@@ -745,7 +795,10 @@
         );
       }
       html += GROUP_ORDER.map((status) => {
-        const rows = tasks.filter((t) => t.status === status);
+        const rows = sortRows(
+          tasks.filter((t) => t.status === status),
+          st.sort,
+        );
         if (!rows.length) return '';
         const closed = Boolean(st.collapsed[status]);
         return (
@@ -772,7 +825,14 @@
           '</div>' +
           (closed
             ? ''
-            : '<div class="tk-table-wrap"><table class="tk-table"><thead><tr><th class="tk-c-check"></th><th>Item</th><th>Priority</th><th>Start</th><th>Due</th><th>Progress</th><th>Remarks / next action</th><th class="tk-c-act"></th></tr></thead><tbody>' +
+            : '<div class="tk-table-wrap"><table class="tk-table"><thead><tr><th class="tk-c-check"></th>' +
+              sortTh('title', 'Item') +
+              sortTh('priority', 'Priority') +
+              sortTh('start', 'Start') +
+              sortTh('due', 'Due') +
+              sortTh('progress', 'Progress') +
+              sortTh('remarks', 'Remarks / next action') +
+              '<th class="tk-c-act"></th></tr></thead><tbody>' +
               groupRowsHtml(rows) +
               '</tbody></table></div>') +
           '</section>'
@@ -1896,6 +1956,12 @@
         }
         if (target.matches('[data-tk-discuss]') && st.panel && deps.openChatRecord)
           return deps.openChatRecord('task', st.panel.task.id);
+        if (target.matches('[data-tk-sort]')) {
+          const key = target.dataset.tkSort;
+          st.sort = { key, dir: st.sort && st.sort.key === key ? -st.sort.dir : 1 };
+          setPref('tk-sort', JSON.stringify(st.sort));
+          return draw();
+        }
         if (target.matches('[data-tk-link]')) return openLinkDialog(target.dataset.id);
         if (target.matches('[data-tk-sim-link]') && st.panel) {
           const sid = target.dataset.tkSimLink;
