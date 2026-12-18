@@ -704,6 +704,91 @@
       th[aria-sort='descending'] .tk-sort-btn {
         color: var(--navy);
       }
+      /* Leave planner (modification #404) */
+      .lv { color: var(--ink); }
+      .lv-head { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+      .lv-head h3 { margin: 0; font-size: 1.15rem; }
+      .lv-grow { flex: 1; }
+      .lv-year { font-size: 1.05rem; }
+      .lv-btn { width: auto; flex: 0 0 auto; padding: 0.45rem 0.9rem; border-radius: 8px; border: 1px solid #b9c8d8; background: #fff; color: var(--ink); font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+      .lv-btn:hover { background: #f1f6fb; }
+      .lv-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .lv-btn-primary { background: #1b66a8; border-color: #1b66a8; color: #fff; }
+      .lv-btn-primary:hover { background: #155688; }
+      .lv-btn-danger { background: #b42318; border-color: #b42318; color: #fff; }
+      .lv-btn-danger:hover { background: #912018; }
+      .lv-btn-danger-outline { border-color: #f0b4ae; color: #b42318; }
+      .lv-btn-mini { padding: 0.15rem 0.6rem; }
+      .lv-select { width: auto; flex: 0 0 auto; padding: 0.45rem 0.6rem; border-radius: 8px; border: 1px solid #b9c8d8; font: inherit; font-size: 0.82rem; background: #fff; }
+      .lv-legend { display: flex; gap: 1.1rem; flex-wrap: wrap; align-items: center; margin: 0.2rem 0 0.7rem; font-size: 0.78rem; color: #2b3a4a; }
+      .lv-sw { display: inline-block; width: 26px; height: 12px; border-radius: 4px; vertical-align: middle; }
+      .lv-sub { font-size: 0.78rem; color: #51606f; margin: 0.2rem 0 0.5rem; }
+      .lv-foot { margin-top: 0.6rem; }
+      .lv-pad { padding: 1rem; }
+      .lv-lbl { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4a5b6e; }
+      .lv-lbl-red { color: #7a271a; }
+      .lv-scroll { overflow-x: auto; border: 1px solid #cfdbe8; border-radius: 10px; background: #fff; }
+      .lv-grid { min-width: 860px; }
+      .lv-hrow, .lv-row { display: grid; grid-template-columns: 190px minmax(420px, 1fr) 62px 62px 56px; align-items: stretch; }
+      .lv-hrow { border-bottom: 2px solid var(--ink); }
+      .lv-hcell { font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4a5b6e; padding: 0.6rem 0.75rem; }
+      .lv-hnum { text-align: center; padding: 0.6rem 0; }
+      .lv-months { display: flex; }
+      .lv-months span { text-align: center; padding: 0.6rem 0; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4a5b6e; }
+      .lv-group { display: flex; align-items: center; gap: 0.7rem; background: #e8f2fb; padding: 0.4rem 0.75rem; border-top: 1px solid #cfdbe8; }
+      .lv-group .lv-lbl { color: #0b2f57; }
+      .lv-group .lv-sub { margin: 0; }
+      .lv-row { border-top: 1px solid #cfdbe8; }
+      .lv-name { padding: 0.5rem 0.75rem; display: flex; flex-direction: column; justify-content: center; }
+      .lv-name b { font-size: 0.88rem; }
+      .lv-name span { font-size: 0.75rem; color: #51606f; }
+      .lv-track { position: relative; height: 42px; cursor: cell; }
+      .lv-div { position: absolute; top: 0; bottom: 0; width: 1px; background: #dbe5ef; pointer-events: none; }
+      .lv-num { display: flex; align-items: center; justify-content: center; font-size: 0.82rem; color: #2b3a4a; }
+      .lv-left { font-weight: 700; color: var(--ink); }
+      .lv-neg { color: #b42318; }
+      .lv-bar { position: absolute; top: 9px; height: 24px; box-sizing: border-box; border-radius: 6px; padding: 0 6px; font: inherit; font-size: 0.7rem; font-weight: 600; line-height: 22px; overflow: hidden; white-space: nowrap; cursor: pointer; text-align: left; }
+      .lv-bar-pl { background: #dcebf8; color: #0b2f57; border: 1px dashed #1b66a8; }
+      .lv-bar-ap { background: #1b66a8; color: #fff; border: 1px solid #1b66a8; }
+      .lv-bar-tk { background: #cbd5e1; color: #334155; border: 1px solid #94a3b8; }
+      .lv-bar-over { box-shadow: 0 0 0 2px #f0b4ae; }
+      .lv-chip { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 0.68rem; font-weight: 600; font-style: normal; }
+      .lv-chip-purple { background: #ede9fe; color: #5b3fb5; margin-left: 6px; }
+      .lv-chip-blue { background: #dcebf8; color: #0b2f57; }
+      .lv-chip-green { background: #dcfce7; color: #14532d; }
+      .lv-chip-grey { background: #eef2f6; color: #334155; }
+      .lv-msg { font-size: 0.8rem; margin: 0.4rem 0; color: #14532d; }
+      .lv-msg-error { color: #b42318; }
+      .lv-backdrop { position: fixed; inset: 0; background: rgba(8, 26, 48, 0.45); z-index: 1200; }
+      .lv-modal { position: fixed; z-index: 1201; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(640px, 94vw); max-height: 92vh; overflow-y: auto; background: #fff; border-radius: 14px; border: 1px solid #cfdbe8; padding: 1.3rem 1.5rem; box-sizing: border-box; }
+      .lv-mh { display: flex; align-items: center; justify-content: space-between; }
+      .lv-mh h4 { margin: 0; font-size: 1.1rem; }
+      .lv-fields { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 0.8rem; }
+      .lv-f { display: block; flex: 1 1 150px; min-width: 0; }
+      .lv-f-wide { flex: 1 1 100%; }
+      .lv-f-block { display: block; margin-top: 0.8rem; }
+      .lv-f input, .lv-f select, .lv-f textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 0.55rem 0.7rem; border: 1px solid #b9c8d8; border-radius: 8px; font: inherit; font-size: 0.88rem; background: #fff; }
+      .lv-calc { display: flex; gap: 1.2rem; flex-wrap: wrap; margin-top: 0.8rem; font-size: 0.82rem; color: #2b3a4a; }
+      .lv-warn { margin-top: 0.9rem; border: 1px solid #f0b4ae; background: #fff1f0; border-radius: 10px; padding: 0.8rem 1rem; }
+      .lv-warn-t { font-size: 0.88rem; font-weight: 700; color: #b42318; }
+      .lv-warn-b { font-size: 0.8rem; color: #7a271a; margin-top: 4px; line-height: 1.5; }
+      .lv-warn-n { font-size: 0.74rem; color: #7a271a; margin-top: 6px; }
+      .lv-actions { display: flex; gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; margin-top: 1.1rem; }
+      .lv-two { display: flex; gap: 1.2rem; align-items: flex-start; flex-wrap: wrap; }
+      .lv-card { background: #fff; border: 1px solid #cfdbe8; border-radius: 12px; padding: 1rem 1.2rem; box-sizing: border-box; }
+      .lv-card h3 { margin: 0; font-size: 1.05rem; }
+      .lv-card-main { flex: 1 1 560px; min-width: 0; }
+      .lv-card-side { flex: 0 0 310px; max-width: 100%; }
+      .lv-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+      .lv-table th { text-align: left; padding: 0.55rem 0.7rem; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4a5b6e; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+      .lv-table td { padding: 0.65rem 0.7rem; border-top: 1px solid #cfdbe8; color: #2b3a4a; }
+      .lv-link { background: none; border: 0; color: #1b66a8; font: inherit; font-weight: 600; cursor: pointer; }
+      .lv-limit { display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 0; border-top: 1px solid #cfdbe8; font-size: 0.86rem; }
+      .lv-step { display: flex; gap: 6px; align-items: center; }
+      .lv-step b { width: 22px; text-align: center; }
+      .lv-limit-note { margin-top: 0.8rem; padding-top: 0.7rem; border-top: 1px solid #cfdbe8; }
+      .lv-check { display: block; margin-top: 0.7rem; font-size: 0.84rem; }
+      .lv-check input { width: auto; margin-right: 6px; }
       th.sort-th {
         cursor: pointer;
         user-select: none;
@@ -21231,6 +21316,20 @@
                       <span class="nav-label">Tasks</span>
                       <span class="nav-arrow" aria-hidden="true">→</span>
                     </button>
+                    <button
+                      class="dashboard-link"
+                      type="button"
+                      id="leaveNav"
+                      hidden
+                      aria-label="Leave planner"
+                      title="Leave planner"
+                    >
+                      <svg class="nav-icon" aria-hidden="true">
+                        <use href="#icon-calendar"></use>
+                      </svg>
+                      <span class="nav-label">Leave planner</span>
+                      <span class="nav-arrow" aria-hidden="true">→</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -24606,6 +24705,14 @@
               </div>
             </div>
 
+            <div class="card" id="leaveWorkspace" hidden>
+              <div class="card-body">
+                <div data-calc-root="leave-planner">
+                  <p class="form-note" data-calc-loading>Loading&hellip;</p>
+                </div>
+              </div>
+            </div>
+
             <div class="card" id="mastersWorkspace" hidden>
               <div class="card-body">
                 <div data-calc-root="masters">
@@ -25663,6 +25770,7 @@
     <script src="/portal/thomson-schedule.js" defer></script>
     <script src="/portal/thomson-terms-core.js" defer></script>
     <script src="/portal/tasks.js" defer></script>
+    <script src="/portal/leave.js" defer></script>
     <script src="/portal/chat.js" defer></script>
     <script src="/portal/app.js" defer></script>
     <dialog class="pw-dialog" id="passwordDialog" aria-labelledby="passwordDialogTitle">

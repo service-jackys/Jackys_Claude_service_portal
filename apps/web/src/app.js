@@ -1522,6 +1522,11 @@
     $('#pricingMastersNav').hidden = !canReadPricingConfig;
     $('#reportsNav').hidden = !hasPermission('reports.read');
     $('#tasksNav').hidden = !hasPermission('tasks.use');
+    $('#leaveNav').hidden = !(
+      hasPermission('leave_planner.read') ||
+      hasPermission('leave_planner.self') ||
+      hasPermission('leave_planner.write')
+    );
     const canChat = hasPermission('chat.use');
     $('#chatNav').hidden = !canChat;
     ['discussJobCardButton', 'discussAppointmentButton', 'discussComplaintButton'].forEach((id) => {
@@ -1543,6 +1548,7 @@
       hasPermission('b2b_master.write') ||
       hasPermission('pricing_config.read') ||
       hasPermission('ai_settings.manage') ||
+      hasPermission('leave_planner.manage') ||
       hasPermission('admin.users')
     );
     $('#walkInNav').hidden = !hasPermission('service_job_card.write');
@@ -18888,6 +18894,7 @@ ${bodyHtml}
     if (hasPermission('ai_settings.manage')) tabs.push(['ai', 'AI settings']);
     if (hasPermission('admin.users')) tabs.push(['walkin', 'Walk-in']);
     if (hasPermission('admin.users')) tabs.push(['tat', 'TAT']);
+    if (hasPermission('leave_planner.manage')) tabs.push(['staff', 'Service staff']);
     if (!tabs.some(([key]) => key === mastersTab)) mastersTab = tabs[0][0];
     root.innerHTML =
       '<div class="ws-tabs" role="tablist" aria-label="Masters">' +
@@ -18917,6 +18924,7 @@ ${bodyHtml}
     else if (mastersTab === 'appliances') await renderApplianceMasterTab(body);
     else if (mastersTab === 'walkin') await renderWalkInSettingsTab(body);
     else if (mastersTab === 'tat') await renderTatSettingsTab(body);
+    else if (mastersTab === 'staff') await getLeaveUi().renderStaffMaster(body);
     else if (mastersTab === 'ai') {
       body.innerHTML =
         '<p class="form-note">Optional. Connects an AI service that can put the Thomson Smart advice into words. Prices, days and margins are always worked out by the portal; the AI only writes the sentences. With no key, or if the AI fails, the calculator shows its own computed advice. The key is stored encrypted and is never shown again.</p>' +
@@ -26680,6 +26688,18 @@ ${bodyHtml}
   }
 
   let tasksUi = null;
+  let leaveUi = null;
+  function getLeaveUi() {
+    if (!leaveUi)
+      leaveUi = window.JdLeave.create({
+        apiRequest,
+        apiBlob: apiBlobRequest,
+        download: rdDownloadBlob,
+        escapeHtml,
+      });
+    return leaveUi;
+  }
+
   function getTasksUi() {
     if (!tasksUi) {
       tasksUi = window.JdTasks.create({
@@ -26917,6 +26937,17 @@ ${bodyHtml}
         return getTasksUi().renderPage(root);
       },
     },
+    'leave-planner': {
+      navId: 'leaveNav',
+      workspaceId: 'leaveWorkspace',
+      heading: 'Leave planner',
+      description:
+        'Plan the yearly annual leave of the service center staff so people of the same team role are not off together.',
+      permission: ['leave_planner.read', 'leave_planner.self', 'leave_planner.write'],
+      hideCurrencyNote: true,
+      domains: [],
+      load: (root) => getLeaveUi().renderPlanner(root),
+    },
     'revenue-dashboard': {
       navId: 'revenueDashNav',
       workspaceId: 'revenueDashWorkspace',
@@ -26971,7 +27002,13 @@ ${bodyHtml}
       heading: 'Masters',
       description:
         'Upload and check the master lists the forms read: stock items, B2B customers and appliances. AI settings are also kept here.',
-      permission: ['stock.write', 'b2b_master.write', 'pricing_config.read', 'ai_settings.manage'],
+      permission: [
+        'stock.write',
+        'b2b_master.write',
+        'pricing_config.read',
+        'ai_settings.manage',
+        'leave_planner.manage',
+      ],
       hideCurrencyNote: true,
       domains: [],
       load: (root) => renderMastersPage(root),
@@ -42245,6 +42282,7 @@ ${bodyHtml}
     }
   });
   $('#tasksNav')?.addEventListener('click', () => setWorkspaceMode('tasks'));
+  $('#leaveNav')?.addEventListener('click', () => setWorkspaceMode('leave-planner'));
   $('#chatNav')?.addEventListener('click', () => setWorkspaceMode('chat'));
   $('#discussJobCardButton')?.addEventListener('click', () =>
     discussRecord('job_card', currentJobCardId),

@@ -5205,6 +5205,32 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #404 — Annual leave planner for the service center staff
+
+- **Date:** 2026-12-18
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate, migration 127), restart the API, hard-refresh, then give the new permissions to the roles.
+- **Scope:** New page Records > Leave planner, and a new tab Admin > Masters > Service staff. Mockup "Annual leave planner mockup" approved 18 Dec.
+
+**Why.** Staff take leave their own way and clash (two helpers or two technicians off together). Every person is entitled to 30 days of paid leave a year. The Service Head plans at the start of the year and approves.
+
+**What changed:**
+
+1. **Yearly planner.** Staff grouped by team role, months across, a bar for each leave (Planned dashed, Approved solid, Taken grey), and Entitled, Planned and Left for each person. Year switch, team role filter, Download .xlsx and Add leave.
+2. **Add leave on behalf of staff.** Anyone with the add and change permission enters leave for any staff member. Click an empty space in a row to start with that date, click a bar to edit, approve or cancel.
+3. **Clash rule, limit per team role.** On any day, the number of other people of the same team role who are off must stay below the limit (default 1 for every role, changed in Masters > Service staff > Role limits). Management has no limit.
+4. **Over the limit or over the days left.** Shows a red warning with who is already off and when. Only a user with the approve permission can go ahead, and a reason is required. The leave is saved as approved, marked "past the limit" with the reason, and written to the activity log.
+5. **Calendar days.** Both the first and last day count. Leave across New Year is split by year for the balance. Taken is worked out automatically (approved and the end date has passed, Dubai time).
+6. **Service staff master (new list).** Everyone in the service center, with or without a login. Optional link to a portal login and to a technician record. The Technician master and the user logins are not changed. Management staff can be marked hidden.
+7. **Who sees what.** Admin and users with Manage see everyone. Users with See leave planner see everyone except hidden management rows. Users with Own leave only see just their own row.
+8. **Approved leave can only be changed or cancelled by an approver, with a reason.** The same person cannot be booked twice on the same days.
+9. **Five new permissions** (all given to Admin): leave_planner.read, .self, .write, .approve, .manage.
+
+**Defaults taken (tell me if any should change):** leave year is the calendar year, no carry-over, annual leave only (no sick or unpaid), and HR means any role given the approve permission.
+
+**Data / API.** Migration 127 (service_staff, leave_role_limits, staff_leaves, five permissions), additive only. Routes under /api/leave.
+
+**Tests.** tests/integration/leave-planner.test.ts and tests/e2e/leave-planner.spec.ts, passing.
+
 ## Modification #403 — Click-to-sort column headings in the Tasks list
 
 - **Date:** 2026-12-18

@@ -66,6 +66,14 @@ const requestBodies = {
       },
     },
   },
+  leave: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { type: 'object' },
+      },
+    },
+  },
   roiTask: {
     required: true,
     content: {

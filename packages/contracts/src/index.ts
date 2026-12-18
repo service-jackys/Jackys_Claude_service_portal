@@ -2663,3 +2663,62 @@ export const aiAskRequestSchema = z
   })
   .strict();
 export type AiAskRequestInput = z.infer<typeof aiAskRequestSchema>;
+
+// Annual leave planner (modification #404).
+const leaveDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const leaveTeamRoles = [
+  'supervisor',
+  'technician',
+  'helper',
+  'carpenter_helper',
+  'customer_care',
+  'management',
+] as const;
+export const leaveCheckQuerySchema = z
+  .object({
+    staffId: z.string().regex(/^\d+$/),
+    startsOn: leaveDay,
+    endsOn: leaveDay,
+    excludeLeaveId: z.string().regex(/^\d+$/).optional(),
+  })
+  .strict();
+export const leaveCreateSchema = z
+  .object({
+    staffId: z.string().regex(/^\d+$/),
+    startsOn: leaveDay,
+    endsOn: leaveDay,
+    note: z.string().trim().max(500).optional(),
+    approve: z.boolean().optional(),
+    overrideReason: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export const leavePatchSchema = z
+  .object({
+    startsOn: leaveDay.optional(),
+    endsOn: leaveDay.optional(),
+    note: z.string().trim().max(500).nullable().optional(),
+    status: z.enum(['planned', 'approved', 'cancelled']).optional(),
+    overrideReason: z.string().trim().max(500).optional(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
+export const leaveStaffSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    teamRole: z.enum(leaveTeamRoles),
+    profileId: z.string().regex(/^\d+$/).nullable().optional(),
+    technicianId: z.string().regex(/^\d+$/).nullable().optional(),
+    joinedOn: leaveDay.nullable().optional(),
+    annualLeaveDays: z.number().int().min(0).max(366).optional(),
+    managementOnly: z.boolean().optional(),
+    active: z.boolean().optional(),
+  })
+  .strict();
+export const leaveLimitsSchema = z
+  .object({
+    limits: z.record(
+      z.enum(['supervisor', 'technician', 'helper', 'carpenter_helper', 'customer_care']),
+      z.number().int().min(1).max(20),
+    ),
+  })
+  .strict();
