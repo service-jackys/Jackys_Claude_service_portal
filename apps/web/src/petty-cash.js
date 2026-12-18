@@ -178,33 +178,59 @@
 
     function head() {
       const d = st.data;
-      return (
-        '<div class="pc-head"><h3>Petty cash</h3>' +
+      const table = st.view === 'table';
+      const close = st.view === 'close';
+      const monthName = MONTHS[Number(d.month.slice(5, 7)) - 1];
+      const title = close
+        ? monthName + ' close (Service Head and Admin)'
+        : table
+          ? 'Petty cash book'
+          : 'Petty cash';
+      const status = d.voucher
+        ? chip(
+            STEP_LABELS[STEPS.indexOf(d.voucher.status)],
+            d.voucher.status === 'released' ? 'green' : 'blue',
+          )
+        : chip(close ? 'Draft' : 'Open', 'blue');
+      const arrows = (inner) =>
         '<button type="button" class="pc-btn pc-btn-mini" data-pcc-month="-1" aria-label="Previous month">&#9664;</button>' +
-        '<strong class="pc-month">' +
-        esc(monthLabel(d.month)) +
-        '</strong>' +
-        '<button type="button" class="pc-btn pc-btn-mini" data-pcc-month="1" aria-label="Next month">&#9654;</button>' +
-        (d.voucher
-          ? chip(
-              STEP_LABELS[STEPS.indexOf(d.voucher.status)],
-              d.voucher.status === 'released' ? 'green' : 'blue',
-            )
-          : chip('Open', 'blue')) +
+        inner +
+        '<button type="button" class="pc-btn pc-btn-mini" data-pcc-month="1" aria-label="Next month">&#9654;</button>';
+      const canAdd = d.can.write && !d.locked;
+      return (
+        (table ? '<div class="pc-crumb">Records &gt; Petty cash</div>' : '') +
+        '<div class="pc-head"><h3>' +
+        esc(title) +
+        '</h3>' +
+        (close
+          ? status
+          : arrows(
+              table
+                ? '<strong class="pc-month">' + esc(monthLabel(d.month)) + '</strong>'
+                : '<span class="pc-monthlbl">' + esc(monthLabel(d.month)) + '</span>',
+            ) + (table ? status : '')) +
         '<span class="pc-grow"></span>' +
         '<span class="pc-seg" role="group" aria-label="View">' +
         '<button type="button" class="' +
         (st.view === 'cards' ? 'on' : '') +
         '" data-pcc-view="cards">Cards</button>' +
         '<button type="button" class="' +
-        (st.view === 'table' ? 'on' : '') +
+        (table ? 'on' : '') +
         '" data-pcc-view="table">Table</button>' +
         '<button type="button" class="' +
-        (st.view === 'close' ? 'on' : '') +
+        (close ? 'on' : '') +
         '" data-pcc-view="close">Month close</button></span>' +
-        '<button type="button" class="pc-btn" data-pcc-xlsx>Download .xlsx</button>' +
-        (d.can.write && !d.locked
-          ? '<button type="button" class="pc-btn" data-pcc-snap>Snap a receipt</button><button type="button" class="pc-btn pc-btn-primary" data-pcc-add>+ Add expense</button>'
+        (table || close
+          ? '<button type="button" class="pc-btn" data-pcc-xlsx>Download .xlsx</button>'
+          : '') +
+        (table
+          ? '<button type="button" class="pc-btn" data-pcc-view="close">Month voucher</button>'
+          : '') +
+        (canAdd && !close && !table
+          ? '<button type="button" class="pc-btn pc-btn-lg" data-pcc-snap>Snap a receipt</button>'
+          : '') +
+        (canAdd && !close
+          ? '<button type="button" class="pc-btn pc-btn-primary pc-btn-lg" data-pcc-add>+ Add expense</button>'
           : '') +
         '</div><p class="pc-msg" data-pcc-note hidden></p>'
       );
@@ -222,13 +248,22 @@
 
     // ------------------------------------------------------------------ cards view (Option B)
     function stepperHtml(voucher) {
-      const at = voucher ? STEPS.indexOf(voucher.status) : 0;
+      // Mockup shows four steps: Draft, Checked, Approved, Released. The Draft step reads
+      // "Submitted" once the custodian has submitted the voucher.
+      const status = voucher ? voucher.status : 'draft';
+      const at = { draft: 0, submitted: 0, checked: 1, approved: 2, released: 3 }[status];
+      const labels = [
+        status === 'draft' ? 'Draft' : 'Submitted',
+        'Checked',
+        'Approved',
+        'Released',
+      ];
       return (
         '<div class="pc-stepper">' +
-        STEPS.slice(0, 5)
-          .map((s, i) => {
-            const done = i < at || (voucher && voucher.status === 'released');
-            const on = i === at;
+        labels
+          .map((label, i) => {
+            const done = i < at || status === 'released' || (i === 0 && status !== 'draft');
+            const on = i === at && !done;
             return (
               (i ? '<i class="pc-bar' + (i <= at ? ' on' : '') + '"></i>' : '') +
               '<span class="pc-stp' +
@@ -236,7 +271,7 @@
               '"><b>' +
               (done ? '&#10003;' : i + 1) +
               '</b><em>' +
-              STEP_LABELS[i] +
+              label +
               '</em></span>'
             );
           })
@@ -285,11 +320,17 @@
         ? Math.max(0, Math.min(100, (d.balances.cashInHand / d.settings.floatAmount) * 100))
         : 0;
       const todo = [];
-      if (d.totals.missingReceipt) todo.push(d.totals.missingReceipt + ' entry has no receipt.');
+      const owedPeople = ownByPerson().length;
+      if (d.totals.missingReceipt)
+        todo.push(
+          d.totals.missingReceipt === 1
+            ? '1 entry has no receipt.'
+            : d.totals.missingReceipt + ' entries have no receipt.',
+        );
       if (d.balances.owedToStaff > 0)
         todo.push(
-          d.totals.ownCount +
-            ' staff payment(s) wait to be reimbursed (' +
+          (owedPeople === 1 ? '1 staff is' : owedPeople + ' staff are') +
+            ' waiting to be reimbursed (' +
             money(d.balances.owedToStaff) +
             ').',
         );
@@ -313,14 +354,20 @@
         '</div></div><div class="pc-right pc-sub">of the ' +
         money(d.settings.floatAmount) +
         ' float<br>Spent ' +
-        money(d.totals.fromFloat) +
-        ' this month · Owed to staff ' +
+        money(Math.max(0, d.settings.floatAmount - d.balances.cashInHand)) +
+        ' · Owed to staff ' +
         money(d.balances.owedToStaff) +
         '</div></div><div class="pc-meter"><i style="width:' +
         pct.toFixed(1) +
         '%"></i></div></div>' +
         (todo.length
-          ? '<div class="pc-todo"><b>To do:</b> ' + esc(todo.join(' ')) + '</div>'
+          ? '<div class="pc-todo"><b>To do:</b><span>' +
+            esc(todo.join(' ')) +
+            '</span><span class="pc-grow"></span>' +
+            (d.totals.missingReceipt
+              ? '<button type="button" class="pc-link" data-pcc-filter="missing">Fix now</button>'
+              : '') +
+            '</div>'
           : '') +
         '<div class="pc-panel pc-panel-flush"><div class="pc-filters"><b>This month</b>' +
         chips
@@ -390,7 +437,8 @@
         tile('Input VAT claimable', money(d.totals.inputVat), 'Entries with a TRN') +
         '</div><div class="pc-scroll"><table class="pc-table"><thead><tr><th>Date</th><th>Category</th><th>Supplier and job</th><th>TRN</th><th class="r">VAT</th><th class="r">Total</th><th>Paid from</th><th>File</th></tr></thead><tbody>' +
         (d.expenses.length
-          ? d.expenses
+          ? [...d.expenses]
+              .reverse()
               .map(
                 (e) =>
                   '<tr data-pcc-open="' +
@@ -403,8 +451,8 @@
                   esc(e.supplier) +
                   '</b><div class="pc-sub">' +
                   esc(
-                    (e.jobCardRef ? e.jobCardRef + ' · ' : '') +
-                      (e.paidFrom === 'own' ? e.paidByName + ' paid' : e.description),
+                    (e.paidFrom === 'own' ? e.paidByName + ' paid, owed to him' : e.description) +
+                      (e.jobCardRef ? ' · ' + e.jobCardRef : ''),
                   ) +
                   '</div></td><td>' +
                   (e.supplierTrn ? esc(e.supplierTrn) : chip('No TRN', 'red')) +
@@ -429,7 +477,7 @@
             money(d.totals.month) +
             '</td><td></td><td></td></tr>'
           : '<tr><td colspan="8" class="pc-empty">No expenses this month yet.</td></tr>') +
-        '</tbody></table></div><p class="pc-sub pc-pad">Entries without a TRN are marked No TRN and carry no input VAT. Each entry needs its invoice or receipt attached. Once the voucher is submitted the entries lock.</p>'
+        '</tbody></table></div><p class="pc-sub pc-pad">Entries without a TRN are marked No TRN and carry no input VAT. Each entry needs its invoice or receipt attached. Once the month voucher is submitted the entries lock. Staff who paid from their own money are reimbursed on the same voucher.</p>'
       );
     }
 
@@ -464,18 +512,18 @@
         (extra || '') +
         '</div>';
       const per = ownByPerson();
-      const sign = (label, who, when, waitText, n) =>
+      const sign = (label, who, when, waitText, n, verb) =>
         row(
           who ? 'done' : 'wait',
           n,
           label,
-          who ? esc(who) + (when ? ', ' + stamp(when) : '') : waitText,
+          who ? esc(who) + (when ? ', ' + verb + ' ' + stamp(when) : '') : waitText,
         );
       const owedLine = per.length
         ? ' and <b>' +
           money(d.balances.owedToStaff) +
           '</b> to reimburse ' +
-          esc(per.map(([n, a]) => n + ' (' + money(a) + ')').join(', '))
+          esc(per.map(([n, a]) => n + ' (' + money(a) + ')').join(' and '))
         : '';
       const buttons = [];
       if (status === 'submitted' && d.can.check)
@@ -506,10 +554,11 @@
           d.expenses.length ? 'done' : 'wait',
           2,
           'TRN entered, or marked No TRN',
-          d.totals.noTrn +
-            ' No TRN (no VAT claim), ' +
-            (d.expenses.length - d.totals.noTrn) +
-            ' with TRN',
+          d.expenses.length -
+            d.totals.noTrn +
+            ' with TRN, ' +
+            d.totals.noTrn +
+            ' No TRN (no VAT claim, 0.00)',
         ) +
         row(
           okCash ? 'done' : 'now',
@@ -550,7 +599,7 @@
           draft && d.can.write
             ? '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="submit"' +
                 (d.expenses.length && okReceipts ? '' : ' disabled') +
-                '>Submit voucher</button>'
+                '>Prepare voucher</button>'
             : '',
         ) +
         '<div class="pc-info">Ask Accounts to release <b>' +
@@ -584,11 +633,25 @@
           ? '<div class="pc-reopen"><input class="pc-in" data-pcc-reopen-reason maxlength="500" placeholder="Reason to reopen (required)"><button type="button" class="pc-btn" data-pcc-step="reopen">Reopen voucher</button></div>'
           : '') +
         '</div><div class="pc-col"><div class="pc-panel"><div class="pc-lbl">Who signs</div>' +
-        sign('Dept. Head', v && v.checkedByName, v && v.checkedAt, 'Service Head, waiting', 1) +
-        sign('Receiver', v && v.submittedByName, v && v.submittedAt, 'Custodian, waiting', 2) +
-        sign('Accounts', v && v.releasedByName, v && v.releasedAt, 'Waiting', 3) +
-        sign('Management', v && v.approvedByName, v && v.approvedAt, 'Waiting', 4) +
-        '</div><div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Settings</div>' +
+        sign(
+          'Dept. Head',
+          v && v.checkedByName,
+          v && v.checkedAt,
+          'Service Head, waiting',
+          1,
+          'checked',
+        ) +
+        sign(
+          'Receiver',
+          v && v.submittedByName,
+          v && v.submittedAt,
+          'Custodian, waiting',
+          2,
+          'submitted',
+        ) +
+        sign('Accounts', v && v.releasedByName, v && v.releasedAt, 'Waiting', 3, 'released') +
+        sign('Management', v && v.approvedByName, v && v.approvedAt, 'Waiting', 4, 'approved') +
+        '</div><div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Admin settings</div>' +
         (d.can.manage
           ? '<button type="button" class="pc-link" data-pcc-settings>Edit</button>'
           : '') +
@@ -597,8 +660,12 @@
         '</b><span>Low cash alert below</span><b>' +
         money(d.settings.lowCashAlert) +
         '</b><span>Custodian</span><b>' +
-        esc(d.settings.custodianName || 'Not chosen') +
-        '</b><span>Largest single expense</span><b>' +
+        esc(d.settings.custodianName || 'Chosen by Admin') +
+        '</b><span>Categories and A/c. Head</span><b>' +
+        d.categories.filter((c) => c.active && c.acHead).length +
+        ' of ' +
+        d.categories.filter((c) => c.active).length +
+        ' set</b><span>Largest single expense</span><b>' +
         money(d.settings.largeExpenseLimit) +
         '</b></div></div></div></div>'
       );
@@ -790,17 +857,17 @@
         (extra || '') +
         '></label>';
       mount.innerHTML =
-        '<div class="pc-backdrop" data-pcc-close></div><div class="pc-modal pc-modal-wide" role="dialog" aria-modal="true" aria-labelledby="pcAddTitle">' +
+        '<div class="pc-backdrop" data-pcc-close></div><div class="pc-modal pc-modal-wide pc-modal-3" role="dialog" aria-modal="true" aria-labelledby="pcAddTitle">' +
         '<div class="pc-mh"><h4 id="pcAddTitle">' +
         (expense ? (editable ? 'Change expense' : 'Expense') : 'Add expense in 3 easy steps') +
         '</h4><button type="button" class="pc-btn pc-btn-mini" data-pcc-close aria-label="Close">&times;</button></div>' +
-        '<p class="pc-sub">Receipt first, then the details, then who paid. Save stays off until all three are done.</p>' +
+        '<p class="pc-sub">Receipt first, then the details, then who paid. The Save button stays off until all three are done.</p>' +
         '<div class="pc-steps">' +
         '<div class="pc-step" data-step="1"><div class="pc-step-h"><span class="pc-dot" data-dot="1">1</span><b>Attach the receipt</b></div>' +
         '<div class="pc-drop" data-drop><div class="pc-drop-name" data-file-name>' +
         (existing ? esc(existing.fileName) : 'No file yet') +
         '</div><div class="pc-sub" data-file-sub>' +
-        (existing ? 'Attached' : 'PDF, JPG or PNG. A photo of the bill is fine.') +
+        (existing ? 'Attached' : 'Choose the bill or take a photo') +
         '</div>' +
         (editable
           ? '<label class="pc-btn pc-filebtn">' +
@@ -811,7 +878,7 @@
               esc(existing.url) +
               '">Open receipt</a>'
             : '') +
-        '</div><p class="pc-sub">This is the proof for Accounts and for VAT.</p></div>' +
+        '</div><p class="pc-sub">PDF, JPG or PNG. A photo of the bill is fine. This is the proof for Accounts and for VAT.</p></div>' +
         '<div class="pc-step" data-step="2"><div class="pc-step-h"><span class="pc-dot" data-dot="2">2</span><b>What did you buy?</b></div><div class="pc-fields">' +
         input('spentOn', 'Date', '', 'date') +
         '<label class="pc-f"><span class="pc-lbl">Category</span><select class="pc-in" data-x="categoryId"' +
@@ -839,7 +906,7 @@
         ) +
         '<div class="pc-hint" data-trn-hint></div>' +
         input('invoiceNo', 'Invoice no.', ' maxlength="60"') +
-        input('totalAmount', 'Total on the bill (AED, incl. VAT)', ' inputmode="decimal"') +
+        input('totalAmount', 'Total on the bill (AED)', ' inputmode="decimal"') +
         '<div class="pc-hint" data-vat-hint></div></div></div>' +
         '<div class="pc-step" data-step="3"><div class="pc-step-h"><span class="pc-dot" data-dot="3">3</span><b>Who paid?</b></div>' +
         '<label class="pc-opt" data-opt="float"><input type="radio" name="pcfrom" value="float" hidden' +
@@ -854,19 +921,18 @@
         input('jobCardRef', 'Job card (optional)', ' maxlength="60"') +
         '<div data-large-box hidden>' +
         input('largeNote', 'Note for Management (needed above the limit)', ' maxlength="500"') +
-        '</div></div></div>' +
+        '</div>' +
         '<p class="pc-msg pc-msg-error" data-pcc-err hidden></p>' +
-        '<div class="pc-actions">' +
+        (editable
+          ? '<button type="button" class="pc-btn pc-btn-primary pc-wide" data-pcc-save>Save expense</button>'
+          : '') +
+        '<div class="pc-actions pc-actions-end">' +
         (expense && editable
           ? '<button type="button" class="pc-btn pc-btn-danger-outline" data-pcc-delete>Delete</button>'
           : '') +
         '<span class="pc-grow"></span><button type="button" class="pc-btn" data-pcc-close>' +
         (editable ? 'Cancel' : 'Close') +
-        '</button>' +
-        (editable
-          ? '<button type="button" class="pc-btn pc-btn-primary" data-pcc-save>Save expense</button>'
-          : '') +
-        '</div></div>';
+        '</button></div></div></div></div>';
       const modal = mount.querySelector('.pc-modal');
       mount
         .querySelectorAll('[data-pcc-close]')
@@ -890,10 +956,20 @@
         const needNote = total > limit;
         const s3 =
           (x.paidFrom === 'float' || x.paidByName.trim()) && (!needNote || x.largeNote.trim());
+        // A step shows its tick only when it and every step before it are done; the first
+        // step still to do is the active (blue) one, as on the approved board.
+        let earlier = true;
+        let activeSet = false;
         [s1, s2, s3].forEach((ok, i) => {
+          const done = ok && earlier;
+          earlier = earlier && ok;
+          const active = !done && !activeSet;
+          if (active) activeSet = true;
           const dot = q('[data-dot="' + (i + 1) + '"]');
-          dot.className = 'pc-dot ' + (ok ? 'done' : '');
-          dot.innerHTML = ok ? '&#10003;' : String(i + 1);
+          dot.className = 'pc-dot ' + (done ? 'done' : active ? 'now' : '');
+          dot.innerHTML = done ? '&#10003;' : String(i + 1);
+          q('[data-step="' + (i + 1) + '"]').className =
+            'pc-step' + (done ? ' pc-step-done' : active ? ' pc-step-active' : '');
         });
         q('[data-trn-hint]').innerHTML =
           x.supplierTrn === ''
@@ -904,7 +980,9 @@
         q('[data-vat-hint]').innerHTML =
           total > 0
             ? x.supplierTrn && trnOk
-              ? 'Includes VAT ' + money(total / 21) + '. Input VAT can be claimed.'
+              ? '<span class="pc-pos">Includes VAT ' +
+                money(total / 21) +
+                '. Input VAT can be claimed.</span>'
               : 'No input VAT is claimed on this entry.'
             : '';
         q('[data-opt="float"]').className = 'pc-opt' + (x.paidFrom === 'float' ? ' on' : '');
@@ -1047,11 +1125,11 @@
         })
         .join('');
       const total = d.totals.month;
-      const sign = (label, who, when) =>
+      const sign = (label, who, when, verb) =>
         '<div class="sign-box">' +
         label +
         '<br><span class="pc-p-small">' +
-        (who ? 'Signed on screen: ' + esc(who) + ', ' + stamp(when) : 'name / signature / date') +
+        (who ? esc(verb) + ' on screen, ' + esc(stamp(when)) : 'name / signature / date') +
         '</span></div>';
       const per = ownByPerson();
       const topUp = Math.max(0, d.settings.floatAmount - d.balances.cashInHand);
@@ -1062,7 +1140,7 @@
         e.files.filter((f) => !/^image\//.test(f.contentType)).map((f) => ({ e, f })),
       );
       const body =
-        '<style>.pc-p-small{font-size:10px;color:#666}.pc-p-img{page-break-inside:avoid;margin:10px 0;text-align:center}.pc-p-img img{max-width:100%;max-height:230mm;border:1px solid #ccc}.pc-p-th{width:32px}</style>' +
+        '<style>.pc-p-small{font-size:10px;color:#666}.pc-p-img{page-break-before:always;page-break-inside:avoid;margin:0 0 10px;text-align:center}.pc-p-img img{max-width:100%;max-height:235mm;border:1px solid #ccc}.pc-p-th{width:32px}.pc-p-page{display:flex;flex-direction:column;min-height:262mm}.pc-p-foot{margin-top:auto;display:flex;justify-content:space-between;font-size:10px;color:#888}.pc-p-acc{display:grid;grid-template-columns:1fr 1fr 1fr 120px;gap:16px;align-items:end;margin-top:10px}.pc-p-acc span{border-bottom:1px solid #444;padding-bottom:3px;font-size:12px}.pc-p-stamp{border:1px dashed #888;height:62px;display:flex;align-items:center;justify-content:center;color:#888;font-size:11px}</style><div class="pc-p-page"><div>' +
         '<div class="doc-head quote-head"><img class="logo logo-big" src="' +
         deps.logo +
         '" alt="Jacky\'s Distribution LLC" /><div class="qh-service"><span>Jacky\'s Service Center</span></div><div class="qh-title">PETTY CASH VOUCHER</div><div class="qh-ref">Voucher No: <strong>' +
@@ -1098,19 +1176,20 @@
         list.reduce((s, e) => s + e.files.length, 0) +
         ' files</td></tr></tbody></table>' +
         '<div class="sign-row" style="grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px">' +
-        sign('Dept. Head', v && v.checkedByName, v && v.checkedAt) +
-        sign('Receiver', v && v.submittedByName, v && v.submittedAt) +
-        sign('Accounts', v && v.releasedByName, v && v.releasedAt) +
-        sign('Management', v && v.approvedByName, v && v.approvedAt) +
+        sign('Dept. Head', v && v.checkedByName, v && v.checkedAt, 'Checked') +
+        sign('Receiver', v && v.submittedByName, v && v.submittedAt, 'Submitted') +
+        sign('Accounts', v && v.releasedByName, v && v.releasedAt, 'Released') +
+        sign('Management', v && v.approvedByName, v && v.approvedAt, 'Approved') +
         '</div>' +
-        '<h2 style="margin-top:26px">For accounts use only</h2><table><tbody><tr><td style="height:34px">A/c. Head :</td><td>Dept. :</td><td>Amount :</td><td style="width:110px;text-align:center;color:#888">(STAMP)</td></tr></tbody></table>' +
-        '<p style="font-size:10px;color:#888;margin-top:14px">Printed ' +
+        '<h2 style="margin-top:26px">For accounts use only</h2><div class="pc-p-acc"><span>A/c. Head :</span><span>Dept. :</span><span>Amount :</span><div class="pc-p-stamp">(STAMP)</div></div></div>' +
+        '<div class="pc-p-foot"><span>Printed ' +
         esc(longDate(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }))) +
-        (v ? ' · Status: ' + esc(STEP_LABELS[STEPS.indexOf(v.status)]) : ' · Draft') +
-        '</p>' +
+        '</span><span>Page 1 of ' +
+        (1 + images.length) +
+        (images.length ? ', then the ' + images.length + ' attached invoices and receipts' : '') +
+        '</span></div></div>' +
         (images.length || others.length
-          ? '<div class="pg-break"></div><h2>Attached invoices and receipts</h2>' +
-            images
+          ? images
               .map(
                 ({ e, f }) =>
                   '<div class="pc-p-img"><div style="font-size:11px;margin-bottom:4px">' +
@@ -1165,14 +1244,14 @@
           )
           .join('');
       root.innerHTML =
-        '<div class="pc"><div class="pc-panel pc-narrow"><h3>Petty cash settings</h3><p class="pc-sub">Only users given the Petty cash permissions see the Records page. Permissions are set in Roles &amp; Permissions.</p>' +
-        '<div class="pc-fields"><label class="pc-f"><span class="pc-lbl">Float amount (AED)</span><input class="pc-in" data-set="floatAmount" inputmode="decimal" value="' +
-        s.floatAmount.toFixed(2) +
+        '<div class="pc"><div class="pc-panel pc-narrow"><h3>Petty cash settings</h3><p class="pc-sub">Admin &gt; Masters &gt; Petty cash. Only users given the Petty cash permissions see this and the Records page.</p>' +
+        '<div class="pc-fields pc-fields-2"><label class="pc-f"><span class="pc-lbl">Float amount (AED)</span><input class="pc-in" data-set="floatAmount" inputmode="decimal" value="' +
+        money(s.floatAmount) +
         '"><span class="pc-sub">Management may confirm 2,000 or 3,000. Change here any time.</span></label>' +
         '<label class="pc-f"><span class="pc-lbl">Low cash alert below (AED)</span><input class="pc-in" data-set="lowCashAlert" inputmode="decimal" value="' +
-        s.lowCashAlert.toFixed(2) +
+        money(s.lowCashAlert) +
         '"></label>' +
-        '<label class="pc-f"><span class="pc-lbl">Custodian (holds the float)</span><select class="pc-in" data-set="custodianProfileId"><option value="">Not chosen</option>' +
+        '<label class="pc-f"><span class="pc-lbl">Custodian (enters expenses)</span><select class="pc-in" data-set="custodianProfileId"><option value="">Choose a user</option>' +
         data.logins
           .map(
             (l) =>
@@ -1187,12 +1266,12 @@
           .join('') +
         '</select></label>' +
         '<label class="pc-f"><span class="pc-lbl">Largest single expense (AED)</span><input class="pc-in" data-set="largeExpenseLimit" inputmode="decimal" value="' +
-        s.largeExpenseLimit.toFixed(2) +
+        money(s.largeExpenseLimit) +
         '"><span class="pc-sub">Above this needs a note for Management.</span></label></div>' +
         '<div class="pc-lbl pc-pad">Categories and A/c. Head</div><table class="pc-table"><thead><tr><th>Category</th><th>A/c. Head (from Accounts)</th><th></th></tr></thead><tbody data-cats>' +
         catRows() +
         '</tbody></table>' +
-        '<div class="pc-actions"><button type="button" class="pc-btn" data-cat-add>+ Add category</button><span class="pc-grow"></span><button type="button" class="pc-btn pc-btn-primary" data-set-save>Save settings</button></div><p class="pc-msg" data-set-msg hidden></p></div></div>';
+        '<p class="pc-sub pc-pad">Permissions in Roles and Permissions: see petty cash, add expenses (custodian), check (Service Head), approve, manage settings.</p><div class="pc-actions"><button type="button" class="pc-btn" data-cat-add>+ Add category</button><span class="pc-grow"></span><button type="button" class="pc-btn pc-btn-primary" data-set-save>Save settings</button></div><p class="pc-msg" data-set-msg hidden></p></div></div>';
       const msg = root.querySelector('[data-set-msg]');
       const sync = () => {
         root
