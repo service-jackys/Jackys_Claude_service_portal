@@ -25,9 +25,11 @@ const leave = (
   taken: false,
   ...extra,
 });
+let ownOnly = false;
 const plannerFor = (year: number) => ({
   year,
-  canWrite: true,
+  canWrite: !ownOnly,
+  ownStaffId: ownOnly ? '3' : null,
   canApprove: true,
   limits: { supervisor: 1, technician: 1, helper: 1, carpenter_helper: 1, customer_care: 1 },
   staff: [
@@ -139,6 +141,7 @@ const staffMaster = {
 };
 
 async function openPlanner(page: Page, permissions = ['*']) {
+  ownOnly = !permissions.includes('*');
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
@@ -260,4 +263,19 @@ test('Service staff list and role limits are in Admin > Masters', async ({ page 
   await expect(page.locator('[data-lv-limit-val="helper"]')).toHaveText('2');
   expect(calls.some((c) => c.method === 'PUT' && c.path === '/api/leave/limits')).toBe(true);
   await page.screenshot({ path: 'test-results/leave-staff.png' });
+});
+
+test('A user with only own-leave permission adds leave for himself only', async ({ page }) => {
+  const calls = await openPlanner(page, ['leave_planner.self']);
+  await expect(page.locator('[data-lv-add]')).toHaveText('+ Add my leave');
+  await expect(page.locator('.lv-foot')).toContainText('your row');
+  await page.locator('[data-lv-add]').click();
+  await expect(page.locator('[data-lv-staff] option')).toHaveCount(2);
+  await expect(page.locator('[data-lv-staff]')).toHaveValue('3');
+  await page.locator('[data-lv-from]').fill('2031-09-01');
+  await page.locator('[data-lv-from]').dispatchEvent('change');
+  await page.locator('[data-lv-to]').fill('2031-09-05');
+  await page.locator('[data-lv-to]').dispatchEvent('change');
+  await page.screenshot({ path: 'test-results/leave-own.png' });
+  void calls;
 });

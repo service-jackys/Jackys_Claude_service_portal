@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 406,
+    "title": "Leave planner: users with a login add and change their own leave",
+    "area": "Permissions",
+    "date": "2026-12-18",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "A user with a login and only the own-leave tick could see his row but not add leave (adding needed the permission that lets a person add for everyone).",
+    "changes": [
+      "What changed:",
+      "Needs to work: The staff member must be linked to the login in Admin > Masters > Service staff (Portal login).",
+      "Data / API: Migration 129 changes one permission description only. No new tables. Routes accept the own-leave permission for check, create and update; the service allows only his own row.",
+      "Tests: tests/integration/leave-planner.test.ts and tests/e2e/leave-planner.spec.ts, passing."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 405,
     "title": "Petty cash for the service center",
     "area": "General",

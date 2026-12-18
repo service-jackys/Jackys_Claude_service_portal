@@ -220,8 +220,10 @@
           .join('') +
         '</select>' +
         '<button type="button" class="lv-btn" data-lv-download>Download .xlsx</button>' +
-        (d.canWrite
-          ? '<button type="button" class="lv-btn lv-btn-primary" data-lv-add>+ Add leave</button>'
+        (d.canWrite || d.ownStaffId
+          ? '<button type="button" class="lv-btn lv-btn-primary" data-lv-add>' +
+            (d.canWrite ? '+ Add leave' : '+ Add my leave') +
+            '</button>'
           : '') +
         '</div>' +
         '<div class="lv-legend"><span><i class="lv-sw lv-bar-pl"></i> Planned</span><span><i class="lv-sw lv-bar-ap"></i> Approved</span><span><i class="lv-sw lv-bar-tk"></i> Taken</span><span class="lv-sub">Leave is counted in calendar days. 30 days a year for every person.</span></div>' +
@@ -233,8 +235,12 @@
         '</div><div class="lv-hcell lv-hnum">Entitled</div><div class="lv-hcell lv-hnum">Planned</div><div class="lv-hcell lv-hnum">Left</div></div>' +
         body +
         '</div></div>' +
-        (d.canWrite
-          ? '<p class="lv-sub lv-foot">Click an empty space in a row to add leave, click a bar to edit, approve or cancel it.</p>'
+        (d.canWrite || d.ownStaffId
+          ? '<p class="lv-sub lv-foot">' +
+            (d.canWrite
+              ? 'Click an empty space in a row to add leave, click a bar to edit, approve or cancel it.'
+              : 'Click an empty space in your row to add your leave, click your bar to change or cancel it. An approver approves it.') +
+            '</p>'
           : '') +
         '</div>';
       wirePlanner();
@@ -274,7 +280,7 @@
             if (leave) openLeaveDialog({ staff, leave });
             return;
           }
-          if (!st.data.canWrite) return;
+          if (!mayAct(track.dataset.lvTrack)) return;
           const rect = track.getBoundingClientRect();
           const yearStart = ms(st.data.year + '-01-01');
           const yearDays = Math.round((ms(st.data.year + '-12-31') - yearStart) / DAY) + 1;
@@ -289,11 +295,18 @@
     }
 
     // ------------------------------------------------------------------ leave dialog
+    // Write permission: any row. Own-leave permission: only the person's own row.
+    function mayAct(staffId) {
+      return Boolean(st.data.canWrite || (st.data.ownStaffId && st.data.ownStaffId === staffId));
+    }
+
     function openLeaveDialog(options) {
       const editing = options.leave || null;
       const canApprove = st.data.canApprove;
       const d = {
-        staffId: options.staff ? options.staff.id : options.staffId || '',
+        staffId: options.staff
+          ? options.staff.id
+          : options.staffId || (st.data.canWrite ? '' : st.data.ownStaffId || ''),
         startsOn: editing ? editing.startsOn : options.startsOn || '',
         endsOn: editing ? editing.endsOn : options.endsOn || '',
         note: editing ? editing.note || '' : '',
@@ -303,14 +316,16 @@
         seq: 0,
       };
       // An approved leave is only changed by an approver; everyone else sees it read-only.
-      const locked = Boolean(editing && editing.status === 'approved' && !canApprove);
+      const locked = Boolean(
+        editing && ((editing.status === 'approved' && !canApprove) || !mayAct(d.staffId)),
+      );
       const mount = host();
       const statusChip = editing
         ? editing.status === 'planned'
           ? '<span class="lv-chip lv-chip-blue">Planned</span>'
           : '<span class="lv-chip lv-chip-green">Approved</span>'
         : '<span class="lv-chip lv-chip-blue">Planned</span>';
-      const staffList = st.data.staff.filter((s) => s.teamRole !== undefined);
+      const staffList = st.data.staff.filter((s) => s.teamRole !== undefined && mayAct(s.id));
       mount.innerHTML =
         '<div class="lv-backdrop" data-lv-close></div><div class="lv-modal" role="dialog" aria-modal="true" aria-labelledby="lvTitle">' +
         '<div class="lv-mh"><h4 id="lvTitle">' +

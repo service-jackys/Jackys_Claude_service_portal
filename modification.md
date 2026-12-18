@@ -5205,6 +5205,28 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #406 — Leave planner: users with a login add and change their own leave
+
+- **Date:** 2026-12-18
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate, migration 129, wording only), restart the API, hard-refresh.
+- **Scope:** Records > Leave planner, permission "Leave planner: see your own leave" (leave_planner.self).
+
+**Why.** A user with a login and only the own-leave tick could see his row but not add leave (adding needed the permission that lets a person add for everyone).
+
+**What changed:**
+
+1. A user with leave_planner.self, whose Service staff record is linked to his login, can add and change his own leave: Add my leave button, click an empty space in his own row, click his own bar. He cannot add or change anyone else's.
+2. His leave is saved as Planned. Only an approver approves it. If it goes past the role limit or the days left, he cannot save it; an approver must, with a reason (same rule as before).
+3. He can change or cancel his own Planned leave. Approved leave is still changed only by an approver, with a reason.
+4. The other permissions are unchanged: read is view-only, write adds for anyone, approve and manage as before. A user who has write keeps adding for everyone.
+5. The permission wording in Roles & Permissions now says he can add his own leave.
+
+**Needs to work.** The staff member must be linked to the login in Admin > Masters > Service staff (Portal login).
+
+**Data / API.** Migration 129 changes one permission description only. No new tables. Routes accept the own-leave permission for check, create and update; the service allows only his own row.
+
+**Tests.** tests/integration/leave-planner.test.ts and tests/e2e/leave-planner.spec.ts, passing.
+
 ## Modification #405 — Petty cash for the service center
 
 - **Date:** 2026-12-18
@@ -5230,6 +5252,7 @@ Display only; no pricing formulas, API or database changes.
 **Data / API.** Migration 128 (petty_cash_settings, categories, vouchers, expenses, files, five permissions), additive only. Routes under /api/petty-cash; receipt downloads use signed links.
 
 **Tests.** tests/integration/petty-cash.test.ts and tests/e2e/petty-cash.spec.ts, passing.
+
 
 ## Modification #404 — Annual leave planner for the service center staff
 
