@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 404,
+    "title": "Annual leave planner for the service center staff",
+    "area": "General",
+    "date": "2026-12-18",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Staff take leave their own way and clash (two helpers or two technicians off together). Every person is entitled to 30 days of paid leave a year. The Service Head plans at the start of the year and approves.",
+    "changes": [
+      "What changed:",
+      "Defaults taken (tell me if any should change):: leave year is the calendar year, no carry-over, annual leave only (no sick or unpaid), and HR means any role given the approve permission.",
+      "Data / API: Migration 127 (service_staff, leave_role_limits, staff_leaves, five permissions), additive only. Routes under /api/leave.",
+      "Tests: tests/integration/leave-planner.test.ts and tests/e2e/leave-planner.spec.ts, passing."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 403,
     "title": "Click-to-sort column headings in the Tasks list",
     "area": "Tasks",

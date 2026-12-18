@@ -88,6 +88,8 @@ import { createPricingConfigHandlers } from '../pricing-config/routes.js';
 import { createChatHandlers } from '../chat/routes.js';
 import { createUserNoteHandlers } from '../user-notes/routes.js';
 import { createChatService } from '../chat/service.js';
+import { createLeaveHandlers } from '../staff-leave/routes.js';
+import { createLeaveService } from '../staff-leave/service.js';
 import { createRoiHandlers } from '../roi-tasks/routes.js';
 import { createRoiService } from '../roi-tasks/service.js';
 import { createPricingConfigService } from '../pricing-config/service.js';
@@ -109,6 +111,7 @@ export type RouteDefinition = {
     | 'createRole'
     | 'renameRole'
     | 'budgetVarianceConfig'
+    | 'leave'
     | 'roiTask'
     | 'chat'
     | 'aiAsk'
@@ -985,6 +988,19 @@ export function createRouteCatalog(
         'mute',
         'addMembers',
         'leave',
+      ]);
+  const leaveHandlers = pool
+    ? createLeaveHandlers(createLeaveService(pool), requirePermission, requireAnyPermission)
+    : unavailableHandlers([
+        'planner',
+        'plannerXlsx',
+        'check',
+        'create',
+        'update',
+        'staff',
+        'staffCreate',
+        'staffUpdate',
+        'limits',
       ]);
   const roiHandlers = pool
     ? createRoiHandlers(createRoiService(pool), requirePermission)
@@ -5107,6 +5123,118 @@ export function createRouteCatalog(
         security: 'bearerAuth' as const,
         responses: [200, 400, 401, 403, 404, 500],
         handlers: chatHandlers.search,
+      },
+    ],
+    ...[
+      {
+        method: 'get' as const,
+        path: '/api/leave/planner',
+        operationId: 'leavePlanner',
+        tags: ['Leave planner'],
+        summary: 'Yearly leave planner (staff, leave, balances, role limits)',
+        security: 'bearerAuth' as const,
+        parameters: [
+          { name: 'year', in: 'query', schema: { type: 'string', pattern: '^\\d{4}$' } },
+        ],
+        responses: [200, 400, 401, 403, 500],
+        handlers: leaveHandlers.planner,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/leave/planner.xlsx',
+        operationId: 'leavePlannerXlsx',
+        tags: ['Leave planner'],
+        summary: 'Download the yearly leave planner as Excel',
+        security: 'bearerAuth' as const,
+        parameters: [
+          { name: 'year', in: 'query', schema: { type: 'string', pattern: '^\\d{4}$' } },
+        ],
+        responses: [200, 400, 401, 403, 500],
+        handlers: leaveHandlers.plannerXlsx,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/leave/check',
+        operationId: 'leaveCheck',
+        tags: ['Leave planner'],
+        summary: 'Check a leave range against the role limit and the days left',
+        security: 'bearerAuth' as const,
+        parameters: [
+          { name: 'staffId', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'startsOn', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'endsOn', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'excludeLeaveId', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: [200, 400, 401, 403, 500],
+        handlers: leaveHandlers.check,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/leave/leaves',
+        operationId: 'createLeave',
+        tags: ['Leave planner'],
+        summary: 'Add leave for a staff member (planned, or approved past the limit with a reason)',
+        security: 'bearerAuth' as const,
+        requestBody: 'leave' as const,
+        responses: [201, 400, 401, 403, 404, 500],
+        handlers: leaveHandlers.create,
+      },
+      {
+        method: 'patch' as const,
+        path: '/api/leave/leaves/{id}',
+        operationId: 'updateLeave',
+        tags: ['Leave planner'],
+        summary: 'Change, approve or cancel leave',
+        security: 'bearerAuth' as const,
+        requestBody: 'leave' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: leaveHandlers.update,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/leave/staff',
+        operationId: 'leaveStaff',
+        tags: ['Leave planner'],
+        summary:
+          'Service staff list, role limits and the logins and technicians that can be linked',
+        security: 'bearerAuth' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: leaveHandlers.staff,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/leave/staff',
+        operationId: 'createLeaveStaff',
+        tags: ['Leave planner'],
+        summary: 'Add a service staff member',
+        security: 'bearerAuth' as const,
+        requestBody: 'leave' as const,
+        responses: [201, 400, 401, 403, 500],
+        handlers: leaveHandlers.staffCreate,
+      },
+      {
+        method: 'patch' as const,
+        path: '/api/leave/staff/{id}',
+        operationId: 'updateLeaveStaff',
+        tags: ['Leave planner'],
+        summary: 'Change a service staff member',
+        security: 'bearerAuth' as const,
+        requestBody: 'leave' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: leaveHandlers.staffUpdate,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/leave/limits',
+        operationId: 'saveLeaveLimits',
+        tags: ['Leave planner'],
+        summary: 'Save how many of each team role may be off at the same time',
+        security: 'bearerAuth' as const,
+        requestBody: 'leave' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: leaveHandlers.limits,
       },
     ],
     ...[
