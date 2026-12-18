@@ -90,6 +90,8 @@ import { createUserNoteHandlers } from '../user-notes/routes.js';
 import { createChatService } from '../chat/service.js';
 import { createLeaveHandlers } from '../staff-leave/routes.js';
 import { createLeaveService } from '../staff-leave/service.js';
+import { createPettyCashHandlers } from '../petty-cash/routes.js';
+import { createPettyCashService } from '../petty-cash/service.js';
 import { createRoiHandlers } from '../roi-tasks/routes.js';
 import { createRoiService } from '../roi-tasks/service.js';
 import { createPricingConfigService } from '../pricing-config/service.js';
@@ -112,6 +114,7 @@ export type RouteDefinition = {
     | 'renameRole'
     | 'budgetVarianceConfig'
     | 'leave'
+    | 'petty'
     | 'roiTask'
     | 'chat'
     | 'aiAsk'
@@ -988,6 +991,21 @@ export function createRouteCatalog(
         'mute',
         'addMembers',
         'leave',
+      ]);
+  const pettyHandlers = pool
+    ? createPettyCashHandlers(createPettyCashService(pool), requirePermission, requireAnyPermission)
+    : unavailableHandlers([
+        'overview',
+        'xlsx',
+        'createExpense',
+        'updateExpense',
+        'removeExpense',
+        'voucherAction',
+        'uploadScan',
+        'downloadFile',
+        'downloadScan',
+        'settings',
+        'saveSettings',
       ]);
   const leaveHandlers = pool
     ? createLeaveHandlers(createLeaveService(pool), requirePermission, requireAnyPermission)
@@ -5235,6 +5253,138 @@ export function createRouteCatalog(
         requestBody: 'leave' as const,
         responses: [200, 400, 401, 403, 500],
         handlers: leaveHandlers.limits,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/petty-cash',
+        operationId: 'getPettyCash',
+        tags: ['Petty cash'],
+        summary: 'Petty cash book for a month: balances, expenses with receipts, voucher',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'month', in: 'query', required: false, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: pettyHandlers.overview,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/petty-cash/export.xlsx',
+        operationId: 'downloadPettyCashMonth',
+        tags: ['Petty cash'],
+        summary: 'Download a month of petty cash as Excel',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'month', in: 'query', required: false, schema: { type: 'string' } }],
+        responseContentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: pettyHandlers.xlsx,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/petty-cash/expenses',
+        operationId: 'createPettyCashExpense',
+        tags: ['Petty cash'],
+        summary: 'Add an expense with its receipt (multipart: data JSON + file)',
+        security: 'bearerAuth' as const,
+        requestBody: 'petty' as const,
+        responses: [201, 400, 401, 403, 409, 500],
+        handlers: pettyHandlers.createExpense,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/petty-cash/expenses/{id}',
+        operationId: 'updatePettyCashExpense',
+        tags: ['Petty cash'],
+        summary: 'Change an expense, optionally replacing its receipt',
+        security: 'bearerAuth' as const,
+        requestBody: 'petty' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: pettyHandlers.updateExpense,
+      },
+      {
+        method: 'delete' as const,
+        path: '/api/petty-cash/expenses/{id}',
+        operationId: 'deletePettyCashExpense',
+        tags: ['Petty cash'],
+        summary: 'Delete an expense while its month is open',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [204, 401, 403, 404, 409, 500],
+        handlers: pettyHandlers.removeExpense,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/petty-cash/vouchers/{month}',
+        operationId: 'pettyCashVoucherStep',
+        tags: ['Petty cash'],
+        summary: 'Count cash, submit, check, approve, release or reopen the monthly voucher',
+        security: 'bearerAuth' as const,
+        requestBody: 'petty' as const,
+        parameters: [{ name: 'month', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: pettyHandlers.voucherAction,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/petty-cash/vouchers/{month}/scan',
+        operationId: 'uploadPettyCashScan',
+        tags: ['Petty cash'],
+        summary: 'Upload the signed voucher scan',
+        security: 'bearerAuth' as const,
+        requestBody: 'petty' as const,
+        parameters: [{ name: 'month', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: pettyHandlers.uploadScan,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/petty-cash/settings',
+        operationId: 'getPettyCashSettings',
+        tags: ['Petty cash'],
+        summary: 'Petty cash settings, categories and login list',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: pettyHandlers.settings,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/petty-cash/settings',
+        operationId: 'savePettyCashSettings',
+        tags: ['Petty cash'],
+        summary: 'Save float, alert level, custodian and categories',
+        security: 'bearerAuth' as const,
+        requestBody: 'petty' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: pettyHandlers.saveSettings,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/petty-cash/files/{id}/download',
+        operationId: 'downloadPettyCashFile',
+        tags: ['Petty cash'],
+        summary: 'Download a petty cash file via a short-lived signed URL (no bearer token needed)',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'token', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'expires', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responseContentType: 'application/octet-stream',
+        responses: [200, 404],
+        handlers: pettyHandlers.downloadFile,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/petty-cash/scan/{id}/download',
+        operationId: 'downloadPettyCashScan',
+        tags: ['Petty cash'],
+        summary: 'Download a petty cash file via a short-lived signed URL (no bearer token needed)',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'token', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'expires', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responseContentType: 'application/octet-stream',
+        responses: [200, 404],
+        handlers: pettyHandlers.downloadScan,
       },
     ],
     ...[
