@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { createPettyCashService, vatOf } from '../../apps/api/src/petty-cash/service.js';
+import type { ApplicationAuth } from '../../apps/api/src/auth/application-auth.js';
+import { createDbPool } from '../../packages/db/src/client.js';
+import { migrate } from '../../packages/db/src/migrate.js';
+
+const databaseUrl = process.env.DATABASE_URL;
+const authFor = (profileId: string, permissions: string[]): ApplicationAuth => ({
+  provider: 'local',
+  subject: profileId,
+  email: `petty-${profileId}@example.test`,
+  displayName: `Petty ${profileId}`,
+  profileId,
+  roles: ['user'],
+  permissions,
+});
+const pdf = (name = 'invoice.pdf') => ({
+  originalname: name,
+  mimetype: 'application/pdf',
+  size: 12,
+  buffer: Buffer.from('%PDF-1.4 test'),
+});
+
+test('VAT is 5 percent inside the total and only claimed with a TRN', () => {
+  assert.equal(vatOf(105, '100234567800003'), 5);
+  assert.equal(vatOf(262.5, '100234567800003'), 12.5);
+  assert.equal(vatOf(130, null), 0);
+});
+
+test(
+  'Petty cash: expenses need a receipt, voucher steps, locking, balances',
+  { skip: !databaseUrl, concurrency: false },
+  async (context) => {
+    try {
+      await migrate();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
+        context.skip('PostgreSQL is not available');
+        return;
+      }
+      throw error;
+    }
+    const pool = createDbPool(databaseUrl);
+    const service = createPettyCashService(pool);
+    let profileId = '';
+    const month = '2031-03';
+    try {
+      const profile = await pool.query<{ id: string }>(
+        `INSERT INTO profiles (email, display_name) VALUES ($1, 'Petty tester') RETURNING id`,
+        [`petty-${randomUUID()}@example.test`],
+      );
+      profileId = profile.rows[0].id;
+      const admin = authFor(profileId, ['*']);
+      const custodian = authFor(profileId, ['petty_cash.write', 'petty_cash.read']);
+      const checker = authFor(profileId, ['petty_cash.check']);
+      const approver = authFor(profileId, ['petty_cash.approve']);
+      const reader = authFor(profileId, ['petty_cash.read']);
+
+      const view = await service.settingsView();
+      await service.saveSettings(admin, {
+        floatAmount: 3000,
+        lowCashAlert: 500,
+        largeExpenseLimit: 500,
+        custodianProfileId: profileId,
+        categories: view.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          acHead: 'A100',
+          active: true,
+        })),
+      });
+      const categoryId = (await service.settingsView()).categories[0].id;
+      const base = await service.overview(admin, month);
+      const base_cash = base.balances.cashInHand;
+      const form = {
+        spentOn: `${month}-02`,
+        categoryId,
+        description: 'Compressor relay',
+        supplier: 'Gulf Spares Trading LLC',
+        supplierTrn: '100234567800003',
+        invoiceNo: 'GS-1',
+        jobCardRef: null,
+        totalAmount: 262.5,
+        paidFrom: 'float',
+        paidByName: null,
+        largeNote: null,
+      };
+
+      // A receipt is required, the form is validated, readers cannot write
+      await assert.rejects(
+        () => service.createExpense(custodian, form, undefined),
+        /Attach the invoice/,
+      );
+      await assert.rejects(
+        () => service.createExpense(custodian, { ...form, supplierTrn: '1234' }, pdf()),
+        /15 digits/,
+      );
+      await assert.rejects(
+        () => service.createExpense(custodian, { ...form, paidFrom: 'own' }, pdf()),
+        /name of the person/,
+      );
+      await assert.rejects(
+        () => service.createExpense(custodian, { ...form, totalAmount: 800 }, pdf()),
+        /note for Management/,
+      );
+      await assert.rejects(() => service.createExpense(reader, form, pdf()), /cannot add/);
+
+      const first = await service.createExpense(custodian, form, pdf());
+      assert.equal(first?.vatAmount, 12.5);
+      const second = await service.createExpense(
+        custodian,
+        {
+          ...form,
+          spentOn: `${month}-11`,
+          supplier: 'Cash shop',
+          supplierTrn: '',
+          totalAmount: 130,
+          paidFrom: 'own',
+          paidByName: 'Helper 1',
+        },
+        pdf('receipt.pdf'),
+      );
+      assert.equal(second?.vatAmount, 0);
+      assert.equal(second?.supplierTrn, null);
+
+      const book = await service.overview(admin, month);
+      assert.equal(book.expenses.length, 2);
+      assert.equal(book.expenses[0].files.length, 1);
+      assert.equal(book.totals.month, 392.5);
+      assert.equal(book.totals.inputVat, 12.5);
+      assert.equal(book.totals.noTrn, 1);
+      assert.equal(book.balances.cashInHand, Math.round((base_cash - 262.5) * 100) / 100);
+      assert.equal(book.can.write, true);
+
+      // The file can be downloaded with its signed link
+      const url = new URL(book.expenses[0].files[0].url, 'http://x');
+      const fileId = url.pathname.split('/')[4];
+      const download = await service.downloadFile(
+        fileId,
+        url.searchParams.get('token') ?? '',
+        url.searchParams.get('expires') ?? '',
+      );
+      assert.equal(download.file.contentType, 'application/pdf');
+      await assert.rejects(() => service.downloadFile(fileId, 'bad', '1'), /expired/);
+
+      // Voucher: count cash first, a difference needs a note, then submit locks the month
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'submit' }),
+        /Count the cash/,
+      );
+      const bookCash = book.balances.cashInHand;
+      await service.voucherAction(custodian, month, { action: 'count', countedCash: bookCash - 5 });
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'submit' }),
+        /differs from the book balance/,
+      );
+      await service.voucherAction(custodian, month, {
+        action: 'count',
+        countedCash: bookCash - 5,
+        cashNote: 'Coffee, no receipt',
+      });
+      const submitted = await service.voucherAction(custodian, month, { action: 'submit' });
+      assert.equal(submitted.voucher?.status, 'submitted');
+      assert.equal(submitted.voucher?.voucherNo, 'PCV-2031-03');
+      assert.equal(submitted.locked, true);
+      await assert.rejects(() => service.createExpense(custodian, form, pdf()), /closed/);
+      await assert.rejects(() => service.removeExpense(custodian, first?.id as string), /closed/);
+
+      // Steps need the right permission, in order
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'check' }),
+        /cannot check/,
+      );
+      await assert.rejects(
+        () => service.voucherAction(approver, month, { action: 'approve' }),
+        /not available/,
+      );
+      assert.equal(
+        (await service.voucherAction(checker, month, { action: 'check' })).voucher?.status,
+        'checked',
+      );
+      assert.equal(
+        (await service.voucherAction(approver, month, { action: 'approve' })).voucher?.status,
+        'approved',
+      );
+
+      // Reopen needs a reason and reopens editing
+      await assert.rejects(
+        () => service.voucherAction(approver, month, { action: 'reopen' }),
+        /reason/,
+      );
+      const reopened = await service.voucherAction(approver, month, {
+        action: 'reopen',
+        reason: 'Wrong amount',
+      });
+      assert.equal(reopened.voucher?.status, 'draft');
+      assert.equal(reopened.voucher?.reopenReason, 'Wrong amount');
+      await service.voucherAction(custodian, month, { action: 'submit' });
+      await service.voucherAction(checker, month, { action: 'check' });
+      await service.voucherAction(approver, month, { action: 'approve' });
+      const released = await service.voucherAction(approver, month, { action: 'release' });
+      assert.equal(released.voucher?.status, 'released');
+      // Once released the float is whole again and nothing is owed for that month
+      assert.equal(released.balances.cashInHand, base_cash);
+      assert.equal(released.balances.owedToStaff, base.balances.owedToStaff);
+
+      // Scan upload and the Excel download
+      const scanned = await service.uploadScan(custodian, month, pdf('signed.pdf'));
+      assert.ok(scanned.voucher?.scanUrl);
+      const xlsx = await service.downloadMonth(admin, month);
+      assert.equal(xlsx.fileName, 'Petty_cash_2031-03.xlsx');
+      assert.ok(xlsx.buffer.length > 1000);
+    } finally {
+      const keys = await pool.query<{ k: string }>(
+        `SELECT storage_key AS k FROM petty_cash_files WHERE expense_id IN
+           (SELECT id FROM petty_cash_expenses WHERE spent_on >= '2031-03-01' AND spent_on < '2031-04-01')
+         UNION SELECT scan_storage_key FROM petty_cash_vouchers WHERE period_month = '2031-03-01' AND scan_storage_key IS NOT NULL`,
+      );
+      const { deleteAttachmentFile } = await import('../../apps/api/src/attachments/storage.js');
+      for (const row of keys.rows) await deleteAttachmentFile(row.k);
+      await pool.query(
+        `DELETE FROM petty_cash_expenses WHERE spent_on >= '2031-03-01' AND spent_on < '2031-04-01'`,
+      );
+      await pool.query(`DELETE FROM petty_cash_vouchers WHERE period_month = '2031-03-01'`);
+      if (profileId) {
+        await pool.query(`UPDATE petty_cash_settings SET custodian_profile_id = NULL WHERE id = 1`);
+        await pool
+          .query(`DELETE FROM audit_events WHERE actor_profile_id = $1`, [profileId])
+          .catch(() => undefined);
+        await pool.query(`DELETE FROM profiles WHERE id = $1`, [profileId]).catch(() => undefined);
+      }
+      await pool.end();
+    }
+  },
+);

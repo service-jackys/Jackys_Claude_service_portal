@@ -2722,3 +2722,91 @@ export const leaveLimitsSchema = z
     ),
   })
   .strict();
+
+// ---- Petty cash (modification #405) ----
+const pettyDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const pettyExpenseSchema = z.object({
+  spentOn: pettyDay,
+  categoryId: z.coerce.number().int().positive(),
+  description: z.string().trim().min(1).max(300),
+  supplier: z.string().trim().min(1).max(160),
+  supplierTrn: z
+    .string()
+    .trim()
+    .transform((value) => value.replace(/\s/g, ''))
+    .pipe(z.union([z.literal(''), z.string().regex(/^\d{15}$/, 'A TRN has 15 digits.')]))
+    .nullish()
+    .transform((value) => value || null),
+  invoiceNo: z
+    .string()
+    .trim()
+    .max(60)
+    .nullish()
+    .transform((value) => value || null),
+  jobCardRef: z
+    .string()
+    .trim()
+    .max(60)
+    .nullish()
+    .transform((value) => value || null),
+  totalAmount: z.coerce.number().positive().lt(1_000_000),
+  paidFrom: z.enum(['float', 'own']),
+  paidByName: z
+    .string()
+    .trim()
+    .max(120)
+    .nullish()
+    .transform((value) => value || null),
+  largeNote: z
+    .string()
+    .trim()
+    .max(500)
+    .nullish()
+    .transform((value) => value || null),
+});
+export const pettySettingsSchema = z.object({
+  floatAmount: z.coerce.number().min(0).max(1_000_000),
+  lowCashAlert: z.coerce.number().min(0).max(1_000_000),
+  largeExpenseLimit: z.coerce.number().min(0).max(1_000_000),
+  custodianProfileId: z
+    .string()
+    .regex(/^\d+$/)
+    .nullish()
+    .transform((value) => value || null),
+  categories: z
+    .array(
+      z.object({
+        id: z
+          .string()
+          .regex(/^\d+$/)
+          .nullish()
+          .transform((value) => value || null),
+        name: z.string().trim().min(1).max(80),
+        acHead: z
+          .string()
+          .trim()
+          .max(80)
+          .nullish()
+          .transform((value) => value || null),
+        active: z.boolean().default(true),
+      }),
+    )
+    .min(1)
+    .max(40),
+});
+export const pettyVoucherActionSchema = z.object({
+  action: z.enum(['count', 'submit', 'check', 'approve', 'release', 'reopen']),
+  countedCash: z.coerce.number().min(0).max(10_000_000).nullish(),
+  cashNote: z
+    .string()
+    .trim()
+    .max(500)
+    .nullish()
+    .transform((value) => value || null),
+  reason: z
+    .string()
+    .trim()
+    .max(500)
+    .nullish()
+    .transform((value) => value || null),
+});

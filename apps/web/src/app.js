@@ -1527,6 +1527,12 @@
       hasPermission('leave_planner.self') ||
       hasPermission('leave_planner.write')
     );
+    $('#pettyCashNav').hidden = !(
+      hasPermission('petty_cash.read') ||
+      hasPermission('petty_cash.write') ||
+      hasPermission('petty_cash.check') ||
+      hasPermission('petty_cash.approve')
+    );
     const canChat = hasPermission('chat.use');
     $('#chatNav').hidden = !canChat;
     ['discussJobCardButton', 'discussAppointmentButton', 'discussComplaintButton'].forEach((id) => {
@@ -18895,6 +18901,7 @@ ${bodyHtml}
     if (hasPermission('admin.users')) tabs.push(['walkin', 'Walk-in']);
     if (hasPermission('admin.users')) tabs.push(['tat', 'TAT']);
     if (hasPermission('leave_planner.manage')) tabs.push(['staff', 'Service staff']);
+    if (hasPermission('petty_cash.manage')) tabs.push(['petty-cash', 'Petty cash']);
     if (!tabs.some(([key]) => key === mastersTab)) mastersTab = tabs[0][0];
     root.innerHTML =
       '<div class="ws-tabs" role="tablist" aria-label="Masters">' +
@@ -18925,6 +18932,7 @@ ${bodyHtml}
     else if (mastersTab === 'walkin') await renderWalkInSettingsTab(body);
     else if (mastersTab === 'tat') await renderTatSettingsTab(body);
     else if (mastersTab === 'staff') await getLeaveUi().renderStaffMaster(body);
+    else if (mastersTab === 'petty-cash') await getPettyCashUi().renderSettings(body);
     else if (mastersTab === 'ai') {
       body.innerHTML =
         '<p class="form-note">Optional. Connects an AI service that can put the Thomson Smart advice into words. Prices, days and margins are always worked out by the portal; the AI only writes the sentences. With no key, or if the AI fails, the calculator shows its own computed advice. The key is stored encrypted and is never shown again.</p>' +
@@ -26688,6 +26696,41 @@ ${bodyHtml}
   }
 
   let tasksUi = null;
+  let pettyCashUi = null;
+  function getPettyCashUi() {
+    if (!pettyCashUi)
+      pettyCashUi = window.JdPettyCash.create({
+        apiRequest,
+        apiBlob: apiBlobRequest,
+        download: rdDownloadBlob,
+        upload: async (url, formData, method) => {
+          const headers = new Headers();
+          if (authToken) headers.set('authorization', 'Bearer ' + authToken);
+          const response = await fetch(url, { method, headers, body: formData });
+          let body = null;
+          try {
+            body = await response.json();
+          } catch {
+            body = null;
+          }
+          if (!response.ok) {
+            const error = new Error(body?.detail || body?.title || 'The request could not be completed.');
+            error.status = response.status;
+            throw error;
+          }
+          return body;
+        },
+        escapeHtml,
+        logo: JDI_LOGO_DATA_URI,
+        printShell: printDocumentShell,
+        openPrint: openPrintWindow,
+        openSettings: () => {
+          mastersTab = 'petty-cash';
+          setWorkspaceMode('masters');
+        },
+      });
+    return pettyCashUi;
+  }
   let leaveUi = null;
   function getLeaveUi() {
     if (!leaveUi)
@@ -26947,6 +26990,17 @@ ${bodyHtml}
       hideCurrencyNote: true,
       domains: [],
       load: (root) => getLeaveUi().renderPlanner(root),
+    },
+    'petty-cash': {
+      navId: 'pettyCashNav',
+      workspaceId: 'pettyCashWorkspace',
+      heading: 'Petty cash',
+      description:
+        'Record service center petty cash expenses with their receipts, and prepare the monthly voucher for sign-off.',
+      permission: ['petty_cash.read', 'petty_cash.write', 'petty_cash.check', 'petty_cash.approve'],
+      hideCurrencyNote: true,
+      domains: [],
+      load: (root) => getPettyCashUi().render(root),
     },
     'revenue-dashboard': {
       navId: 'revenueDashNav',
@@ -42283,6 +42337,7 @@ ${bodyHtml}
   });
   $('#tasksNav')?.addEventListener('click', () => setWorkspaceMode('tasks'));
   $('#leaveNav')?.addEventListener('click', () => setWorkspaceMode('leave-planner'));
+  $('#pettyCashNav')?.addEventListener('click', () => setWorkspaceMode('petty-cash'));
   $('#chatNav')?.addEventListener('click', () => setWorkspaceMode('chat'));
   $('#discussJobCardButton')?.addEventListener('click', () =>
     discussRecord('job_card', currentJobCardId),

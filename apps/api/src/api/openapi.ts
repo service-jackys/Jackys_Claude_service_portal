@@ -66,6 +66,17 @@ const requestBodies = {
       },
     },
   },
+  petty: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { type: 'object' },
+      },
+      'multipart/form-data': {
+        schema: { type: 'object' },
+      },
+    },
+  },
   leave: {
     required: true,
     content: {
