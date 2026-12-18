@@ -5205,6 +5205,33 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #402 — Linked tasks in the Tasks tab
+
+- **Date:** 2026-12-18
+- **Status:** Code complete — pull, run `npm run db:migrate` (migration 126), restart the API, hard-refresh.
+- **Scope:** Tasks tab (List, Board, Timeline), New item panel, Edit item panel. Weekly ROI email and Archive are unchanged.
+
+**Why.** Management asked for a way to show that two tasks are related (for example "Orion issues Related to S/N and invoice validation" and "ORION to have mandatory changes from CSOIN → DN") without merging them, so users stop getting confused by similar tasks.
+
+**What changed:**
+
+1. **A link only relates two tasks.** Both stay separate: each keeps its own owner, status, priority, dates, progress and remarks. Completing, archiving or deleting one never changes the other (deleting a task only removes its link).
+2. **List.** Once any task is linked, a bar above the list shows "Linked only", "Group linked tasks together" (both off by default) and "2 of 12 tasks are linked". With grouping on, the linked tasks of a status group sit under one violet header "Linked tasks · 2" (with who linked them, when, and Edit links) and a violet edge on their rows. With grouping off, a small violet chip under the title reads "Linked: <other task>". A link button at the end of each row opens the Link dialog.
+3. **Board and Timeline.** Board cards and Timeline names show a small violet "Linked" dot, and Timeline bars of linked tasks get a violet outline. Nothing else on those two views changed.
+4. **Link dialog.** Shows both tasks stay separate, "Linking from", the tasks linked now (with Unlink), a search by title (or owner for Administrator) and the tasks that can be linked. Administrator can also "Assign the linked task to" a user (default: keep the current owner); the new owner then sees a small "Assigned by" note. Nothing else about the task changes.
+5. **Who can link.** An Administrator can link any two tasks. Anyone else can link only tasks he created and that are assigned to him, and sees only those in the dialog. Only the person who made a link, or an Administrator, can unlink it. Only an Administrator can assign.
+6. **Similar tasks hint.** While a new task title is typed, open tasks with words in common (3+ letters, or capital codes like DN) are listed under the title with "Matched on: ...". "Link" joins the new task to that one when it is added; "Ignore and keep adding" hides the hint. Nothing is linked unless Link is pressed.
+
+**Data (additive).** Migration 126 adds roi_task_links (one row per pair, unique), and two nullable columns on roi_tasks: created_by_profile_id (existing tasks are set to their owner) and assigned_by_profile_id. No existing task is otherwise changed.
+
+**API.** GET /api/roi/tasks now returns `links`, `createdByProfileId`, `assignedByName` on each task. New: GET /api/roi/tasks/similar, GET /api/roi/tasks/{id}/linkable, POST /api/roi/tasks/{id}/links, DELETE /api/roi/tasks/{id}/links/{otherId} (audited as roi.task_linked / roi.task_unlinked).
+
+**Tests.** tests/integration/roi-task-links.test.ts (rules, assign, unlink, delete, similar hint) and tests/e2e/linked-tasks.spec.ts (List grouping, Board and Timeline dot, dialog for Administrator and normal user, hint).
+
+**Files.** packages/db (migrations/126_roi_task_links.sql, src/roi-tasks.ts), packages/contracts, apps/api/src (roi-tasks/service.ts, routes.ts; api/route-catalog.ts), apps/web/src (tasks.js, app.js, index.html), tests, modification.md.
+
+**Needs you:** pull, `npm run db:migrate`, restart the API, hard-refresh. Open Tasks, press the link button on a task, link two tasks, then turn on "Group linked tasks together".
+
 ## Modification #401 — Model no. (item code) and Purchase date boxes no longer drop lower than their neighbours
 
 - **Date:** 2026-12-17

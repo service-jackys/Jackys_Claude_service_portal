@@ -454,7 +454,10 @@ const jobCardContentFields = {
   itemCode: optionalText(120),
   mainGroup: optionalText(120),
   // Modification #383: the model's service type picks the automatic service charge (this job only).
-  serviceType: z.enum(['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC']).nullable().optional(),
+  serviceType: z
+    .enum(['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC'])
+    .nullable()
+    .optional(),
   serviceTypeReason: optionalText(300),
   groupName: optionalText(120),
   subGroup: optionalText(120),
@@ -572,7 +575,10 @@ const walkInLineSchema = z
     brand: optionalText(120),
     itemCode: optionalText(120),
     mainGroup: optionalText(120),
-    serviceType: z.enum(['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC']).nullable().optional(),
+    serviceType: z
+      .enum(['SDA', 'MDA Standard', 'MDA Built-in', 'MDA Gas charging', 'AC'])
+      .nullable()
+      .optional(),
     serviceTypeReason: optionalText(300),
     groupName: optionalText(120),
     subGroup: optionalText(120),
@@ -2316,6 +2322,23 @@ export const roiTaskListQuerySchema = z
     priority: z.enum(roiTaskPriorities).optional(),
     search: z.string().trim().min(1).max(200).optional(),
     // Tasks linked to one record, for the chip on the quotation / inspection / job card.
+    recordType: z.enum(roiTaskRecordTypes).optional(),
+    recordId: z.string().regex(/^\d+$/).optional(),
+  })
+  .strict();
+
+// Linking two tasks (modification #402). Administrators may also hand the linked task to a user.
+export const roiTaskLinkSchema = z
+  .object({
+    targetId: z.string().regex(/^\d+$/),
+    assignToProfileId: z.string().regex(/^\d+$/).optional(),
+  })
+  .strict();
+
+// Typing a new task: ask for open tasks with similar words so the user can link instead of duplicating.
+export const roiTaskSimilarQuerySchema = z
+  .object({
+    title: z.string().trim().min(3).max(500),
     recordType: z.enum(roiTaskRecordTypes).optional(),
     recordId: z.string().regex(/^\d+$/).optional(),
   })

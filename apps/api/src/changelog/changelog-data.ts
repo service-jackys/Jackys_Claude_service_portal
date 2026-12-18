@@ -15,6 +15,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 402,
+    "title": "Linked tasks in the Tasks tab",
+    "area": "Tasks",
+    "date": "2026-12-18",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Management asked for a way to show that two tasks are related (for example \"Orion issues Related to S/N and invoice validation\" and \"ORION to have mandatory changes from CSOIN → DN\") without merging them, so users stop getting confused by similar tasks.",
+    "changes": [
+      "What changed:",
+      "Data (additive): Migration 126 adds roi_task_links (one row per pair, unique), and two nullable columns on roi_tasks: created_by_profile_id (existing tasks are set to their owner) and assigned_by_profile_id. No existing task is otherwise…",
+      "API: GET /api/roi/tasks now returns links, createdByProfileId, assignedByName on each task. New: GET /api/roi/tasks/similar, GET /api/roi/tasks/{id}/linkable, POST /api/roi/tasks/{id}/links, DELETE /api/roi/tasks/{id}/links/{otherId}…",
+      "Tests: tests/integration/roi-task-links.test.ts (rules, assign, unlink, delete, similar hint) and tests/e2e/linked-tasks.spec.ts (List grouping, Board and Timeline dot, dialog for Administrator and normal user, hint)."
+    ],
+    "needsYou": "pull, npm run db:migrate, restart the API, hard-refresh. Open Tasks, press the link button on a task, link two tasks, then turn on \"Group linked tasks together\".",
+    "migrations": [
+      "126_roi_task_links.sql"
+    ],
+    "files": "packages/db (migrations/126_roi_task_links.sql, src/roi-tasks.ts), packages/contracts, apps/api/src (roi-tasks/service.ts, routes.ts; api/route-catalog.ts), apps/web/src (tasks.js, app.js…"
+  },
+  {
     "id": 401,
     "title": "Model no. (item code) and Purchase date boxes no longer drop lower than their neighbours",
     "area": "Stock & masters",

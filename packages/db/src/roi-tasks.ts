@@ -19,8 +19,26 @@ export type RoiTaskRecord = {
   recordType: string | null;
   recordId: string | null;
   recordLabel: string | null;
+  createdByProfileId: string | null;
+  assignedByProfileId: string | null;
+  assignedByName: string | null;
+  links: RoiTaskLinkSummary[];
   createdAt: Date;
   updatedAt: Date;
+};
+
+// The other end of a link, as shown on a task (modification #402).
+export type RoiTaskLinkSummary = {
+  taskId: string;
+  title: string;
+  ownerName: string;
+  status: string;
+  priority: string;
+  dueDate: string | null;
+  percentComplete: number;
+  linkedById: string | null;
+  linkedByName: string | null;
+  linkedAt: string;
 };
 
 export type RoiTaskRecordLink = {
@@ -110,6 +128,8 @@ export type RoiTaskWrite = {
   archived?: boolean;
   // Optional link to one quotation, inspection, job card or issued calculator quote (set when the task is created).
   record?: (RoiTaskRecordLink & { label: string }) | null;
+  // Who typed the task in (an administrator may create it for another user); defaults to the owner.
+  createdByProfileId?: string | null;
 };
 
 // Dates travel as plain YYYY-MM-DD strings, never as JS Dates, so a Dubai
@@ -122,9 +142,26 @@ const columns = `
   t.percent_complete AS "percentComplete", t.remarks,
   t.completed_at AS "completedAt", t.archived_at AS "archivedAt", t.sort_order AS "sortOrder",
   t.record_type AS "recordType", t.record_id::text AS "recordId", t.record_label AS "recordLabel",
+  t.created_by_profile_id::text AS "createdByProfileId",
+  t.assigned_by_profile_id::text AS "assignedByProfileId", ap.display_name AS "assignedByName",
+  COALESCE((
+    SELECT json_agg(json_build_object(
+             'taskId', o.id::text, 'title', o.title, 'ownerName', op.display_name,
+             'status', o.status, 'priority', o.priority,
+             'dueDate', to_char(o.due_date, 'YYYY-MM-DD'),
+             'percentComplete', o.percent_complete,
+             'linkedById', l.linked_by::text, 'linkedByName', lp.display_name,
+             'linkedAt', l.linked_at) ORDER BY l.linked_at, l.id)
+      FROM roi_task_links l
+      JOIN roi_tasks o ON o.id = CASE WHEN l.task_low = t.id THEN l.task_high ELSE l.task_low END
+      JOIN profiles op ON op.id = o.owner_profile_id
+      LEFT JOIN profiles lp ON lp.id = l.linked_by
+     WHERE l.task_low = t.id OR l.task_high = t.id
+  ), '[]'::json) AS links,
   t.created_at AS "createdAt", t.updated_at AS "updatedAt"
 `;
-const from = `FROM roi_tasks t JOIN profiles p ON p.id = t.owner_profile_id`;
+const from = `FROM roi_tasks t JOIN profiles p ON p.id = t.owner_profile_id
+  LEFT JOIN profiles ap ON ap.id = t.assigned_by_profile_id`;
 
 export type RoiTaskFilters = {
   owner: string | null; // null = every user (administrators only)
@@ -191,12 +228,12 @@ export async function insertRoiTask(
   const result = await client.query<{ id: string }>(
     `INSERT INTO roi_tasks (owner_profile_id, title, notes, kind, status, priority, start_date,
                             due_date, percent_complete, remarks, completed_at, sort_order,
-                            record_type, record_id, record_label)
+                            record_type, record_id, record_label, created_by_profile_id)
      VALUES ($1, $2, $3, COALESCE($4, 'task'), $5, COALESCE($6, 'medium'), $7::date, $8::date, $9,
              $10, CASE WHEN $5 = 'completed' THEN COALESCE($12::date + time '12:00', now()) END,
              COALESCE($11, (SELECT COALESCE(max(sort_order), 0) + 10 FROM roi_tasks
                             WHERE owner_profile_id = $1)),
-             $13, $14::bigint, $15)
+             $13, $14::bigint, $15, COALESCE($16::bigint, $1::bigint))
      RETURNING id`,
     [
       ownerProfileId,
@@ -214,6 +251,7 @@ export async function insertRoiTask(
       input.record?.type ?? null,
       input.record?.id ?? null,
       input.record?.label ?? null,
+      input.createdByProfileId ?? null,
     ],
   );
   return result.rows[0].id;
@@ -444,4 +482,87 @@ export async function archiveRoiTasks(
     [ids, owner],
   );
   return result.rowCount ?? 0;
+}
+
+// ---- links between tasks (modification #402) -------------------------------------------------
+// A link only relates two tasks. Nothing here touches either task's owner, status, dates or progress.
+
+const pairOf = (a: string, b: string): [string, string] =>
+  BigInt(a) < BigInt(b) ? [a, b] : [b, a];
+
+export async function findRoiTaskLink(
+  client: PoolClient,
+  a: string,
+  b: string,
+): Promise<{ id: string; linkedBy: string | null } | null> {
+  const [low, high] = pairOf(a, b);
+  const result = await client.query<{ id: string; linkedBy: string | null }>(
+    `SELECT id::text AS id, linked_by::text AS "linkedBy" FROM roi_task_links
+      WHERE task_low = $1 AND task_high = $2`,
+    [low, high],
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function insertRoiTaskLink(
+  client: PoolClient,
+  a: string,
+  b: string,
+  linkedBy: string,
+): Promise<boolean> {
+  const [low, high] = pairOf(a, b);
+  const result = await client.query(
+    `INSERT INTO roi_task_links (task_low, task_high, linked_by) VALUES ($1, $2, $3)
+     ON CONFLICT (task_low, task_high) DO NOTHING`,
+    [low, high, linkedBy],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+export async function deleteRoiTaskLink(
+  client: PoolClient,
+  a: string,
+  b: string,
+): Promise<boolean> {
+  const [low, high] = pairOf(a, b);
+  const result = await client.query(
+    `DELETE FROM roi_task_links WHERE task_low = $1 AND task_high = $2`,
+    [low, high],
+  );
+  return (result.rowCount ?? 0) > 0;
+}
+
+// Hands a task to another user because of a link; the new owner sees who assigned it.
+export async function assignRoiTask(
+  client: PoolClient,
+  id: string,
+  ownerProfileId: string,
+  assignedBy: string,
+): Promise<void> {
+  await client.query(
+    `UPDATE roi_tasks SET owner_profile_id = $2, assigned_by_profile_id = $3, updated_at = now()
+      WHERE id = $1 AND owner_profile_id <> $2`,
+    [id, ownerProfileId, assignedBy],
+  );
+}
+
+// Open (not archived) tasks that may be linked with the given task. A null owner (administrator)
+// sees everyone's; otherwise only tasks the caller created and owns.
+export async function listLinkableRoiTasks(
+  client: PoolClient,
+  taskId: string,
+  caller: string | null,
+): Promise<RoiTaskRecord[]> {
+  const result = await client.query<RoiTaskRecord>(
+    `SELECT ${columns} ${from}
+      WHERE t.id <> $1 AND t.archived_at IS NULL
+        AND ($2::bigint IS NULL
+             OR (t.owner_profile_id = $2 AND t.created_by_profile_id = $2))
+        AND NOT EXISTS (SELECT 1 FROM roi_task_links l
+                         WHERE (l.task_low = $1 AND l.task_high = t.id)
+                            OR (l.task_high = $1 AND l.task_low = t.id))
+      ORDER BY t.owner_profile_id, t.sort_order, t.id`,
+    [taskId, caller],
+  );
+  return result.rows;
 }

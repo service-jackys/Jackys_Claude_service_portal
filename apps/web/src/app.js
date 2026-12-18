@@ -26688,7 +26688,11 @@ ${bodyHtml}
         escapeHtml,
         tipHtml,
         isAdmin: () => Boolean(currentUser?.permissions?.includes('*')),
-        getUser: () => ({ name: currentUser?.name || '', email: currentUser?.email || '' }),
+        getUser: () => ({
+          id: String(currentUser?.id || ''),
+          name: currentUser?.name || '',
+          email: currentUser?.email || '',
+        }),
         canSummary: () =>
           hasPermission('revenue_dashboard.read') && hasPermission('tasks.roi_management_summary'),
         blockPerms: () => ({
