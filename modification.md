@@ -5205,6 +5205,18 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #408 — Send weekly ROI: Copy, Download and Open mail buttons visible again
+
+- **Date:** 2026-12-19
+- **Status:** Code complete — pull and hard-refresh. Front end only, no migration.
+- **Scope:** Tasks > Send weekly ROI dialog.
+
+**Problem.** In the Send weekly ROI dialog the Copy formatted email and Download Outlook draft (.eml) buttons were pushed out of view to the left, and only the last buttons showed.
+
+**Cause.** Modification #402 (Linked tasks) added a rule that lays the buttons of small dialogs out in one row. The ROI dialog shares the same button-bar class, so its four buttons were forced into one row too wide for the panel.
+
+**Fix.** The ROI dialog's button bar is marked as stacked, so its four buttons are one under another again, exactly as before #402. The other dialogs (Link, Import and the rest) keep the one-row bar.
+
 ## Modification #407 — Petty cash: look and feel matched to the approved mockup
 
 - **Date:** 2026-12-18

@@ -2319,7 +2319,7 @@
           ? '<label class="tk-check"><input type="checkbox" data-c="includeField"> Include Field operations <span class="tk-opt">counts and quantities, no AED</span></label>' +
             '<div class="tk-field"><label for="cCollect">Units pending to collect from customer</label><input id="cCollect" data-c="collect" maxlength="12" inputmode="numeric" placeholder="e.g. 4"><p class="tk-hint">Type this each week. The portal does not track collections yet.</p></div>'
           : '') +
-        '<div class="tk-compose-actions">' +
+        '<div class="tk-compose-actions tk-compose-stack">' +
         '<button type="button" class="button button-primary tk-btn" data-c-copy>Copy formatted email</button>' +
         '<button type="button" class="button button-outline tk-btn" data-c-eml>Download Outlook draft (.eml)</button>' +
         '<button type="button" class="button button-outline tk-btn" data-c-mailto>Open mail app (text only)</button>' +
