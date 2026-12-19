@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #409 — Send weekly ROI: new look for the left pane (approved mockup option B)
+
+- **Date:** 2026-12-19
+- **Status:** Code complete — pull and hard-refresh. Front end only, no migration.
+- **Scope:** Tasks and Revenue dashboard > Send weekly ROI dialog (left pane only; the preview and the email are unchanged).
+
+**Why.** The left pane looked crowded: checkboxes centred in a wide cell with wrapped labels, and four stacked full-width buttons.
+
+**What changed:**
+
+1. Four numbered steps: Week, Recipients, Message and What to include. One step is open at a time (Recipients on opening); a closed step shows a green tick and a one-line summary with an Edit link.
+2. To and Cc are removable address chips. Type or paste addresses and press Enter, a comma or a semicolon; a wrong address turns red. Behind the chips the same To and Cc lists are used as before.
+3. Greeting and Opening note sit side by side, with the Signature under them.
+4. Management Summary, Customer care activity and Field operations are tick tiles with a one-line note. Units pending to collect is a small field on the same step.
+5. Copy formatted email, Outlook draft (.eml) and Mail app (text) are one row at the bottom, always visible; Save recipients and signature as my defaults is a link under them.
+6. The help sentences (nothing is sent from the portal; type the pending units each week) are (i) tooltips. Font sizes are the existing ones.
+
 ## Modification #408 — Send weekly ROI: Copy, Download and Open mail buttons visible again
 
 - **Date:** 2026-12-19

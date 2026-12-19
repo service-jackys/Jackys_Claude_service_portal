@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 409,
+    "title": "Send weekly ROI: new look for the left pane (approved mockup option B)",
+    "area": "Tasks",
+    "date": "2026-12-19",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The left pane looked crowded: checkboxes centred in a wide cell with wrapped labels, and four stacked full-width buttons.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 408,
     "title": "Send weekly ROI: Copy, Download and Open mail buttons visible again",
     "area": "Tasks",

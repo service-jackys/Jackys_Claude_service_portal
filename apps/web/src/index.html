@@ -18609,7 +18609,7 @@
       }
       .tk-compose {
         display: grid;
-        grid-template-columns: minmax(300px, 400px) 1fr;
+        grid-template-columns: minmax(340px, 470px) 1fr;
         gap: 1.25rem;
         align-items: start;
       }
@@ -18659,6 +18659,323 @@
         align-items: stretch;
         gap: 0.5rem;
         margin-top: 0.4rem;
+      }
+      .tk-roi-form {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        min-width: 0;
+        padding: 0.9rem 1rem 0;
+        border-radius: 12px;
+        background: #f4f8fc;
+      }
+      .tk-roi-form .tk-weeklabel br {
+        display: none;
+      }
+      .tk-roi-form .tk-weeklabel strong {
+        font-size: 0.95rem;
+      }
+      .tk-roi-form .tk-weeknav .button-link {
+        background: #e3eef9;
+        color: var(--blue);
+        font-weight: 600;
+      }
+      .tk-roi-form .tk-weeknav {
+        margin-bottom: 0.7rem;
+      }
+      .tk-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .tk-step {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: #fff;
+      }
+      .tk-step.is-open {
+        border: 2px solid var(--blue);
+        margin: -1px;
+      }
+      .tk-step-head {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        width: 100%;
+        padding: 0.7rem 0.85rem;
+        border: 0;
+        background: none;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+        color: var(--navy);
+      }
+      .tk-step-dot {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.6rem;
+        height: 1.6rem;
+        border-radius: 50%;
+        background: #2e8b57;
+        color: #fff;
+        font-size: 0.82rem;
+        font-weight: 600;
+      }
+      .tk-step-dot::before {
+        content: '\2713';
+      }
+      .tk-step.is-open .tk-step-dot {
+        background: var(--blue);
+      }
+      .tk-step.is-open .tk-step-dot::before {
+        content: attr(data-n);
+      }
+      .tk-step-title {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .tk-step-title b {
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+      .tk-step-title small {
+        font-size: 0.76rem;
+        color: var(--muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tk-step.is-open .tk-step-title small,
+      .tk-step.is-open .tk-step-edit {
+        display: none;
+      }
+      .tk-step-edit {
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: var(--blue);
+      }
+      .tk-step-body {
+        padding: 0.2rem 0.85rem 0.85rem 3.1rem;
+      }
+      .tk-step-body[hidden] {
+        display: none;
+      }
+      .tk-step-body .tk-counts {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.5rem;
+        margin: 0;
+        padding: 0;
+        background: none;
+      }
+      .tk-step-body .tk-counts span {
+        padding: 0.45rem 0.4rem;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #fff;
+        text-align: center;
+        font-size: 0.78rem;
+      }
+      .tk-step-body .tk-counts b {
+        display: block;
+        font-size: 1.2rem;
+        line-height: 1.25;
+      }
+      .tk-step-body .tk-field {
+        margin-bottom: 0.7rem;
+      }
+      .tk-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+        padding: 0.4rem 0.5rem;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: #fff;
+        min-height: 2.5rem;
+        cursor: text;
+      }
+      .tk-chips:focus-within {
+        border-color: var(--blue);
+      }
+      .tk-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.15rem 0.3rem 0.15rem 0.6rem;
+        border-radius: 99px;
+        background: #e8f0f8;
+        color: var(--navy);
+        font-size: 0.8rem;
+      }
+      .tk-chip.is-bad {
+        background: #fdecec;
+        color: var(--red);
+      }
+      .tk-chip-x {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1rem;
+        height: 1rem;
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: rgb(11 31 58 / 14%);
+        color: inherit;
+        font-size: 0.8rem;
+        line-height: 1;
+        cursor: pointer;
+      }
+      .tk-chip-in {
+        flex: 1;
+        min-width: 7rem;
+        border: 0 !important;
+        outline: 0;
+        padding: 0.15rem 0.2rem !important;
+        background: none !important;
+        box-shadow: none !important;
+        font: inherit;
+        font-size: 0.84rem;
+      }
+      .tk-msg-row {
+        display: grid;
+        grid-template-columns: 7.5rem minmax(0, 1fr);
+        gap: 0.6rem;
+      }
+      .tk-tile {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        margin: 0 0 0.5rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+        cursor: pointer;
+      }
+      .tk-tile:has(input:checked) {
+        border: 2px solid var(--blue);
+        padding: calc(0.55rem - 1px) calc(0.75rem - 1px);
+        background: #eef5fc;
+      }
+      .tk-tile input {
+        position: absolute;
+        opacity: 0;
+        width: 1px;
+        height: 1px;
+      }
+      .tk-tile-box {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        box-sizing: border-box;
+        border: 1.5px solid #b9c8d8;
+        border-radius: 6px;
+        background: #fff;
+        color: #fff;
+        font-size: 0.78rem;
+      }
+      .tk-tile input:checked + .tk-tile-box {
+        border-color: var(--blue);
+        background: var(--blue);
+      }
+      .tk-tile input:checked + .tk-tile-box::before {
+        content: '\2713';
+      }
+      .tk-tile input:focus-visible + .tk-tile-box {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .tk-tile-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .tk-tile-text b {
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--navy);
+      }
+      .tk-tile-text small {
+        font-size: 0.76rem;
+        color: var(--muted);
+      }
+      .tk-tile-text small:empty {
+        display: none;
+      }
+      .tk-incl-off {
+        margin: 0 0 0.5rem;
+        font-size: 0.86rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .tk-collect {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin-top: 0.6rem;
+      }
+      .tk-collect label {
+        flex: 1;
+        font-size: 0.86rem;
+        font-weight: 600;
+      }
+      .tk-collect input {
+        width: 5.6rem;
+      }
+      .tk-roi-foot {
+        position: sticky;
+        bottom: -1.2rem;
+        margin: 0 -1rem;
+        padding: 0.75rem 1rem 0.85rem;
+        border-top: 1px solid var(--line);
+        border-radius: 0 0 12px 12px;
+        background: #fff;
+      }
+      .tk-roi-btns {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .tk-roi-btns .button {
+        flex: 1;
+        width: auto;
+        white-space: nowrap;
+        padding-left: 0.4rem;
+        padding-right: 0.4rem;
+      }
+      .tk-roi-btns .button-primary {
+        flex: 1.3;
+      }
+      .tk-roi-save {
+        display: flex;
+        align-items: center;
+        margin-top: 0.5rem;
+      }
+      .tk-roi-save .button {
+        width: auto;
+        padding-left: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .tk-msg-row textarea {
+        min-height: 3.6rem;
+      }
+      .tk-step-body textarea[data-c='signature'] {
+        min-height: 3.2rem;
+      }
+      .tk-roi-foot .form-note:empty {
+        display: none;
+      }
+      .tk-roi-foot .form-note {
+        margin: 0.4rem 0 0;
       }
       .tk-compose-preview {
         position: sticky;

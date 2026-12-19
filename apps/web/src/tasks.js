@@ -2299,32 +2299,103 @@
       };
 
       const body = mount.querySelector('.tk-modal-body');
+      const tip = (text) =>
+        '<span class="tooltip" tabindex="0"><span class="tooltip-icon" aria-hidden="true">i</span><span class="tooltip-bubble" role="tooltip">' +
+        text +
+        '</span></span>';
+      const step = (n, key, title, inner) =>
+        '<section class="tk-step" data-c-stepbox="' +
+        key +
+        '"><button type="button" class="tk-step-head" data-c-step="' +
+        key +
+        '" aria-expanded="false"><span class="tk-step-dot" data-n="' +
+        n +
+        '" aria-hidden="true"></span><span class="tk-step-title"><b>' +
+        title +
+        '</b><small data-c-sum="' +
+        key +
+        '"></small></span><span class="tk-step-edit">Edit</span></button><div class="tk-step-body" hidden>' +
+        inner +
+        '</div></section>';
+      const tile = (key, title, noteAttrs, noteText) =>
+        '<label class="tk-tile"><input type="checkbox" data-c="' +
+        key +
+        '"><span class="tk-tile-box" aria-hidden="true"></span><span class="tk-tile-text"><b>' +
+        title +
+        '</b><small' +
+        noteAttrs +
+        '>' +
+        noteText +
+        '</small></span></label>';
+      const chipField = (key, label) =>
+        '<div class="tk-field"><label for="c' +
+        label +
+        'In">' +
+        label +
+        '</label><div class="tk-chips" data-c-chips="' +
+        key +
+        '"><input id="c' +
+        label +
+        'In" class="tk-chip-in" data-c-chipin="' +
+        key +
+        '" placeholder="Add address" autocomplete="off"></div></div>';
       body.innerHTML =
         '<div class="tk-compose">' +
-        '<div class="tk-compose-form">' +
-        '<div class="tk-weeknav"><button type="button" class="button button-outline tk-btn" data-c-week="-1" aria-label="Previous week">&lsaquo;</button><div class="tk-weeklabel" data-c-weeklabel></div><button type="button" class="button button-outline tk-btn" data-c-week="1" aria-label="Next week">&rsaquo;</button><button type="button" class="button button-link" data-c-week="0">This week</button></div>' +
-        '<p class="tk-counts" data-c-counts></p>' +
-        '<div class="tk-field"><label for="cTo">To</label><textarea id="cTo" rows="2" data-c="to" placeholder="name@company.com; name@company.com"></textarea></div>' +
-        '<div class="tk-field"><label for="cCc">Cc</label><textarea id="cCc" rows="2" data-c="cc"></textarea></div>' +
-        '<p class="tk-error" data-c-error role="alert" hidden></p>' +
-        '<div class="tk-field"><label for="cGreet">Opening</label><input id="cGreet" data-c="greeting" maxlength="80"><textarea rows="2" data-c="intro" aria-label="Opening note" maxlength="600"></textarea></div>' +
-        '<div class="tk-field"><label for="cSig">Signature</label><textarea id="cSig" rows="3" data-c="signature" maxlength="2000"></textarea></div>' +
-        (canSummary
-          ? '<label class="tk-check"><input type="checkbox" data-c="includeSummary"> Include the Management Summary <span class="tk-opt" data-c-summary-note></span></label>'
-          : '<p class="tk-hint">The Management Summary is added only for roles that have it switched on (Roles page: ROI Management Summary).</p>') +
-        (canCare
-          ? '<label class="tk-check"><input type="checkbox" data-c="includeCare"> Include Customer care activity <span class="tk-opt">counts and quantities, no AED</span></label>'
-          : '') +
-        (canField
-          ? '<label class="tk-check"><input type="checkbox" data-c="includeField"> Include Field operations <span class="tk-opt">counts and quantities, no AED</span></label>' +
-            '<div class="tk-field"><label for="cCollect">Units pending to collect from customer</label><input id="cCollect" data-c="collect" maxlength="12" inputmode="numeric" placeholder="e.g. 4"><p class="tk-hint">Type this each week. The portal does not track collections yet.</p></div>'
-          : '') +
-        '<div class="tk-compose-actions tk-compose-stack">' +
+        '<div class="tk-compose-form tk-roi-form">' +
+        '<div class="tk-steps">' +
+        step(
+          1,
+          'week',
+          'Week',
+          '<div class="tk-weeknav"><button type="button" class="button button-outline tk-btn" data-c-week="-1" aria-label="Previous week">&lsaquo;</button><div class="tk-weeklabel" data-c-weeklabel></div><button type="button" class="button button-outline tk-btn" data-c-week="1" aria-label="Next week">&rsaquo;</button><button type="button" class="button button-link" data-c-week="0">This week</button></div>' +
+            '<p class="tk-counts" data-c-counts></p>',
+        ) +
+        step(
+          2,
+          'recipients',
+          'Recipients',
+          chipField('to', 'To') +
+            chipField('cc', 'Cc') +
+            '<p class="tk-error" data-c-error role="alert" hidden></p>',
+        ) +
+        step(
+          3,
+          'message',
+          'Message',
+          '<div class="tk-msg-row"><div class="tk-field"><label for="cGreet">Greeting</label><input id="cGreet" data-c="greeting" maxlength="80"></div><div class="tk-field"><label for="cIntro">Opening note</label><textarea id="cIntro" rows="2" data-c="intro" maxlength="600"></textarea></div></div>' +
+            '<div class="tk-field"><label for="cSig">Signature</label><textarea id="cSig" rows="2" data-c="signature" maxlength="2000"></textarea></div>',
+        ) +
+        step(
+          4,
+          'include',
+          'What to include',
+          (canSummary
+            ? tile('includeSummary', 'Management Summary', ' data-c-summary-note', '')
+            : '<p class="tk-incl-off">Management Summary ' +
+              tip(
+                'The Management Summary is added only for roles that have it switched on (Roles page: ROI Management Summary).',
+              ) +
+              '</p>') +
+            (canCare
+              ? tile('includeCare', 'Customer care activity', '', 'Counts and quantities, no AED')
+              : '') +
+            (canField
+              ? tile('includeField', 'Field operations', '', 'Counts and quantities, no AED') +
+                '<div class="tk-collect"><label for="cCollect">Units pending to collect ' +
+                tip('Type this each week. The portal does not track collections yet.') +
+                '</label><input id="cCollect" data-c="collect" maxlength="12" inputmode="numeric" placeholder="e.g. 4"></div>'
+              : ''),
+        ) +
+        '</div>' +
+        '<div class="tk-roi-foot"><div class="tk-roi-btns">' +
         '<button type="button" class="button button-primary tk-btn" data-c-copy>Copy formatted email</button>' +
-        '<button type="button" class="button button-outline tk-btn" data-c-eml>Download Outlook draft (.eml)</button>' +
-        '<button type="button" class="button button-outline tk-btn" data-c-mailto>Open mail app (text only)</button>' +
-        '<button type="button" class="button button-link" data-c-save>Save recipients &amp; signature as my defaults</button>' +
-        '</div><p class="form-note" data-c-msg>Nothing is sent from the portal: copy the formatted email into Outlook, or open the .eml draft, then press Send.</p>' +
+        '<button type="button" class="button button-outline tk-btn" data-c-eml>Outlook draft (.eml)</button>' +
+        '<button type="button" class="button button-outline tk-btn" data-c-mailto>Mail app (text)</button>' +
+        '</div><div class="tk-roi-save"><button type="button" class="button button-link" data-c-save>Save recipients &amp; signature as my defaults</button>' +
+        tip(
+          'Nothing is sent from the portal: copy the formatted email into Outlook, or open the .eml draft, then press Send.',
+        ) +
+        '</div><p class="form-note" data-c-msg role="status"></p></div>' +
         '</div>' +
         '<div class="tk-compose-preview"><div class="tk-preview-label">Preview</div><iframe data-c-frame title="ROI email preview"></iframe></div></div>';
 
@@ -2334,6 +2405,100 @@
         if (el.type === 'checkbox') el.checked = Boolean(c[key]);
         else el.value = c[key];
       });
+
+      // Recipients are shown as removable chips; c.to / c.cc stay the same
+      // "a; b" strings the rest of the dialog reads.
+      const lists = { to: Roi.parseEmails(c.to), cc: Roi.parseEmails(c.cc) };
+      function renderChips(key) {
+        const box = $c('[data-c-chips="' + key + '"]');
+        const input = box.querySelector('.tk-chip-in');
+        box.querySelectorAll('.tk-chip').forEach((n) => n.remove());
+        lists[key].forEach((addr, i) => {
+          const chip = document.createElement('span');
+          chip.className = 'tk-chip' + (Roi.isEmail(addr) ? '' : ' is-bad');
+          chip.appendChild(document.createTextNode(addr));
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'tk-chip-x';
+          x.dataset.cChipDel = key;
+          x.dataset.i = String(i);
+          x.setAttribute('aria-label', 'Remove ' + addr);
+          x.innerHTML = '&times;';
+          chip.appendChild(x);
+          box.insertBefore(chip, input);
+        });
+        c[key] = lists[key].join('; ');
+        updateSummaries();
+      }
+      function commitChip(key) {
+        const input = $c('[data-c-chipin="' + key + '"]');
+        const added = Roi.parseEmails(input.value);
+        if (!added.length) {
+          input.value = '';
+          return;
+        }
+        added.forEach((a) => {
+          if (!lists[key].some((x) => x.toLowerCase() === a.toLowerCase())) lists[key].push(a);
+        });
+        input.value = '';
+        renderChips(key);
+      }
+      let openStep = 'recipients';
+      function showStep(key) {
+        openStep = key;
+        body.querySelectorAll('[data-c-stepbox]').forEach((box) => {
+          const on = box.dataset.cStepbox === key;
+          box.classList.toggle('is-open', on);
+          box.querySelector('.tk-step-head').setAttribute('aria-expanded', String(on));
+          box.querySelector('.tk-step-body').hidden = !on;
+        });
+      }
+      function updateSummaries() {
+        const set = (k, t) => {
+          const el = $c('[data-c-sum="' + k + '"]');
+          if (el) el.textContent = t;
+        };
+        const w = c.week;
+        const g = c.groups;
+        set(
+          'week',
+          'Week ' +
+            w.week +
+            ' \u00b7 ' +
+            Roi.formatShortDate(w.start) +
+            ' \u2013 ' +
+            Roi.formatShortDate(w.end) +
+            (g
+              ? ' \u00b7 ' +
+                g.results.length +
+                ' results, ' +
+                g.objectives.length +
+                ' objectives, ' +
+                g.issues.length +
+                ' issues'
+              : ''),
+        );
+        set(
+          'recipients',
+          'To: ' +
+            (lists.to.join(', ') || 'nobody yet') +
+            (lists.cc.length ? ' \u00b7 Cc: ' + lists.cc.length : ''),
+        );
+        set(
+          'message',
+          [c.greeting, c.intro, c.signature ? 'Signed ' + String(c.signature).split('\n')[0] : '']
+            .filter(Boolean)
+            .join(' \u00b7 '),
+        );
+        const picked = [];
+        if (canSummary && c.includeSummary) picked.push('Management Summary');
+        if (canCare && c.includeCare) picked.push('Customer care');
+        if (canField && c.includeField) picked.push('Field operations');
+        set('include', picked.length ? picked.join(', ') : 'Nothing extra');
+      }
+      renderChips('to');
+      renderChips('cc');
+      showStep('recipients');
 
       let timer = null;
       async function refresh() {
@@ -2358,6 +2523,7 @@
           groups.issues.length +
           '</b> issues / ideas</span>';
         c.groups = groups;
+        updateSummaries();
         const noteEl = $c('[data-c-summary-note]');
         if (c.includeSummary) {
           if (noteEl) noteEl.textContent = 'loading…';
@@ -2450,24 +2616,52 @@
         if (!el.dataset || !el.dataset.c) return;
         if (el.type === 'checkbox') return;
         c[el.dataset.c] = el.value;
+        updateSummaries();
         if (['greeting', 'intro', 'signature', 'collect'].includes(el.dataset.c)) schedule();
+      });
+      body.addEventListener('input', (e) => {
+        const el = e.target;
+        if (!el.dataset || !el.dataset.cChipin) return;
+        // A pasted list (or a typed separator) turns into chips straight away.
+        if (/[;,\s]/.test(el.value)) commitChip(el.dataset.cChipin);
+      });
+      body.addEventListener('keydown', (e) => {
+        const el = e.target;
+        if (!el.dataset || !el.dataset.cChipin) return;
+        const key = el.dataset.cChipin;
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          commitChip(key);
+        } else if (e.key === 'Backspace' && !el.value && lists[key].length) {
+          lists[key].pop();
+          renderChips(key);
+        }
+      });
+      body.addEventListener('focusout', (e) => {
+        const el = e.target;
+        if (el.dataset && el.dataset.cChipin) commitChip(el.dataset.cChipin);
       });
       body.addEventListener('change', (e) => {
         if (e.target.matches('[data-c=includeSummary]')) {
           c.includeSummary = e.target.checked;
+          updateSummaries();
           refresh();
         }
         if (e.target.matches('[data-c=includeCare]')) {
           c.includeCare = e.target.checked;
+          updateSummaries();
           refresh();
         }
         if (e.target.matches('[data-c=includeField]')) {
           c.includeField = e.target.checked;
+          updateSummaries();
           refresh();
         }
       });
 
       function recipients() {
+        commitChip('to');
+        commitChip('cc');
         const to = Roi.parseEmails(c.to);
         const cc = Roi.parseEmails(c.cc);
         const bad = to.concat(cc).filter((v) => !Roi.isEmail(v));
@@ -2477,6 +2671,7 @@
         else if (bad.length) message = 'Check these addresses: ' + bad.join(', ');
         err.textContent = message;
         err.hidden = !message;
+        if (message) showStep('recipients');
         return message ? null : { to, cc };
       }
       async function logIt(kind) {
@@ -2511,8 +2706,18 @@
       const say = (m) => ($c('[data-c-msg]').textContent = m);
 
       body.addEventListener('click', async (e) => {
+        const box = e.target.closest('[data-c-chips]');
+        if (box && !e.target.closest('button')) box.querySelector('.tk-chip-in').focus();
         const btn = e.target.closest('button');
         if (!btn) return;
+        if (btn.dataset.cStep) {
+          // The open step closes again when its header is pressed a second time.
+          return showStep(openStep === btn.dataset.cStep ? '' : btn.dataset.cStep);
+        }
+        if (btn.dataset.cChipDel) {
+          lists[btn.dataset.cChipDel].splice(Number(btn.dataset.i), 1);
+          return renderChips(btn.dataset.cChipDel);
+        }
         if (btn.dataset.cWeek !== undefined) {
           const n = Number(btn.dataset.cWeek);
           c.week = n === 0 ? Roi.isoWeek(today()) : Roi.shiftWeek(c.week.start, n);
