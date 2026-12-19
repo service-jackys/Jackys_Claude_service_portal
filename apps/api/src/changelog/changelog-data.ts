@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 410,
+    "title": "Weekly ROI email: wider Remarks / Next Action, Status on one line",
+    "area": "Tasks",
+    "date": "2026-12-19",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "In Outlook the Objective Status pill (\"In Progress\") wrapped onto two lines, and the Remarks / Next Action columns were narrower than needed.",
+    "changes": [
+      "What changed (approved mockup \"ROI email column widths mockup\"):"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 409,
     "title": "Send weekly ROI: new look for the left pane (approved mockup option B)",
     "area": "Tasks",

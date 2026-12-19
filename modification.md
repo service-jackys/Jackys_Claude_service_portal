@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #410 — Weekly ROI email: wider Remarks / Next Action, Status on one line
+
+- **Date:** 2026-12-19
+- **Status:** Code complete — pull and hard-refresh. Front end only, no migration.
+- **Scope:** The email built by Send weekly ROI (Copy formatted email and the .eml draft); Result and Objective tables.
+
+**Why.** In Outlook the Objective Status pill ("In Progress") wrapped onto two lines, and the Remarks / Next Action columns were narrower than needed.
+
+**What changed (approved mockup "ROI email column widths mockup"):**
+
+1. Result table: Task Description 25% (was 32%), Priority 70, Status 104 (was 96), % 52; Remarks / Next Action takes the rest.
+2. Objective table: fixed widths for Task Description 25% (was 30%), Priority 70, Target 92, Status 104, Due 58; Next Action takes the rest. Before, Target, Status and Due had no width and Outlook squeezed Status.
+3. Pill text (Status, Priority, kind) uses non-breaking spaces so it cannot wrap in Outlook.
+
 ## Modification #409 — Send weekly ROI: new look for the left pane (approved mockup option B)
 
 - **Date:** 2026-12-19
