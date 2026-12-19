@@ -305,7 +305,7 @@
       ';background:' +
       bg +
       ';">' +
-      esc(text) +
+      esc(text).replace(/ /g, '&nbsp;') +
       '</span>'
     );
   }
@@ -332,9 +332,9 @@
     }
     return wrap(
       '<tr>' +
-        th('Task Description', { width: '32%' }) +
+        th('Task Description', { width: '25%' }) +
         th('Priority', { width: '70' }) +
-        th('Status', { width: '96' }) +
+        th('Status', { width: '104' }) +
         th('%', { align: 'right', width: '52' }) +
         th('Remarks / Next Action', { style: 'padding-left:16px;' }) +
         '</tr>' +
@@ -360,11 +360,11 @@
     }
     return wrap(
       '<tr>' +
-        th('Task Description', { width: '30%' }) +
+        th('Task Description', { width: '25%' }) +
         th('Priority', { width: '70' }) +
-        th('Target') +
-        th('Status') +
-        th('Due') +
+        th('Target', { width: '92' }) +
+        th('Status', { width: '104' }) +
+        th('Due', { width: '58' }) +
         th('Next Action') +
         '</tr>' +
         objectives
