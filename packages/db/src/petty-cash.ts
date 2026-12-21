@@ -6,6 +6,7 @@ export type PettySettings = {
   largeExpenseLimit: number;
   custodianProfileId: string | null;
   custodianName: string | null;
+  vouchersPerMonth: number;
 };
 export type PettyCategory = { id: string; name: string; acHead: string | null; active: boolean };
 export type PettyFile = {
@@ -32,12 +33,14 @@ export type PettyExpense = {
   paidByName: string | null;
   largeNote: string | null;
   enteredByName: string | null;
+  voucherId: string | null;
 };
 export type PettyVoucher = {
   id: string;
   periodMonth: string;
+  seq: number;
   voucherNo: string;
-  status: 'draft' | 'submitted' | 'checked' | 'approved' | 'released';
+  status: 'draft' | 'submitted' | 'checked' | 'approved' | 'released' | 'received';
   floatAmount: number;
   countedCash: number | null;
   cashNote: string | null;
@@ -53,13 +56,27 @@ export type PettyVoucher = {
   scanFileName: string | null;
   scanContentType: string | null;
   scanStorageKey: string | null;
+  receivedByName: string | null;
+  receivedAt: Date | null;
+  receivedOn: string | null;
+  receivedFloat: number | null;
+  receivedOwn: number | null;
+  receivedNote: string | null;
+  carryInFloat: number;
+  carryInOwn: number;
+  shortFloat: number;
+  shortOwn: number;
+  absorbed: boolean;
+  differenceStatus: 'open' | 'accepted' | 'carried' | null;
+  differenceByName: string | null;
+  differenceAt: Date | null;
 };
 
 const num = (value: unknown) => Number(value ?? 0);
 
 export async function readPettySettings(client: PoolClient): Promise<PettySettings> {
   const { rows } = await client.query(`
-    SELECT s.float_amount, s.low_cash_alert, s.large_expense_limit, s.custodian_profile_id::text AS custodian_id, p.display_name AS custodian_name
+    SELECT s.float_amount, s.low_cash_alert, s.large_expense_limit, s.custodian_profile_id::text AS custodian_id, p.display_name AS custodian_name, s.vouchers_per_month
     FROM petty_cash_settings s LEFT JOIN profiles p ON p.id = s.custodian_profile_id WHERE s.id = 1`);
   const row = rows[0];
   return {
@@ -68,6 +85,7 @@ export async function readPettySettings(client: PoolClient): Promise<PettySettin
     largeExpenseLimit: num(row.large_expense_limit),
     custodianProfileId: row.custodian_id,
     custodianName: row.custodian_name,
+    vouchersPerMonth: Number(row.vouchers_per_month),
   };
 }
 export async function savePettySettings(
@@ -77,12 +95,19 @@ export async function savePettySettings(
     lowCashAlert: number;
     largeExpenseLimit: number;
     custodianProfileId: string | null;
+    vouchersPerMonth: number;
   },
 ) {
   await client.query(
     `UPDATE petty_cash_settings SET float_amount = $1, low_cash_alert = $2, large_expense_limit = $3,
-       custodian_profile_id = $4, updated_at = now() WHERE id = 1`,
-    [data.floatAmount, data.lowCashAlert, data.largeExpenseLimit, data.custodianProfileId],
+       custodian_profile_id = $4, vouchers_per_month = $5, updated_at = now() WHERE id = 1`,
+    [
+      data.floatAmount,
+      data.lowCashAlert,
+      data.largeExpenseLimit,
+      data.custodianProfileId,
+      data.vouchersPerMonth,
+    ],
   );
 }
 export async function listPettyCategories(client: PoolClient): Promise<PettyCategory[]> {
@@ -123,7 +148,7 @@ const expenseSelect = `
     c.name AS "categoryName", e.description, e.supplier, e.supplier_trn AS "supplierTrn",
     e.invoice_no AS "invoiceNo", e.job_card_ref AS "jobCardRef", e.total_amount AS "totalAmount",
     e.vat_amount AS "vatAmount", e.paid_from AS "paidFrom", e.paid_by_name AS "paidByName",
-    e.large_note AS "largeNote", p.display_name AS "enteredByName"
+    e.large_note AS "largeNote", p.display_name AS "enteredByName", e.voucher_id::text AS "voucherId"
   FROM petty_cash_expenses e
   JOIN petty_cash_categories c ON c.id = e.category_id
   LEFT JOIN profiles p ON p.id = e.entered_by`;
@@ -137,7 +162,8 @@ export async function listPettyExpenses(
   monthStart: string,
 ): Promise<PettyExpense[]> {
   const { rows } = await client.query(
-    `${expenseSelect} WHERE e.spent_on >= $1::date AND e.spent_on < ($1::date + interval '1 month')
+    `${expenseSelect} WHERE (e.spent_on >= $1::date AND e.spent_on < ($1::date + interval '1 month'))
+       OR e.voucher_id IN (SELECT id FROM petty_cash_vouchers WHERE period_month = $1::date)
      ORDER BY e.spent_on DESC, e.id DESC`,
     [monthStart],
   );
@@ -287,61 +313,115 @@ export async function deletePettyFile(client: PoolClient, id: string) {
 }
 
 const voucherSelect = `
-  SELECT v.id::text, to_char(v.period_month, 'YYYY-MM-DD') AS "periodMonth", v.voucher_no AS "voucherNo", v.status,
+  SELECT v.id::text, to_char(v.period_month, 'YYYY-MM-DD') AS "periodMonth", v.seq::int AS seq,
+    v.voucher_no AS "voucherNo", v.status,
     v.float_amount AS "floatAmount", v.counted_cash AS "countedCash", v.cash_note AS "cashNote",
     v.reopen_reason AS "reopenReason",
     sb.display_name AS "submittedByName", v.submitted_at AS "submittedAt",
     cb.display_name AS "checkedByName", v.checked_at AS "checkedAt",
     ab.display_name AS "approvedByName", v.approved_at AS "approvedAt",
     rb.display_name AS "releasedByName", v.released_at AS "releasedAt",
-    v.scan_file_name AS "scanFileName", v.scan_content_type AS "scanContentType", v.scan_storage_key AS "scanStorageKey"
+    v.scan_file_name AS "scanFileName", v.scan_content_type AS "scanContentType", v.scan_storage_key AS "scanStorageKey",
+    xb.display_name AS "receivedByName", v.received_at AS "receivedAt", to_char(v.received_on, 'YYYY-MM-DD') AS "receivedOn",
+    v.received_float AS "receivedFloat", v.received_own AS "receivedOwn", v.received_note AS "receivedNote",
+    v.carry_in_float AS "carryInFloat", v.carry_in_own AS "carryInOwn", v.short_float AS "shortFloat",
+    v.short_own AS "shortOwn", v.absorbed, v.difference_status AS "differenceStatus",
+    db.display_name AS "differenceByName", v.difference_at AS "differenceAt"
   FROM petty_cash_vouchers v
   LEFT JOIN profiles sb ON sb.id = v.submitted_by LEFT JOIN profiles cb ON cb.id = v.checked_by
-  LEFT JOIN profiles ab ON ab.id = v.approved_by LEFT JOIN profiles rb ON rb.id = v.released_by`;
+  LEFT JOIN profiles ab ON ab.id = v.approved_by LEFT JOIN profiles rb ON rb.id = v.released_by
+  LEFT JOIN profiles xb ON xb.id = v.received_by LEFT JOIN profiles db ON db.id = v.difference_by`;
 const mapVoucher = (row: Record<string, unknown>): PettyVoucher => ({
   ...(row as unknown as PettyVoucher),
   floatAmount: num(row.floatAmount),
   countedCash: row.countedCash === null ? null : num(row.countedCash),
+  receivedFloat: row.receivedFloat === null ? null : num(row.receivedFloat),
+  receivedOwn: row.receivedOwn === null ? null : num(row.receivedOwn),
+  carryInFloat: num(row.carryInFloat),
+  carryInOwn: num(row.carryInOwn),
+  shortFloat: num(row.shortFloat),
+  shortOwn: num(row.shortOwn),
 });
-export async function findPettyVoucher(
+export async function findPettyVoucherById(
   client: PoolClient,
-  monthStart: string,
+  id: string,
 ): Promise<PettyVoucher | null> {
-  const { rows } = await client.query(`${voucherSelect} WHERE v.period_month = $1::date`, [
-    monthStart,
-  ]);
+  const { rows } = await client.query(`${voucherSelect} WHERE v.id = $1`, [id]);
   return rows[0] ? mapVoucher(rows[0]) : null;
 }
+export async function listPettyVouchersOfMonth(
+  client: PoolClient,
+  monthStart: string,
+): Promise<PettyVoucher[]> {
+  const { rows } = await client.query(
+    `${voucherSelect} WHERE v.period_month = $1::date ORDER BY v.seq`,
+    [monthStart],
+  );
+  return rows.map(mapVoucher);
+}
 export async function listPettyVouchers(client: PoolClient): Promise<PettyVoucher[]> {
-  const { rows } = await client.query(`${voucherSelect} ORDER BY v.period_month DESC`);
+  const { rows } = await client.query(`${voucherSelect} ORDER BY v.period_month DESC, v.seq DESC`);
   return rows.map(mapVoucher);
 }
 export async function createPettyVoucher(
   client: PoolClient,
   monthStart: string,
+  seq: number,
   voucherNo: string,
   floatAmount: number,
-) {
-  await client.query(
-    `INSERT INTO petty_cash_vouchers (period_month, voucher_no, float_amount) VALUES ($1::date, $2, $3)
-     ON CONFLICT (period_month) DO NOTHING`,
-    [monthStart, voucherNo, floatAmount],
+): Promise<string> {
+  const { rows } = await client.query(
+    `INSERT INTO petty_cash_vouchers (period_month, seq, voucher_no, float_amount) VALUES ($1::date, $2, $3, $4)
+     RETURNING id::text`,
+    [monthStart, seq, voucherNo, floatAmount],
   );
+  return rows[0].id;
 }
 export async function updatePettyVoucher(
   client: PoolClient,
-  monthStart: string,
+  id: string,
   set: Record<string, unknown>,
 ) {
   const keys = Object.keys(set);
   const sql = keys.map((key, index) => `${key} = $${index + 2}`).join(', ');
-  await client.query(`UPDATE petty_cash_vouchers SET ${sql} WHERE period_month = $1::date`, [
-    monthStart,
+  await client.query(`UPDATE petty_cash_vouchers SET ${sql} WHERE id = $1`, [
+    id,
     ...keys.map((key) => set[key]),
   ]);
 }
-// Money still with the float: spent from the float and owed to staff on every month whose voucher
-// has not been released yet (a month with no voucher counts as not released).
+// Open entries of a month (and any older month) that are not on a voucher yet.
+export async function listOpenPettyExpenses(
+  client: PoolClient,
+  beforeDate: string,
+): Promise<PettyExpense[]> {
+  const { rows } = await client.query(
+    `${expenseSelect} WHERE e.voucher_id IS NULL AND e.spent_on < $1::date ORDER BY e.spent_on, e.id`,
+    [beforeDate],
+  );
+  return rows.map(mapExpense);
+}
+export async function attachPettyExpenses(
+  client: PoolClient,
+  voucherId: string,
+  expenseIds: string[],
+) {
+  await client.query(
+    `UPDATE petty_cash_expenses SET voucher_id = $1 WHERE id = ANY($2::bigint[])`,
+    [voucherId, expenseIds],
+  );
+}
+export async function listVoucherExpenses(
+  client: PoolClient,
+  voucherId: string,
+): Promise<PettyExpense[]> {
+  const { rows } = await client.query(
+    `${expenseSelect} WHERE e.voucher_id = $1 ORDER BY e.spent_on, e.id`,
+    [voucherId],
+  );
+  return rows.map(mapExpense);
+}
+// Money still with the float. A voucher counts as settled only once the custodian has confirmed the cash
+// received. Until then, and for any shortfall not carried into a later release, the money is still open.
 export async function readPettyBalances(client: PoolClient) {
   const { rows } = await client.query(`
     SELECT
@@ -350,12 +430,29 @@ export async function readPettyBalances(client: PoolClient) {
       count(*) FILTER (WHERE e.paid_from = 'float')::int AS float_count,
       count(*) FILTER (WHERE e.paid_from = 'own')::int AS own_count
     FROM petty_cash_expenses e
-    LEFT JOIN petty_cash_vouchers v ON v.period_month = date_trunc('month', e.spent_on)::date
-    WHERE v.status IS DISTINCT FROM 'released'`);
+    LEFT JOIN petty_cash_vouchers v ON v.id = e.voucher_id
+    WHERE v.status IS DISTINCT FROM 'received'`);
+  const short = await client.query(`
+    SELECT coalesce(sum(short_float), 0) AS short_float, coalesce(sum(short_own), 0) AS short_own
+    FROM petty_cash_vouchers WHERE status = 'received' AND NOT absorbed`);
   return {
-    floatOpen: num(rows[0].float_open),
-    ownOpen: num(rows[0].own_open),
+    floatOpen: num(rows[0].float_open) + num(short.rows[0].short_float),
+    ownOpen: num(rows[0].own_open) + num(short.rows[0].short_own),
     floatCount: rows[0].float_count as number,
     ownCount: rows[0].own_count as number,
   };
+}
+// Differences that Accounts agreed to add to the next release and that no later voucher has absorbed yet.
+export async function readPettyCarry(client: PoolClient) {
+  const { rows } = await client.query(`
+    SELECT coalesce(sum(short_float), 0) AS f, coalesce(sum(short_own), 0) AS o
+    FROM petty_cash_vouchers WHERE status = 'received' AND difference_status = 'carried' AND NOT absorbed`);
+  return { float: num(rows[0].f), own: num(rows[0].o) };
+}
+export async function absorbPettyCarry(client: PoolClient, exceptVoucherId: string) {
+  await client.query(
+    `UPDATE petty_cash_vouchers SET absorbed = true
+     WHERE status = 'received' AND difference_status = 'carried' AND NOT absorbed AND id <> $1`,
+    [exceptVoucherId],
+  );
 }

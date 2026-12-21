@@ -104,7 +104,9 @@ export function createPettyCashHandlers(
       see,
       wrap(
         async (auth, request, response) =>
-          void response.json(await service.overview(auth, month(request))),
+          void response.json(
+            await service.overview(auth, month(request), String(request.query.voucher ?? '')),
+          ),
       ),
     ],
     xlsx: [
@@ -161,7 +163,12 @@ export function createPettyCashHandlers(
       upload.single('file'),
       wrap(async (auth, request, response) => {
         response.json(
-          await service.uploadScan(auth, String(request.params.month), fileOf(request)),
+          await service.uploadScan(
+            auth,
+            String(request.params.month),
+            String(request.query.voucher ?? ''),
+            fileOf(request),
+          ),
         );
       }),
     ],

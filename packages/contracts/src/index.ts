@@ -2767,6 +2767,7 @@ export const pettyExpenseSchema = z.object({
 export const pettySettingsSchema = z.object({
   floatAmount: z.coerce.number().min(0).max(1_000_000),
   lowCashAlert: z.coerce.number().min(0).max(1_000_000),
+  vouchersPerMonth: z.coerce.number().int().min(1).max(2).default(2),
   largeExpenseLimit: z.coerce.number().min(0).max(1_000_000),
   custodianProfileId: z
     .string()
@@ -2795,7 +2796,25 @@ export const pettySettingsSchema = z.object({
     .max(40),
 });
 export const pettyVoucherActionSchema = z.object({
-  action: z.enum(['count', 'submit', 'check', 'approve', 'release', 'reopen']),
+  action: z.enum([
+    'count',
+    'submit',
+    'check',
+    'approve',
+    'release',
+    'reopen',
+    'receive',
+    'accept_difference',
+    'carry_difference',
+  ]),
+  voucherId: z
+    .string()
+    .regex(/^\d+$/)
+    .nullish()
+    .transform((value) => value || null),
+  receivedOn: pettyDay.nullish(),
+  receivedFloat: z.coerce.number().min(0).max(10_000_000).nullish(),
+  receivedOwn: z.coerce.number().min(0).max(10_000_000).nullish(),
   countedCash: z.coerce.number().min(0).max(10_000_000).nullish(),
   cashNote: z
     .string()

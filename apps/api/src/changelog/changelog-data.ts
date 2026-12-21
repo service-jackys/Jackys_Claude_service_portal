@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 413,
+    "title": "Petty cash: up to 2 vouchers a month and a Cash received step",
+    "area": "General",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "A month could only have one voucher, and the book showed the float restored the moment Accounts released the money, although the cash can take days to reach the service center.",
+    "changes": [
+      "What changed:",
+      "Database:: migration 131 (additive). Existing entries of submitted months are placed on that month's voucher."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 412,
     "title": "Petty cash: separate permission to release the funds",
     "area": "Permissions",

@@ -7,20 +7,26 @@ import {
 } from '../../../../packages/contracts/src/index.js';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
+  absorbPettyCarry,
+  attachPettyExpenses,
   createPettyVoucher,
   deletePettyExpense,
   deletePettyFile,
   findPettyExpense,
   findPettyFile,
-  findPettyVoucher,
+  findPettyVoucherById,
   insertPettyExpense,
+  listOpenPettyExpenses,
+  listVoucherExpenses,
   insertPettyFile,
   listPettyCategories,
   listPettyExpenses,
   listPettyFiles,
   listPettyLogins,
   listPettyVouchers,
+  listPettyVouchersOfMonth,
   readPettyBalances,
+  readPettyCarry,
   readPettySettings,
   replacePettyCategories,
   savePettySettings,
@@ -58,8 +64,12 @@ const monthStartOf = (value: string) => {
   if (!/^\d{4}-\d{2}(-\d{2})?$/.test(value)) throw new PettyCashError('invalid', 'Choose a month.');
   return value.slice(0, 7) + '-01';
 };
-const voucherNoFor = (monthStart: string) =>
-  `PCV-${monthStart.slice(0, 4)}-${monthStart.slice(5, 7)}`;
+const voucherNoFor = (monthStart: string, seq: number) =>
+  `PCV-${monthStart.slice(0, 4)}-${monthStart.slice(5, 7)}-${seq}`;
+const nextMonthStart = (monthStart: string) => {
+  const d = new Date(Date.UTC(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), 1));
+  return d.toISOString().slice(0, 10);
+};
 // VAT is 5 percent of the net, so it is total / 21 of a VAT-inclusive amount. No TRN, no VAT claim.
 export const vatOf = (total: number, trn: string | null) => (trn ? money(total / 21) : 0);
 
@@ -69,12 +79,14 @@ export function createPettyCashService(pool: Pool) {
     return `/api/petty-cash/${extra}${storageId}/download?token=${token}&expires=${expiresAt}`;
   }
 
-  async function lockedMonth(client: PoolClient, monthStart: string) {
-    const voucher = await findPettyVoucher(client, monthStart);
+  // An entry is locked once the voucher it is on has been submitted (a reopened voucher is a draft again).
+  async function lockedExpense(client: PoolClient, voucherId: string | null) {
+    if (!voucherId) return null;
+    const voucher = await findPettyVoucherById(client, voucherId);
     return voucher && voucher.status !== 'draft' ? voucher : null;
   }
 
-  async function overview(auth: ApplicationAuth, monthInput: string) {
+  async function overview(auth: ApplicationAuth, monthInput: string, voucherInput = '') {
     const monthStart = monthStartOf(monthInput || dubaiMonth());
     const client = await pool.connect();
     try {
@@ -85,28 +97,88 @@ export function createPettyCashService(pool: Pool) {
         client,
         expenses.map((expense) => expense.id),
       );
-      const voucher = await findPettyVoucher(client, monthStart);
+      const monthVouchers = await listPettyVouchersOfMonth(client, monthStart);
       const balances = await readPettyBalances(client);
-      const vouchers = await listPettyVouchers(client);
+      const carry = await readPettyCarry(client);
       const withFiles = await Promise.all(
-        expenses.map(async (expense) => ({
-          ...expense,
-          files: await Promise.all(
-            files
-              .filter((file) => file.expenseId === expense.id)
-              .map(async (file) => ({
-                id: file.id,
-                fileName: file.fileName,
-                contentType: file.contentType,
-                url: await signedFile(file.id, 'files/'),
-              })),
-          ),
-        })),
+        expenses.map(async (expense) => {
+          const onVoucher = monthVouchers.find((item) => item.id === expense.voucherId);
+          return {
+            ...expense,
+            voucherSeq: onVoucher ? onVoucher.seq : null,
+            locked: Boolean(onVoucher && onVoucher.status !== 'draft'),
+            files: await Promise.all(
+              files
+                .filter((file) => file.expenseId === expense.id)
+                .map(async (file) => ({
+                  id: file.id,
+                  fileName: file.fileName,
+                  contentType: file.contentType,
+                  url: await signedFile(file.id, 'files/'),
+                })),
+            ),
+          };
+        }),
       );
       const own = expenses.filter((expense) => expense.paidFrom === 'own');
       const fromFloat = expenses.filter((expense) => expense.paidFrom === 'float');
       const cashInHand = money(settings.floatAmount - balances.floatOpen);
-      const locked = Boolean(voucher && voucher.status !== 'draft');
+      const describe = async (voucher: (typeof monthVouchers)[number]) => {
+        const mine = expenses.filter((expense) => expense.voucherId === voucher.id);
+        const expFloat = money(
+          mine.filter((e) => e.paidFrom === 'float').reduce((sum, e) => sum + e.totalAmount, 0),
+        );
+        const expOwn = money(
+          mine.filter((e) => e.paidFrom === 'own').reduce((sum, e) => sum + e.totalAmount, 0),
+        );
+        const settled = voucher.status === 'received';
+        const carryFloat = settled ? voucher.carryInFloat : carry.float;
+        const carryOwn = settled ? voucher.carryInOwn : carry.own;
+        const expected = {
+          float: money(expFloat + carryFloat),
+          own: money(expOwn + carryOwn),
+          total: money(expFloat + carryFloat + expOwn + carryOwn),
+        };
+        const receivedTotal = settled
+          ? money((voucher.receivedFloat ?? 0) + (voucher.receivedOwn ?? 0))
+          : null;
+        return {
+          ...voucher,
+          scanUrl: voucher.scanStorageKey ? await signedFile(voucher.id, 'scan/') : null,
+          entryCount: mine.length,
+          entryTotal: money(mine.reduce((sum, e) => sum + e.totalAmount, 0)),
+          expected,
+          receivedTotal,
+          difference: receivedTotal === null ? null : money(receivedTotal - expected.total),
+          payees: [
+            ...new Set(mine.filter((e) => e.paidFrom === 'own').map((e) => e.paidByName || '')),
+          ],
+        };
+      };
+      const described = await Promise.all(monthVouchers.map(describe));
+      // Released anywhere, not yet received: money still on its way from Accounts.
+      const inTransit = [];
+      for (const item of (await listPettyVouchers(client)).filter((v) => v.status === 'released')) {
+        const mine = await listVoucherExpenses(client, item.id);
+        const sumOf = (from: 'float' | 'own') =>
+          mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
+        inTransit.push({
+          id: item.id,
+          voucherNo: item.voucherNo,
+          float: money(sumOf('float') + carry.float),
+          own: money(sumOf('own') + carry.own),
+          payees: [
+            ...new Set(mine.filter((e) => e.paidFrom === 'own').map((e) => e.paidByName || '')),
+          ],
+        });
+      }
+      const draft = described.find((item) => item.status === 'draft');
+      const chosen =
+        described.find((item) => item.id === voucherInput) ??
+        draft ??
+        described[described.length - 1] ??
+        null;
+      const canPrepareNext = !draft && monthVouchers.length < settings.vouchersPerMonth;
       return {
         month: monthStart.slice(0, 7),
         today: dubaiMonth(),
@@ -115,15 +187,11 @@ export function createPettyCashService(pool: Pool) {
           ? categories
           : categories.filter((c) => c.active),
         expenses: withFiles,
-        voucher: voucher && {
-          ...voucher,
-          scanUrl: voucher.scanStorageKey ? await signedFile(voucher.id, 'scan/') : null,
-        },
-        vouchers: vouchers.map((item) => ({
-          month: item.periodMonth.slice(0, 7),
-          voucherNo: item.voucherNo,
-          status: item.status,
-        })),
+        voucher: chosen,
+        monthVouchers: described,
+        inTransit,
+        voucherLimit: settings.vouchersPerMonth,
+        canPrepareNext,
         totals: {
           month: money(expenses.reduce((sum, e) => sum + e.totalAmount, 0)),
           fromFloat: money(fromFloat.reduce((sum, e) => sum + e.totalAmount, 0)),
@@ -139,7 +207,6 @@ export function createPettyCashService(pool: Pool) {
           owedToStaff: money(balances.ownOpen),
           low: cashInHand < settings.lowCashAlert,
         },
-        locked,
         can: {
           write: has(auth, 'petty_cash.write'),
           check: has(auth, 'petty_cash.check'),
@@ -197,9 +264,6 @@ export function createPettyCashService(pool: Pool) {
     if (!file) throw new PettyCashError('invalid', 'Attach the invoice or receipt.');
     checkFile(file);
     const id = await withTransaction(pool, async (client) => {
-      const monthStart = data.spentOn.slice(0, 7) + '-01';
-      if (await lockedMonth(client, monthStart))
-        throw new PettyCashError('locked', 'That month is closed. Ask an approver to reopen it.');
       const settings = await readPettySettings(client);
       validateRules(data, settings.largeExpenseLimit, await listPettyCategories(client));
       const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
@@ -251,13 +315,11 @@ export function createPettyCashService(pool: Pool) {
     await withTransaction(pool, async (client) => {
       const current = await findPettyExpense(client, id);
       if (!current) throw new PettyCashError('not-found', 'The expense was not found.');
-      for (const month of new Set([
-        current.spentOn.slice(0, 7) + '-01',
-        data.spentOn.slice(0, 7) + '-01',
-      ])) {
-        if (await lockedMonth(client, month))
-          throw new PettyCashError('locked', 'That month is closed. Ask an approver to reopen it.');
-      }
+      if (await lockedExpense(client, current.voucherId))
+        throw new PettyCashError(
+          'locked',
+          'This entry is on a submitted voucher. Ask an approver to reopen it.',
+        );
       const settings = await readPettySettings(client);
       validateRules(data, settings.largeExpenseLimit, await listPettyCategories(client));
       await updatePettyExpense(client, id, {
@@ -299,8 +361,11 @@ export function createPettyCashService(pool: Pool) {
     const keys = await withTransaction(pool, async (client) => {
       const current = await findPettyExpense(client, id);
       if (!current) throw new PettyCashError('not-found', 'The expense was not found.');
-      if (await lockedMonth(client, current.spentOn.slice(0, 7) + '-01'))
-        throw new PettyCashError('locked', 'That month is closed. Ask an approver to reopen it.');
+      if (await lockedExpense(client, current.voucherId))
+        throw new PettyCashError(
+          'locked',
+          'This entry is on a submitted voucher. Ask an approver to reopen it.',
+        );
       const result = await deletePettyExpense(client, id);
       await insertAuditEvent(client, {
         actorProfileId: auth.profileId,
@@ -317,24 +382,50 @@ export function createPettyCashService(pool: Pool) {
   async function voucherAction(auth: ApplicationAuth, monthInput: string, raw: unknown) {
     const monthStart = monthStartOf(monthInput);
     const body = pettyVoucherActionSchema.parse(raw);
-    await withTransaction(pool, async (client) => {
+    const focus = await withTransaction(pool, async (client) => {
       const settings = await readPettySettings(client);
-      let voucher = await findPettyVoucher(client, monthStart);
-      if (!voucher) {
-        if (body.action !== 'count' && body.action !== 'submit')
-          throw new PettyCashError('not-found', 'There is no voucher for that month yet.');
-        await createPettyVoucher(
-          client,
-          monthStart,
-          voucherNoFor(monthStart),
-          settings.floatAmount,
-        );
-        voucher = (await findPettyVoucher(client, monthStart)) as PettyVoucher;
-      }
+      const vouchers = await listPettyVouchersOfMonth(client, monthStart);
       const need = (code: string, text: string) => {
         if (!has(auth, code)) throw new PettyCashError('forbidden', text);
       };
+      const preparing = body.action === 'count' || body.action === 'submit';
+      let voucher: PettyVoucher | undefined;
+      if (preparing) {
+        voucher = vouchers.find((item) => item.status === 'draft');
+        if (!voucher) {
+          if (vouchers.length >= settings.vouchersPerMonth)
+            throw new PettyCashError(
+              'invalid',
+              `This month already has ${settings.vouchersPerMonth} vouchers. New entries wait for next month's voucher.`,
+            );
+          const seq = vouchers.length + 1;
+          const id = await createPettyVoucher(
+            client,
+            monthStart,
+            seq,
+            voucherNoFor(monthStart, seq),
+            settings.floatAmount,
+          );
+          voucher = (await findPettyVoucherById(client, id)) as PettyVoucher;
+        }
+      } else if (body.voucherId) {
+        voucher = vouchers.find((item) => item.id === body.voucherId);
+      } else {
+        const wanted = {
+          check: 'submitted',
+          approve: 'checked',
+          release: 'approved',
+          receive: 'released',
+          accept_difference: 'received',
+          carry_difference: 'received',
+        }[body.action as string];
+        voucher =
+          [...vouchers].reverse().find((item) => !wanted || item.status === wanted) ??
+          vouchers.at(-1);
+      }
+      if (!voucher) throw new PettyCashError('not-found', 'There is no voucher for that action.');
       const status = voucher.status;
+      const id = voucher.id;
       const expect = (value: PettyVoucher['status']) => {
         if (status !== value)
           throw new PettyCashError(
@@ -346,7 +437,7 @@ export function createPettyCashService(pool: Pool) {
       if (body.action === 'count') {
         need('petty_cash.write', 'You cannot count the cash.');
         expect('draft');
-        await updatePettyVoucher(client, monthStart, {
+        await updatePettyVoucher(client, id, {
           counted_cash: body.countedCash ?? null,
           cash_note: body.cashNote,
           float_amount: settings.floatAmount,
@@ -354,9 +445,11 @@ export function createPettyCashService(pool: Pool) {
       } else if (body.action === 'submit') {
         need('petty_cash.write', 'You cannot submit the voucher.');
         expect('draft');
-        const expenses = await listPettyExpenses(client, monthStart);
+        const attached = await listVoucherExpenses(client, id);
+        const open = await listOpenPettyExpenses(client, nextMonthStart(monthStart));
+        const expenses = [...attached, ...open];
         if (!expenses.length)
-          throw new PettyCashError('invalid', 'There are no expenses this month.');
+          throw new PettyCashError('invalid', 'There are no open expenses to put on a voucher.');
         const files = await listPettyFiles(
           client,
           expenses.map((e) => e.id),
@@ -372,7 +465,12 @@ export function createPettyCashService(pool: Pool) {
             'invalid',
             `The counted cash differs from the book balance by AED ${money(voucher.countedCash - book).toFixed(2)}. Add a note.`,
           );
-        await updatePettyVoucher(client, monthStart, {
+        await attachPettyExpenses(
+          client,
+          id,
+          open.map((e) => e.id),
+        );
+        await updatePettyVoucher(client, id, {
           status: 'submitted',
           float_amount: settings.floatAmount,
           submitted_by: auth.profileId,
@@ -382,7 +480,7 @@ export function createPettyCashService(pool: Pool) {
       } else if (body.action === 'check') {
         need('petty_cash.check', 'You cannot check the voucher.');
         expect('submitted');
-        await updatePettyVoucher(client, monthStart, {
+        await updatePettyVoucher(client, id, {
           status: 'checked',
           checked_by: auth.profileId,
           checked_at: now,
@@ -390,7 +488,7 @@ export function createPettyCashService(pool: Pool) {
       } else if (body.action === 'approve') {
         need('petty_cash.approve', 'You cannot approve the voucher.');
         expect('checked');
-        await updatePettyVoucher(client, monthStart, {
+        await updatePettyVoucher(client, id, {
           status: 'approved',
           approved_by: auth.profileId,
           approved_at: now,
@@ -398,19 +496,70 @@ export function createPettyCashService(pool: Pool) {
       } else if (body.action === 'release') {
         need('petty_cash.release', 'You cannot release the voucher.');
         expect('approved');
-        await updatePettyVoucher(client, monthStart, {
+        await updatePettyVoucher(client, id, {
           status: 'released',
           released_by: auth.profileId,
           released_at: now,
         });
+      } else if (body.action === 'receive') {
+        need('petty_cash.write', 'Only the custodian can confirm the cash received.');
+        expect('released');
+        if (body.receivedFloat == null || body.receivedOwn == null)
+          throw new PettyCashError('invalid', 'Enter the amounts you received.');
+        const mine = await listVoucherExpenses(client, id);
+        const carry = await readPettyCarry(client);
+        const sumOf = (from: 'float' | 'own') =>
+          mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
+        const expectedFloat = money(sumOf('float') + carry.float);
+        const expectedOwn = money(sumOf('own') + carry.own);
+        const shortFloat = money(expectedFloat - body.receivedFloat);
+        const shortOwn = money(expectedOwn - body.receivedOwn);
+        const different = Math.abs(shortFloat) > 0.004 || Math.abs(shortOwn) > 0.004;
+        if (different && !body.cashNote)
+          throw new PettyCashError('invalid', 'Add a note: the amounts received are different.');
+        await absorbPettyCarry(client, id);
+        await updatePettyVoucher(client, id, {
+          status: 'received',
+          received_by: auth.profileId,
+          received_at: now,
+          received_on: body.receivedOn || now.toISOString().slice(0, 10),
+          received_float: body.receivedFloat,
+          received_own: body.receivedOwn,
+          received_note: body.cashNote,
+          carry_in_float: carry.float,
+          carry_in_own: carry.own,
+          short_float: shortFloat,
+          short_own: shortOwn,
+          difference_status: different ? 'open' : null,
+        });
+      } else if (body.action === 'accept_difference' || body.action === 'carry_difference') {
+        if (!has(auth, 'petty_cash.release') && !has(auth, 'petty_cash.manage'))
+          throw new PettyCashError('forbidden', 'Only Accounts and Admin can settle a difference.');
+        expect('received');
+        if (voucher.differenceStatus !== 'open')
+          throw new PettyCashError('invalid', 'There is no open difference on this voucher.');
+        await updatePettyVoucher(client, id, {
+          difference_status: body.action === 'accept_difference' ? 'accepted' : 'carried',
+          difference_by: auth.profileId,
+          difference_at: now,
+        });
       } else {
         if (!has(auth, 'petty_cash.check') && !has(auth, 'petty_cash.approve'))
           throw new PettyCashError('forbidden', 'You cannot reopen the voucher.');
-        if (status === 'draft' || status === 'released')
+        if (status === 'draft' || status === 'released' || status === 'received')
           throw new PettyCashError('invalid', 'This voucher cannot be reopened.');
         if (!body.reason || body.reason.length < 3)
           throw new PettyCashError('invalid', 'Give a reason for reopening.');
-        await updatePettyVoucher(client, monthStart, {
+        // Only one draft at a time: a draft that only holds a cash count is dropped.
+        for (const other of vouchers) {
+          if (other.id !== id && other.status === 'draft')
+            await client.query(
+              `DELETE FROM petty_cash_vouchers WHERE id = $1 AND NOT EXISTS
+                 (SELECT 1 FROM petty_cash_expenses WHERE voucher_id = $1)`,
+              [other.id],
+            );
+        }
+        await updatePettyVoucher(client, id, {
           status: 'draft',
           reopen_reason: body.reason,
           submitted_by: null,
@@ -425,16 +574,18 @@ export function createPettyCashService(pool: Pool) {
         actorProfileId: auth.profileId,
         action: `petty_cash.voucher_${body.action}`,
         targetType: 'petty_cash_voucher',
-        targetId: voucher.id,
+        targetId: id,
         metadata: { month: monthStart.slice(0, 7), reason: body.reason ?? undefined },
       });
+      return id;
     });
-    return overview(auth, monthStart);
+    return overview(auth, monthStart, focus);
   }
 
   async function uploadScan(
     auth: ApplicationAuth,
     monthInput: string,
+    voucherInput: string,
     file: UploadedFile | undefined,
   ) {
     if (
@@ -447,13 +598,17 @@ export function createPettyCashService(pool: Pool) {
     checkFile(file);
     const monthStart = monthStartOf(monthInput);
     let oldKey: string | null = null;
+    let focusId = '';
     await withTransaction(pool, async (client) => {
-      const voucher = await findPettyVoucher(client, monthStart);
+      const voucher = voucherInput
+        ? await findPettyVoucherById(client, voucherInput)
+        : ((await listPettyVouchersOfMonth(client, monthStart)).at(-1) ?? null);
       if (!voucher || voucher.status === 'draft')
         throw new PettyCashError('invalid', 'Submit the voucher before uploading the signed copy.');
       oldKey = voucher.scanStorageKey;
+      focusId = voucher.id;
       const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
-      await updatePettyVoucher(client, monthStart, {
+      await updatePettyVoucher(client, voucher.id, {
         scan_file_name: file.originalname,
         scan_content_type: file.mimetype,
         scan_size_bytes: file.size,
@@ -468,7 +623,7 @@ export function createPettyCashService(pool: Pool) {
       });
     });
     if (oldKey) await deleteAttachmentFile(oldKey);
-    return overview(auth, monthStart);
+    return overview(auth, monthStart, focusId);
   }
 
   async function downloadFile(id: string, token: string, expires: string) {
@@ -522,7 +677,11 @@ export function createPettyCashService(pool: Pool) {
         action: 'petty_cash.settings_updated',
         targetType: 'petty_cash_settings',
         targetId: '1',
-        metadata: { floatAmount: data.floatAmount, lowCashAlert: data.lowCashAlert },
+        metadata: {
+          floatAmount: data.floatAmount,
+          lowCashAlert: data.lowCashAlert,
+          vouchersPerMonth: data.vouchersPerMonth,
+        },
       });
     });
     return settingsView();
