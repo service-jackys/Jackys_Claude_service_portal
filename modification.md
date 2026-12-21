@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #414 — Petty cash: a cash difference stays visible and blocks the next voucher, plus tooltips
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull and restart the API, hard-refresh. No migration.
+- **Scope:** Petty cash home, Month close, table tiles.
+
+**Why.** After a 15.00 shortfall was accepted, Cash in hand showed 2,985.00 and the home card read "Spent 15.00", so the 15.00 looked like an expense. Nothing on the voucher said it had been accepted. A second voucher could also be prepared while a difference was still waiting for Accounts.
+
+**What changed:**
+
+1. The cash card now reads "Spent X · Short 15.00 · Owed to staff Y". The short amount is the difference confirmed at receipt, and it stays in the book until Accounts adds it to a later release.
+2. The voucher card of a closed voucher says "Difference of -15.00 accepted by (name) on (date)" or "added to the next release".
+3. While a received voucher has a difference waiting for Accounts, no other voucher can be prepared (counting and submitting are refused with a message, and the Prepare button is replaced by a note). New expenses can still be entered and stay open. After Accounts accepts the difference or adds it to the next release, the next voucher can be prepared.
+4. (i) tooltips: Snap a receipt, Cash in hand (book), Vouchers this month, Accept difference and Add to next release, and the table tiles.
+
 ## Modification #413 — Petty cash: up to 2 vouchers a month and a Cash received step
 
 - **Date:** 2026-12-21

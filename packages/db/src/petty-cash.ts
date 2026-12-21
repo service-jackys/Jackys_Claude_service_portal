@@ -440,6 +440,8 @@ export async function readPettyBalances(client: PoolClient) {
     ownOpen: num(rows[0].own_open) + num(short.rows[0].short_own),
     floatCount: rows[0].float_count as number,
     ownCount: rows[0].own_count as number,
+    shortFloat: num(short.rows[0].short_float),
+    shortOwn: num(short.rows[0].short_own),
   };
 }
 // Differences that Accounts agreed to add to the next release and that no later voucher has absorbed yet.

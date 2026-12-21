@@ -178,7 +178,12 @@ export function createPettyCashService(pool: Pool) {
         draft ??
         described[described.length - 1] ??
         null;
-      const canPrepareNext = !draft && monthVouchers.length < settings.vouchersPerMonth;
+      const openDifference = (await listPettyVouchers(client)).find(
+        (item) => item.status === 'received' && item.differenceStatus === 'open',
+      );
+      const prepareBlockedBy = openDifference ? openDifference.voucherNo : null;
+      const canPrepareNext =
+        !draft && !prepareBlockedBy && monthVouchers.length < settings.vouchersPerMonth;
       return {
         month: monthStart.slice(0, 7),
         today: dubaiMonth(),
@@ -192,6 +197,7 @@ export function createPettyCashService(pool: Pool) {
         inTransit,
         voucherLimit: settings.vouchersPerMonth,
         canPrepareNext,
+        prepareBlockedBy,
         totals: {
           month: money(expenses.reduce((sum, e) => sum + e.totalAmount, 0)),
           fromFloat: money(fromFloat.reduce((sum, e) => sum + e.totalAmount, 0)),
@@ -205,6 +211,8 @@ export function createPettyCashService(pool: Pool) {
         balances: {
           cashInHand,
           owedToStaff: money(balances.ownOpen),
+          shortFloat: money(balances.shortFloat),
+          shortOwn: money(balances.shortOwn),
           low: cashInHand < settings.lowCashAlert,
         },
         can: {
@@ -391,6 +399,14 @@ export function createPettyCashService(pool: Pool) {
       const preparing = body.action === 'count' || body.action === 'submit';
       let voucher: PettyVoucher | undefined;
       if (preparing) {
+        const waiting = (await listPettyVouchers(client)).find(
+          (item) => item.status === 'received' && item.differenceStatus === 'open',
+        );
+        if (waiting)
+          throw new PettyCashError(
+            'invalid',
+            `Voucher ${waiting.voucherNo} has a cash difference waiting for Accounts. It must be accepted or added to the next release before another voucher is prepared.`,
+          );
         voucher = vouchers.find((item) => item.status === 'draft');
         if (!voucher) {
           if (vouchers.length >= settings.vouchersPerMonth)

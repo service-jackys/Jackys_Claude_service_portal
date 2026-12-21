@@ -237,7 +237,10 @@
           ? '<button type="button" class="pc-btn" data-pcc-view="close">Month voucher</button>'
           : '') +
         (canAdd && !close && !table
-          ? '<button type="button" class="pc-btn pc-btn-lg" data-pcc-snap>Snap a receipt</button>'
+          ? '<button type="button" class="pc-btn pc-btn-lg" data-pcc-snap>Snap a receipt</button>' +
+            tip(
+              'A shortcut for when you are holding the bill. On a phone it opens the camera so you can photograph the receipt; on a computer it opens the file picker. The photo is attached to a new expense and you then fill in the details. It is the same as + Add expense with the receipt step done first.',
+            )
           : '') +
         (canAdd && !close
           ? '<button type="button" class="pc-btn pc-btn-primary pc-btn-lg" data-pcc-add>+ Add expense</button>'
@@ -357,11 +360,25 @@
           money(v.difference) +
           '. Accounts and Admin will review it.'
         );
+      const settledBy =
+        v.differenceStatus === 'accepted' || v.differenceStatus === 'carried'
+          ? ' Difference of ' +
+            money(v.difference) +
+            (v.differenceStatus === 'accepted' ? ' accepted' : ' added to the next release') +
+            (v.differenceByName ? ' by ' + esc(v.differenceByName) : '') +
+            (v.differenceAt ? ' on ' + stamp(v.differenceAt) : '') +
+            '.' +
+            (v.differenceStatus === 'accepted' && v.shortFloat > 0
+              ? ' The float stays short by ' + money(v.shortFloat) + '.'
+              : '')
+          : '';
       return (
         'Cash received on ' +
         esc(shortDate(v.receivedOn)) +
         (v.receivedByName ? ' by ' + esc(v.receivedByName) : '') +
-        '. This voucher is closed.'
+        '.' +
+        settledBy +
+        ' This voucher is closed.'
       );
     };
     function inTransitHtml() {
@@ -501,10 +518,16 @@
         (d.monthVouchers.length ? 'Open the voucher' : 'Prepare ' + esc(monthName()) + ' voucher') +
         '</button></div>';
       const draftCard = d.monthVouchers.find((v) => v.status === 'draft');
+      const blockText = d.prepareBlockedBy
+        ? 'Voucher ' +
+          esc(d.prepareBlockedBy) +
+          ' has a cash difference waiting for Accounts. The next voucher can be prepared after Accounts accepts it or adds it to the next release. New expenses can still be entered.'
+        : '';
       const cardsRight =
         d.monthVouchers.map((v) => vcard(v)).join('') +
+        (blockText ? '<div class="pc-info warn">' + blockText + '</div>' : '') +
         (!draftCard && d.canPrepareNext ? nextCard() : '') +
-        (!draftCard && !d.canPrepareNext && openAll.length
+        (!draftCard && !d.canPrepareNext && !d.prepareBlockedBy && openAll.length
           ? '<div class="pc-panel"><p class="pc-sub">This month allows ' +
             d.voucherLimit +
             (d.voucherLimit === 1 ? ' voucher' : ' vouchers') +
@@ -514,14 +537,26 @@
           : '');
       return (
         '<div class="pc-grid"><div class="pc-col">' +
-        '<div class="pc-panel"><div class="pc-flex"><div><div class="pc-lbl">Cash in hand (book)</div><div class="pc-big' +
+        '<div class="pc-panel"><div class="pc-flex"><div><div class="pc-lbl">Cash in hand (book) ' +
+        tip(
+          'What the cash box should hold according to the book: the float, minus expenses Accounts has not yet topped up, minus any shortfall you confirmed when the cash arrived. It goes back up only after you confirm the cash received.',
+        ) +
+        '</div><div class="pc-big' +
         (d.balances.low ? ' pc-neg' : ' pc-pos') +
         '">' +
         money(d.balances.cashInHand) +
         '</div></div><div class="pc-right pc-sub">of the ' +
         money(d.settings.floatAmount) +
         ' float<br>Spent ' +
-        money(Math.max(0, d.settings.floatAmount - d.balances.cashInHand)) +
+        money(
+          Math.max(
+            0,
+            d.settings.floatAmount - d.balances.cashInHand - (d.balances.shortFloat || 0),
+          ),
+        ) +
+        ((d.balances.shortFloat || 0) !== 0
+          ? ' · <b class="pc-neg">Short ' + money(d.balances.shortFloat) + '</b>'
+          : '') +
         ' · Owed to staff ' +
         money(d.balances.owedToStaff) +
         '</div></div><div class="pc-meter"><i style="width:' +
@@ -568,9 +603,10 @@
     // ------------------------------------------------------------------ table view (Option A)
     function tableHtml() {
       const d = st.data;
-      const tile = (label, value, sub, tone) =>
+      const tile = (label, value, sub, tone, help) =>
         '<div class="pc-tile"><div class="pc-lbl">' +
         label +
+        (help ? ' ' + tip(help) : '') +
         '</div><div class="pc-tile-v' +
         (tone ? ' ' + tone : '') +
         '">' +
@@ -581,20 +617,38 @@
       return (
         '<div class="pc-tiles">' +
         tile('Float', money(d.settings.floatAmount), 'Set by Admin') +
-        tile('Spent from float', money(d.totals.fromFloat), d.totals.floatCount + ' entries') +
+        tile(
+          'Spent from float',
+          money(d.totals.fromFloat),
+          d.totals.floatCount + ' entries',
+          '',
+          'Expenses paid from the cash box this month, before Accounts tops the float up.',
+        ) +
         tile(
           'Cash in hand',
           money(d.balances.cashInHand),
-          'Alert below ' + money(d.settings.lowCashAlert),
+          'Alert below ' +
+            money(d.settings.lowCashAlert) +
+            ((d.balances.shortFloat || 0) !== 0
+              ? ' · includes a short of ' + money(d.balances.shortFloat)
+              : ''),
           d.balances.low ? 'pc-neg' : 'pc-pos',
+          'The book balance of the cash box: float minus expenses not yet topped up, minus any shortfall confirmed at receipt.',
         ) +
         tile(
           'Owed to staff',
           money(d.balances.owedToStaff),
           d.totals.ownCount + ' entries paid from own money',
           'pc-amber',
+          'Staff paid these from their own pocket. They are reimbursed on the voucher.',
         ) +
-        tile('Input VAT claimable', money(d.totals.inputVat), 'Entries with a TRN') +
+        tile(
+          'Input VAT claimable',
+          money(d.totals.inputVat),
+          'Entries with a TRN',
+          '',
+          'VAT you can claim back, worked out as the total divided by 21, only for entries that carry a 15-digit supplier TRN.',
+        ) +
         '</div><div class="pc-scroll"><table class="pc-table"><thead><tr><th>Date</th><th>Category</th><th>Supplier and job</th><th>TRN</th><th class="r">VAT</th><th class="r">Total</th><th>Paid from</th><th>File</th></tr></thead><tbody>' +
         (d.expenses.length
           ? [...d.expenses]
@@ -775,14 +829,23 @@
         '</button></div>';
       const hasDraft = d.monthVouchers.some((x) => x.status === 'draft');
       const vouchersPanel =
-        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Vouchers this month</div><span class="pc-sub">' +
+        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Vouchers this month ' +
+        tip(
+          'Each voucher takes the entries that were open when it was prepared. Admin decides whether a month has 1 or 2 vouchers.',
+        ) +
+        '</div><span class="pc-sub">' +
         d.monthVouchers.length +
         ' of ' +
         d.voucherLimit +
         ' allowed &middot; set by Admin</span></div>' +
         d.monthVouchers.map(vrow).join('') +
         (!hasDraft && d.canPrepareNext ? nextRow() : '') +
-        (!hasDraft && !d.canPrepareNext
+        (d.prepareBlockedBy
+          ? '<div class="pc-notebox">Voucher ' +
+            esc(d.prepareBlockedBy) +
+            ' has a cash difference waiting for Accounts. The next voucher can be prepared after Accounts accepts it or adds it to the next release.</div>'
+          : '') +
+        (!hasDraft && !d.canPrepareNext && !d.prepareBlockedBy
           ? '<div class="pc-notebox">A ' +
             ordinal[d.voucherLimit] +
             ' voucher cannot be started in ' +
@@ -804,7 +867,11 @@
               (x) =>
                 '<div class="pc-diffbox"><div class="pc-flex"><div class="pc-lbl pc-warn-lbl">Voucher ' +
                 x.seq +
-                ': difference to review (Accounts and Admin)</div>' +
+                ': difference to review (Accounts and Admin) ' +
+                tip(
+                  'Accept difference: the money is treated as lost or short, the book keeps what was really received and the voucher closes. Add to next release: Accounts pays the difference with the next voucher and it clears when that voucher is received. The next voucher cannot be prepared until you choose.',
+                ) +
+                '</div>' +
                 chip(money(x.difference), 'red') +
                 '</div>' +
                 '<div class="pc-stats"><div><span class="pc-sub">Released by Accounts</span><b>' +

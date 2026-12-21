@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 414,
+    "title": "Petty cash: a cash difference stays visible and blocks the next voucher, plus tooltips",
+    "area": "General",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "After a 15.00 shortfall was accepted, Cash in hand showed 2,985.00 and the home card read \"Spent 15.00\", so the 15.00 looked like an expense. Nothing on the voucher said it had been accepted. A second voucher could also be prepared while a difference was still waiting for Accounts.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 413,
     "title": "Petty cash: up to 2 vouchers a month and a Cash received step",
     "area": "General",
