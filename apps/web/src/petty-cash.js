@@ -534,7 +534,7 @@
         buttons.push(
           '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="approve">Approve voucher</button>',
         );
-      if (status === 'approved' && d.can.approve)
+      if (status === 'approved' && d.can.release)
         buttons.push(
           '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="release">Release funds (Accounts)</button>',
         );
@@ -617,7 +617,7 @@
           : '') +
         '<p class="pc-msg" data-pcc-closemsg hidden></p>' +
         '<div class="pc-actions"><button type="button" class="pc-btn" data-pcc-print>Print voucher</button>' +
-        (v && !draft && (d.can.write || d.can.approve)
+        (v && !draft && (d.can.write || d.can.approve || d.can.release)
           ? '<label class="pc-btn pc-filebtn">Upload signed scan<input type="file" data-pcc-scan accept="image/*,application/pdf" hidden></label>'
           : '') +
         (v && v.scanUrl

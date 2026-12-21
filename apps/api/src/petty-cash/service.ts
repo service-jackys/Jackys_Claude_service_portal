@@ -144,6 +144,7 @@ export function createPettyCashService(pool: Pool) {
           write: has(auth, 'petty_cash.write'),
           check: has(auth, 'petty_cash.check'),
           approve: has(auth, 'petty_cash.approve'),
+          release: has(auth, 'petty_cash.release'),
           manage: has(auth, 'petty_cash.manage'),
         },
       };
@@ -395,7 +396,7 @@ export function createPettyCashService(pool: Pool) {
           approved_at: now,
         });
       } else if (body.action === 'release') {
-        need('petty_cash.approve', 'You cannot release the voucher.');
+        need('petty_cash.release', 'You cannot release the voucher.');
         expect('approved');
         await updatePettyVoucher(client, monthStart, {
           status: 'released',
@@ -436,7 +437,11 @@ export function createPettyCashService(pool: Pool) {
     monthInput: string,
     file: UploadedFile | undefined,
   ) {
-    if (!has(auth, 'petty_cash.write') && !has(auth, 'petty_cash.approve'))
+    if (
+      !has(auth, 'petty_cash.write') &&
+      !has(auth, 'petty_cash.approve') &&
+      !has(auth, 'petty_cash.release')
+    )
       throw new PettyCashError('forbidden', 'You cannot upload the signed voucher.');
     if (!file) throw new PettyCashError('invalid', 'Choose the signed scan.');
     checkFile(file);

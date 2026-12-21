@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 412,
+    "title": "Petty cash: separate permission to release the funds",
+    "area": "Permissions",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "One permission (approve) controlled both Approve voucher (Management) and Release funds (Accounts), so an Accounts user could also approve a voucher.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 410,
     "title": "Weekly ROI email: wider Remarks / Next Action, Status on one line",
     "area": "Tasks",
