@@ -1133,12 +1133,6 @@
         '</span></div>';
       const per = ownByPerson();
       const topUp = Math.max(0, d.settings.floatAmount - d.balances.cashInHand);
-      const images = list.flatMap((e) =>
-        e.files.filter((f) => /^image\//.test(f.contentType)).map((f) => ({ e, f })),
-      );
-      const others = list.flatMap((e) =>
-        e.files.filter((f) => !/^image\//.test(f.contentType)).map((f) => ({ e, f })),
-      );
       const body =
         '<style>.pc-p-small{font-size:10px;color:#666}.pc-p-img{page-break-before:always;page-break-inside:avoid;margin:0 0 10px;text-align:center}.pc-p-img img{max-width:100%;max-height:235mm;border:1px solid #ccc}.pc-p-th{width:32px}.pc-p-page{display:flex;flex-direction:column;min-height:262mm}.pc-p-foot{margin-top:auto;display:flex;justify-content:space-between;font-size:10px;color:#888}.pc-p-acc{display:grid;grid-template-columns:1fr 1fr 1fr 120px;gap:16px;align-items:end;margin-top:10px}.pc-p-acc span{border-bottom:1px solid #444;padding-bottom:3px;font-size:12px}.pc-p-stamp{border:1px dashed #888;height:62px;display:flex;align-items:center;justify-content:center;color:#888;font-size:11px}</style><div class="pc-p-page"><div>' +
         '<div class="doc-head quote-head"><img class="logo logo-big" src="' +
@@ -1184,31 +1178,11 @@
         '<h2 style="margin-top:26px">For accounts use only</h2><div class="pc-p-acc"><span>A/c. Head :</span><span>Dept. :</span><span>Amount :</span><div class="pc-p-stamp">(STAMP)</div></div></div>' +
         '<div class="pc-p-foot"><span>Printed ' +
         esc(longDate(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }))) +
-        '</span><span>Page 1 of ' +
-        (1 + images.length) +
-        (images.length ? ', then the ' + images.length + ' attached invoices and receipts' : '') +
-        '</span></div></div>' +
-        (images.length || others.length
-          ? images
-              .map(
-                ({ e, f }) =>
-                  '<div class="pc-p-img"><div style="font-size:11px;margin-bottom:4px">' +
-                  esc(
-                    shortDate(e.spentOn) + ' · ' + e.supplier + ' · AED ' + money(e.totalAmount),
-                  ) +
-                  '</div><img src="' +
-                  esc(location.origin + f.url) +
-                  '" alt="' +
-                  esc(f.fileName) +
-                  '"></div>',
-              )
-              .join('') +
-            (others.length
-              ? '<p style="font-size:11px">PDF files kept in the portal: ' +
-                others.map(({ e, f }) => esc(f.fileName + ' (' + e.supplier + ')')).join(', ') +
-                '</p>'
-              : '')
-          : '');
+        '</span><span>' +
+        (list.some((e) => e.files.length)
+          ? 'Originals of the invoices and receipts go to Accounts with this voucher'
+          : '') +
+        '</span></div></div>';
       deps.openPrint(deps.printShell('Petty cash voucher ' + (v ? v.voucherNo : d.month), body));
     }
 

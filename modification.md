@@ -5219,6 +5219,19 @@ Display only; no pricing formulas, API or database changes.
 2. `petty_cash.approve` now only approves (description updated).
 3. Migration 130 gives `petty_cash.release` to every role that already has `petty_cash.approve`, so nothing stops working. Then untick Approve and tick Release on the Accounts role; the Management role keeps Approve.
 4. A user with only Release can open Petty cash and upload the signed scan.
+## Modification #411 — Petty cash: voucher print no longer adds the receipt pages
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull and hard-refresh. Front end only, no migration.
+- **Scope:** Records > Petty cash > Print voucher.
+
+**Why.** The original invoices and receipts are handed to Accounts with the voucher, so printing a copy of each attachment after the voucher is not needed.
+
+**What changed:**
+
+1. Print voucher now prints the voucher only. The attachment pages are gone.
+2. The Settlement table still shows how many attachment files there are, and the footer says the originals go to Accounts with the voucher.
+3. Accounts can still open any receipt from its entry (Open receipt) and print it from the browser.
 
 ## Modification #410 — Weekly ROI email: wider Remarks / Next Action, Status on one line
 
