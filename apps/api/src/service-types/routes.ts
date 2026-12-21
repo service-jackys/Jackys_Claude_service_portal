@@ -18,10 +18,21 @@ function fail(
   next(error);
 }
 
+export type BellItem = {
+  id: string;
+  kind: string;
+  title: string;
+  detail: string;
+  at: Date;
+  link: string;
+  level: 'attention' | 'info';
+};
+
 export function createServiceTypeHandlers(
   service: ServiceTypeService,
   requirePermission: (permission: string) => RequestHandler,
   requireSignedIn: () => RequestHandler,
+  extraBellItems?: (auth: ApplicationAuth) => Promise<BellItem[]>,
 ): Record<string, RequestHandler[]> {
   return {
     list: [
@@ -133,7 +144,10 @@ export function createServiceTypeHandlers(
       async (_request, response, next) => {
         try {
           const auth = response.locals.auth as ApplicationAuth;
-          response.json(await service.notifications(new Set(auth.permissions ?? [])));
+          const bell = await service.notifications(new Set(auth.permissions ?? []));
+          const more = extraBellItems ? await extraBellItems(auth) : [];
+          const items = [...bell.items, ...more].sort((a, b) => +new Date(b.at) - +new Date(a.at));
+          response.json({ count: items.filter((i) => i.level === 'attention').length, items });
         } catch (error) {
           next(error);
         }

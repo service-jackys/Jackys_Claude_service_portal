@@ -269,6 +269,9 @@ test(
         () => service.voucherAction(custodian, month, { action: 'accept_difference' }),
         /Only Accounts and Admin/,
       );
+      // The bell tells Accounts and Admin, not the custodian
+      assert.equal((await service.bellItems(releaser)).length, 1);
+      assert.equal((await service.bellItems(custodian)).length, 0);
       // No other voucher can be prepared while the difference waits for Accounts
       const blocked = await service.overview(admin, month);
       assert.equal(blocked.canPrepareNext, false);
@@ -303,6 +306,32 @@ test(
       await assert.rejects(
         () => service.voucherAction(custodian, month, { action: 'count', countedCash: 1 }),
         /already has 2 vouchers/,
+      );
+
+      // An accepted difference can be changed to "add to next release", by Accounts or Admin only
+      await assert.rejects(
+        () =>
+          service.voucherAction(custodian, month, {
+            action: 'reopen_difference',
+            voucherId: accepted.voucher?.id,
+          }),
+        /Only Accounts and Admin/,
+      );
+      const changed = await service.voucherAction(releaser, month, {
+        action: 'reopen_difference',
+        voucherId: accepted.voucher?.id,
+      });
+      assert.equal(
+        changed.monthVouchers.find((v) => v.id === accepted.voucher?.id)?.differenceStatus,
+        'carried',
+      );
+      await assert.rejects(
+        () =>
+          service.voucherAction(releaser, month, {
+            action: 'reopen_difference',
+            voucherId: accepted.voucher?.id,
+          }),
+        /Only an accepted difference/,
       );
 
       // Scan upload and the Excel download

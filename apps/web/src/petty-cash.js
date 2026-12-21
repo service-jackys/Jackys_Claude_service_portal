@@ -896,6 +896,31 @@
             )
             .join('')
         : '';
+      // An accepted difference can be changed to "add to next release" if it was a mistake.
+      const acceptedPanels = reviewer
+        ? d.monthVouchers
+            .filter((x) => x.differenceStatus === 'accepted')
+            .map(
+              (x) =>
+                '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Voucher ' +
+                x.seq +
+                ': difference accepted ' +
+                tip(
+                  'Use this if the difference was accepted by mistake. It changes to Add to next release: Accounts pays it with the next voucher and it clears when that voucher is received.',
+                ) +
+                '</div>' +
+                chip(money(x.difference), 'amber') +
+                '</div><p class="pc-sub pc-pad">Accepted' +
+                (x.differenceByName ? ' by ' + esc(x.differenceByName) : '') +
+                (x.differenceAt ? ' on ' + esc(stamp(x.differenceAt)) : '') +
+                '. The float stays short by ' +
+                money(x.shortFloat + x.shortOwn) +
+                '.</p><div class="pc-actions"><button type="button" class="pc-btn" data-pcc-diff-act="reopen_difference" data-pcc-vid="' +
+                x.id +
+                '">Change to add to next release</button></div></div>',
+            )
+            .join('')
+        : '';
 
       // ---- checklist for the voucher being prepared or opened
       const checklist =
@@ -1021,6 +1046,7 @@
         '<div class="pc-grid pc-grid-close"><div class="pc-col">' +
         vouchersPanel +
         diffPanels +
+        acceptedPanels +
         checklist +
         '</div><div class="pc-col"><div class="pc-panel"><div class="pc-lbl">Who signs, voucher ' +
         vno +

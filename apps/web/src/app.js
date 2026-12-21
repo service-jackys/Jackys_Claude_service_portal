@@ -842,7 +842,10 @@
           const item = items[Number(b.dataset.nb)];
           $('#notifyPopover').hidden = true;
           $('#notifyButton').setAttribute('aria-expanded', 'false');
-          if (item && NOTIFY_PAGES[item.link]) setWorkspaceMode(NOTIFY_PAGES[item.link]);
+          if (item && item.link === 'petty-cash') {
+            const nav = document.querySelector('#pettyCashNav');
+            if (nav) nav.click();
+          } else if (item && NOTIFY_PAGES[item.link]) setWorkspaceMode(NOTIFY_PAGES[item.link]);
         }),
       );
   }

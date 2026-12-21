@@ -2806,6 +2806,7 @@ export const pettyVoucherActionSchema = z.object({
     'receive',
     'accept_difference',
     'carry_difference',
+    'reopen_difference',
   ]),
   voucherId: z
     .string()
