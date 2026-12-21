@@ -164,10 +164,24 @@ test(
       });
       const submitted = await service.voucherAction(custodian, month, { action: 'submit' });
       assert.equal(submitted.voucher?.status, 'submitted');
-      assert.equal(submitted.voucher?.voucherNo, 'PCV-2031-03');
-      assert.equal(submitted.locked, true);
-      await assert.rejects(() => service.createExpense(custodian, form, pdf()), /closed/);
-      await assert.rejects(() => service.removeExpense(custodian, first?.id as string), /closed/);
+      assert.equal(submitted.voucher?.voucherNo, 'PCV-2031-03-1');
+      assert.equal(
+        submitted.expenses.every((e) => e.locked),
+        true,
+      );
+      await assert.rejects(
+        () => service.removeExpense(custodian, first?.id as string),
+        /submitted voucher/,
+      );
+      // A new entry while the voucher waits is allowed. It stays open for the next voucher.
+      const third = await service.createExpense(
+        custodian,
+        { ...form, supplier: 'Late shop', totalAmount: 20, supplierTrn: '' },
+        pdf('late.pdf'),
+      );
+      const withOpen = await service.overview(admin, month);
+      assert.equal(withOpen.expenses.find((e) => e.id === third?.id)?.locked, false);
+      assert.equal(withOpen.expenses.find((e) => e.id === third?.id)?.voucherId, null);
 
       // Steps need the right permission, in order
       await assert.rejects(
@@ -212,12 +226,78 @@ test(
       );
       const released = await service.voucherAction(releaser, month, { action: 'release' });
       assert.equal(released.voucher?.status, 'released');
-      // Once released the float is whole again and nothing is owed for that month
-      assert.equal(released.balances.cashInHand, base_cash);
-      assert.equal(released.balances.owedToStaff, base.balances.owedToStaff);
+      // Released is not received: the book still waits for the custodian to confirm the cash
+      assert.equal(released.balances.cashInHand, Math.round((base_cash - 282.5) * 100) / 100);
+      assert.equal(released.voucher?.expected.total, 412.5);
+      assert.equal(released.voucher?.entryCount, 3);
+
+      // Cash received: only the custodian, amounts needed, a note when they differ
+      await assert.rejects(
+        () =>
+          service.voucherAction(checker, month, {
+            action: 'receive',
+            receivedFloat: 1,
+            receivedOwn: 1,
+          }),
+        /custodian/,
+      );
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'receive' }),
+        /Enter the amounts/,
+      );
+      await assert.rejects(
+        () =>
+          service.voucherAction(custodian, month, {
+            action: 'receive',
+            receivedFloat: 280,
+            receivedOwn: 130,
+          }),
+        /Add a note/,
+      );
+      const received = await service.voucherAction(custodian, month, {
+        action: 'receive',
+        receivedFloat: 280,
+        receivedOwn: 130,
+        cashNote: 'Accounts sent 280',
+      });
+      assert.equal(received.voucher?.status, 'received');
+      assert.equal(received.voucher?.difference, -2.5);
+      assert.equal(received.voucher?.differenceStatus, 'open');
+      // The book follows what really arrived
+      assert.equal(received.balances.cashInHand, Math.round((base_cash - 2.5) * 100) / 100);
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'accept_difference' }),
+        /Only Accounts and Admin/,
+      );
+      const accepted = await service.voucherAction(releaser, month, {
+        action: 'accept_difference',
+      });
+      assert.equal(accepted.voucher?.differenceStatus, 'accepted');
+
+      // Second voucher in the same month, then the limit of 2 is reached
+      await service.createExpense(
+        custodian,
+        { ...form, supplier: 'Second batch', totalAmount: 10, supplierTrn: '' },
+        pdf('second.pdf'),
+      );
+      const bookNow = (await service.overview(admin, month)).balances.cashInHand;
+      await service.voucherAction(custodian, month, { action: 'count', countedCash: bookNow });
+      const second2 = await service.voucherAction(custodian, month, { action: 'submit' });
+      assert.equal(second2.voucher?.voucherNo, 'PCV-2031-03-2');
+      assert.equal(second2.voucher?.entryCount, 1);
+      assert.equal(second2.monthVouchers.length, 2);
+      await service.createExpense(
+        custodian,
+        { ...form, supplier: 'Third batch', totalAmount: 5, supplierTrn: '' },
+        pdf('third.pdf'),
+      );
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'count', countedCash: 1 }),
+        /already has 2 vouchers/,
+      );
 
       // Scan upload and the Excel download
-      const scanned = await service.uploadScan(custodian, month, pdf('signed.pdf'));
+      const scanned = await service.uploadScan(custodian, month, '', pdf('signed.pdf'));
       assert.ok(scanned.voucher?.scanUrl);
       const xlsx = await service.downloadMonth(admin, month);
       assert.equal(xlsx.fileName, 'Petty_cash_2031-03.xlsx');

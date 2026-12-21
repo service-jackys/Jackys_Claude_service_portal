@@ -27,33 +27,13 @@ const expense = (id: string, day: string, supplier: string, total: number, extra
   files: [file('f' + id, 'bill-' + id + '.jpg')],
   ...extra,
 });
-const overview = (status: string | null = null) => ({
-  month: '2026-12',
-  today: '2026-12',
-  settings: {
-    floatAmount: 3000,
-    lowCashAlert: 500,
-    largeExpenseLimit: 500,
-    custodianProfileId: '9',
-    custodianName: 'Siva',
-  },
-  categories: [
-    { id: '1', name: 'Spare parts', acHead: null, active: true },
-    { id: '2', name: 'Other', acHead: null, active: true },
-  ],
-  expenses: [
-    expense('3', '12', 'Gulf Auto Spares', 120),
-    expense('2', '09', 'Al Quoz Hardware', 84, { paidFrom: 'own', paidByName: 'Siva' }),
-    expense('1', '03', 'Corner Stationery', 215, {
-      supplierTrn: null,
-      vatAmount: 0,
-      files: [],
-    }),
-  ],
-  voucher: status
+const overview = (status: string | null = null) => {
+  const attached = Boolean(status && status !== 'draft');
+  const voucher = status
     ? {
         id: '5',
-        voucherNo: 'PCV-2026-12',
+        seq: 1,
+        voucherNo: 'PCV-2026-12-1',
         status,
         floatAmount: 3000,
         countedCash: 2665,
@@ -65,27 +45,78 @@ const overview = (status: string | null = null) => ({
         checkedAt: null,
         approvedByName: null,
         approvedAt: null,
-        releasedByName: null,
-        releasedAt: null,
+        releasedByName: status === 'released' ? 'Accounts user' : null,
+        releasedAt: status === 'released' ? '2026-12-31T10:00:00Z' : null,
+        receivedByName: null,
+        receivedOn: null,
+        receivedNote: null,
+        differenceStatus: null,
         scanFileName: null,
         scanUrl: null,
+        entryCount: 3,
+        entryTotal: 419,
+        expected: { float: 335, own: 84, total: 419 },
+        receivedTotal: null,
+        difference: null,
+        payees: ['Siva'],
       }
-    : null,
-  vouchers: [],
-  totals: {
-    month: 419,
-    fromFloat: 335,
-    ownMoney: 84,
-    inputVat: 9.71,
-    floatCount: 2,
-    ownCount: 1,
-    noTrn: 1,
-    missingReceipt: 1,
-  },
-  balances: { cashInHand: 2665, owedToStaff: 84, low: false },
-  locked: Boolean(status && status !== 'draft'),
-  can: { write: true, check: true, approve: true, release: true, manage: true },
-});
+    : null;
+  return {
+    month: '2026-12',
+    today: '2026-12',
+    settings: {
+      floatAmount: 3000,
+      lowCashAlert: 500,
+      largeExpenseLimit: 500,
+      custodianProfileId: '9',
+      custodianName: 'Siva',
+      vouchersPerMonth: 2,
+    },
+    categories: [
+      { id: '1', name: 'Spare parts', acHead: null, active: true },
+      { id: '2', name: 'Other', acHead: null, active: true },
+    ],
+    expenses: [
+      expense('3', '12', 'Gulf Auto Spares', 120, {
+        voucherId: attached ? '5' : null,
+        locked: attached,
+      }),
+      expense('2', '09', 'Al Quoz Hardware', 84, {
+        paidFrom: 'own',
+        paidByName: 'Siva',
+        voucherId: attached ? '5' : null,
+        locked: attached,
+      }),
+      expense('1', '03', 'Corner Stationery', 215, {
+        supplierTrn: null,
+        vatAmount: 0,
+        files: [],
+        voucherId: attached ? '5' : null,
+        locked: attached,
+      }),
+    ],
+    voucher,
+    monthVouchers: voucher ? [voucher] : [],
+    voucherLimit: 2,
+    canPrepareNext: true,
+    inTransit:
+      status === 'released'
+        ? [{ id: '5', voucherNo: 'PCV-2026-12-1', float: 335, own: 84, payees: ['Siva'] }]
+        : [],
+    totals: {
+      month: 419,
+      fromFloat: 335,
+      ownMoney: 84,
+      inputVat: 9.71,
+      floatCount: 2,
+      ownCount: 1,
+      noTrn: 1,
+      missingReceipt: 1,
+    },
+    balances: { cashInHand: 2665, owedToStaff: 84, low: false },
+    can: { write: true, check: true, approve: true, release: true, manage: true },
+  };
+};
 
 async function openPetty(page: Page, status: string | null = null) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
@@ -147,12 +178,35 @@ test('Cards home shows cash in hand, chips per entry, filters and the voucher st
   await expect(page.locator('.pc-card')).toContainText('Corner Stationery');
   await expect(page.locator('.pc-card')).toContainText('No TRN, no VAT claim');
   await page.locator('[data-pcc-filter="all"]').click();
-  await expect(page.locator('.pc-stepper')).toBeVisible();
   await page.screenshot({ path: 'test-results/petty-cards.png' });
   await page.locator('[data-pcc-view="table"]').click();
   await expect(page.locator('.pc-table tbody tr')).toHaveCount(4);
   await expect(page.locator('.pc-tile')).toHaveCount(5);
   await page.screenshot({ path: 'test-results/petty-table.png' });
+});
+
+test('Cards home shows the 5-step stepper, cash on the way and the Confirm cash received dialog', async ({
+  page,
+}) => {
+  const calls = await openPetty(page, 'released');
+  await expect(page.locator('.pc-stepper .pc-stp')).toHaveCount(5);
+  await expect(page.locator('.pc-transit')).toContainText('On the way from Accounts');
+  await expect(page.locator('.pc-grp').first()).toContainText('On voucher 1 of 2');
+  await page.screenshot({ path: 'test-results/petty-cards-released.png' });
+  await page.locator('[data-pcc-receive="5"]').click();
+  await expect(page.locator('.pc-rec')).toContainText('Total released');
+  await expect(page.locator('[data-r-diff]')).toContainText('Difference 0.00');
+  await expect(page.locator('[data-r-info]')).toContainText('3,000.00');
+  await page.locator('[data-r="float"]').fill('330');
+  await expect(page.locator('[data-r-diff]')).toContainText('-5.00');
+  await expect(page.locator('[data-r-notelbl]')).toContainText('required');
+  await expect(page.locator('[data-r-info]')).toContainText('2,995.00');
+  await page.locator('[data-r="note"]').fill('Accounts sent 330');
+  await page.screenshot({ path: 'test-results/petty-receive.png' });
+  await page.locator('[data-r-save]').click();
+  await expect
+    .poll(() => calls.find((c) => (c.body as { action?: string })?.action === 'receive')?.body)
+    .toMatchObject({ action: 'receive', voucherId: '5', receivedFloat: 330, receivedOwn: 84 });
 });
 
 test('Add expense needs the receipt, then posts the data and file', async ({ page }) => {
@@ -204,9 +258,11 @@ test('Own-money expense asks who paid, and a large amount asks for a note', asyn
 test('Month close shows the checklist, the sign-offs and prints the voucher', async ({ page }) => {
   const calls = await openPetty(page, 'submitted');
   await page.locator('[data-pcc-view="close"]').first().click();
-  await expect(page.locator('.pc-row')).toHaveCount(8);
+  await expect(page.locator('.pc-row')).toHaveCount(9);
   await expect(page.locator('.pc-info')).toContainText('335.00');
   await page.screenshot({ path: 'test-results/petty-close.png' });
+  await expect(page.locator('.pc-vrow')).toHaveCount(2);
+  await expect(page.locator('[data-pcc-vpm]')).toHaveValue('2');
   await page.locator('[data-pcc-step="check"]').click();
   await expect
     .poll(

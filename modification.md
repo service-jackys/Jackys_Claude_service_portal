@@ -5205,6 +5205,27 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #413 — Petty cash: up to 2 vouchers a month and a Cash received step
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API, hard-refresh.
+- **Scope:** Petty cash home, Month close, voucher print, Admin settings.
+
+**Why.** A month could only have one voucher, and the book showed the float restored the moment Accounts released the money, although the cash can take days to reach the service center.
+
+**What changed:**
+
+1. Admin setting **Vouchers per month** (1 or 2, default 2). Entries not on a voucher yet stay open and go on the next one.
+2. New entries are allowed while a voucher waits for approval. Entries on a submitted voucher stay locked until it is reopened.
+3. New last step **Received**. After Accounts releases, the custodian opens **Confirm cash received**, enters the date, the float top-up and the staff reimbursement counted, and a note.
+4. If the amounts differ the note is required. The book balance follows what was really received, and the voucher shows a difference.
+5. Accounts and Admin see the difference in Month close and choose **Accept difference** or **Add to next release**. A carried difference is added to the next release.
+6. Cash in hand and Owed to staff change only after the cash is confirmed. Until then the home screen shows what is on the way from Accounts.
+7. Who signs now follows the real order: Receiver, Dept. Head, Management, Accounts, Cash received.
+8. Voucher numbers now end with the voucher number of the month (PCV-2026-12-1). Existing vouchers become number 1. Print voucher prints only the entries of that voucher.
+
+**Database:** migration 131 (additive). Existing entries of submitted months are placed on that month's voucher.
+
 ## Modification #412 — Petty cash: separate permission to release the funds
 
 - **Date:** 2026-12-21

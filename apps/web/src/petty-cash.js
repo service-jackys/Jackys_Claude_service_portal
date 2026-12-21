@@ -19,8 +19,8 @@
     'November',
     'December',
   ];
-  const STEPS = ['draft', 'submitted', 'checked', 'approved', 'released'];
-  const STEP_LABELS = ['Draft', 'Submitted', 'Checked', 'Approved', 'Released'];
+  const STEPS = ['draft', 'submitted', 'checked', 'approved', 'released', 'received'];
+  const STEP_LABELS = ['Draft', 'Submitted', 'Checked', 'Approved', 'Released', 'Received'];
   const money = (value) =>
     Number(value || 0).toLocaleString('en-US', {
       minimumFractionDigits: 2,
@@ -127,6 +127,8 @@
       filter: 'all',
       data: null,
       root: null,
+      voucherId: '',
+      preparing: false,
     };
     try {
       st.layout = localStorage.getItem('pc-layout') === 'table' ? 'table' : 'cards';
@@ -142,6 +144,16 @@
       e.files.length ? chip('Receipt attached', 'green') : chip('Receipt missing', 'red');
     const trnChip = (e) =>
       e.supplierTrn ? chip('TRN entered', 'green') : chip('No TRN, no VAT claim', 'red');
+
+    const voucherPill = (v) => {
+      if (!v || v.status === 'draft') return chip('Open', 'blue');
+      if (v.status === 'released') return chip('Waiting for cash', 'amber');
+      if (v.status === 'received')
+        return v.differenceStatus === 'open'
+          ? chip('Difference to review', 'red')
+          : chip('Received', 'green');
+      return chip(STEP_LABELS[STEPS.indexOf(v.status)], 'blue');
+    };
 
     function host() {
       let mount = document.querySelector('.pc-modal-host');
@@ -167,7 +179,10 @@
       st.root = root;
       if (!root.querySelector('.pc')) root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
       try {
-        st.data = await deps.apiRequest('/api/petty-cash' + (st.month ? '?month=' + st.month : ''));
+        const qs = [];
+        if (st.month) qs.push('month=' + st.month);
+        if (st.voucherId) qs.push('voucher=' + st.voucherId);
+        st.data = await deps.apiRequest('/api/petty-cash' + (qs.length ? '?' + qs.join('&') : ''));
         st.month = st.data.month;
       } catch (error) {
         root.innerHTML = '<p class="form-note">' + esc(error.message || 'Could not load.') + '</p>';
@@ -186,17 +201,12 @@
         : table
           ? 'Petty cash book'
           : 'Petty cash';
-      const status = d.voucher
-        ? chip(
-            STEP_LABELS[STEPS.indexOf(d.voucher.status)],
-            d.voucher.status === 'released' ? 'green' : 'blue',
-          )
-        : chip(close ? 'Draft' : 'Open', 'blue');
+      const status = voucherPill(st.preparing ? null : d.voucher);
       const arrows = (inner) =>
         '<button type="button" class="pc-btn pc-btn-mini" data-pcc-month="-1" aria-label="Previous month">&#9664;</button>' +
         inner +
         '<button type="button" class="pc-btn pc-btn-mini" data-pcc-month="1" aria-label="Next month">&#9654;</button>';
-      const canAdd = d.can.write && !d.locked;
+      const canAdd = d.can.write;
       return (
         (table ? '<div class="pc-crumb">Records &gt; Petty cash</div>' : '') +
         '<div class="pc-head"><h3>' +
@@ -248,24 +258,19 @@
 
     // ------------------------------------------------------------------ cards view (Option B)
     function stepperHtml(voucher) {
-      // Mockup shows four steps: Draft, Checked, Approved, Released. The Draft step reads
-      // "Submitted" once the custodian has submitted the voucher.
-      const status = voucher ? voucher.status : 'draft';
-      const at = { draft: 0, submitted: 0, checked: 1, approved: 2, released: 3 }[status];
-      const labels = [
-        status === 'draft' ? 'Draft' : 'Submitted',
-        'Checked',
-        'Approved',
-        'Released',
+      // Five steps. A step is done once the voucher has passed it; the next one is outlined.
+      const passed = { submitted: 1, checked: 2, approved: 3, released: 4, received: 5 }[
+        voucher.status
       ];
+      const labels = ['Submitted', 'Checked', 'Approved', 'Released', 'Received'];
       return (
         '<div class="pc-stepper">' +
         labels
           .map((label, i) => {
-            const done = i < at || status === 'released' || (i === 0 && status !== 'draft');
-            const on = i === at && !done;
+            const done = i < passed;
+            const on = i === passed;
             return (
-              (i ? '<i class="pc-bar' + (i <= at ? ' on' : '') + '"></i>' : '') +
+              (i ? '<i class="pc-bar' + (i <= passed ? ' on' : '') + '"></i>' : '') +
               '<span class="pc-stp' +
               (done ? ' done' : on ? ' on' : '') +
               '"><b>' +
@@ -314,6 +319,73 @@
       return list;
     }
 
+    const monthName = () => MONTHS[Number(st.month.slice(5, 7)) - 1];
+    const nextSeq = () => {
+      const d = st.data;
+      const draft = d.monthVouchers.find((v) => v.status === 'draft');
+      return draft ? draft.seq : d.monthVouchers.length + 1;
+    };
+    const voucherSentence = (v) => {
+      const by = (name, when) => (name ? ' by ' + esc(name) : '') + ', ' + stamp(when);
+      if (v.status === 'submitted')
+        return (
+          'Submitted' +
+          by(v.submittedByName, v.submittedAt) +
+          '. Waiting for the Dept. Head to check it.'
+        );
+      if (v.status === 'checked')
+        return (
+          'Checked' + by(v.checkedByName, v.checkedAt) + '. Waiting for Management to approve it.'
+        );
+      if (v.status === 'approved')
+        return (
+          'Approved' +
+          by(v.approvedByName, v.approvedAt) +
+          '. Waiting for Accounts to release the funds.'
+        );
+      if (v.status === 'released')
+        return (
+          'Accounts released this voucher on ' +
+          stamp(v.releasedAt) +
+          '. When the cash reaches the service center, count it and confirm.'
+        );
+      if (v.differenceStatus === 'open')
+        return (
+          'Received ' +
+          esc(shortDate(v.receivedOn)) +
+          ' with a difference of ' +
+          money(v.difference) +
+          '. Accounts and Admin will review it.'
+        );
+      return (
+        'Cash received on ' +
+        esc(shortDate(v.receivedOn)) +
+        (v.receivedByName ? ' by ' + esc(v.receivedByName) : '') +
+        '. This voucher is closed.'
+      );
+    };
+    function inTransitHtml() {
+      const list = st.data.inTransit;
+      if (!list.length) return '';
+      const parts = list.map((t) => {
+        const bits = [];
+        if (t.float > 0) bits.push('<b>' + money(t.float) + '</b> to top up the float');
+        if (t.own > 0)
+          bits.push(
+            '<b>' +
+              money(t.own) +
+              '</b> to reimburse ' +
+              esc(t.payees.filter(Boolean).join(' and ') || 'staff'),
+          );
+        return bits.join(' and ');
+      });
+      return (
+        '<div class="pc-info pc-transit"><b>On the way from Accounts:</b> ' +
+        parts.join('; ') +
+        '. It is added to the book only after you confirm you received it.</div>'
+      );
+    }
+
     function cardsHtml() {
       const d = st.data;
       const pct = d.settings.floatAmount
@@ -345,9 +417,104 @@
         ['missing', 'Missing receipt ' + d.totals.missingReceipt],
       ];
       const list = filtered();
+      const group = (label, side, tone) =>
+        '<div class="pc-grp' +
+        (tone ? ' ' + tone : '') +
+        '"><span>' +
+        label +
+        '</span><span>' +
+        side +
+        '</span></div>';
+      let entries = '';
+      for (const v of d.monthVouchers) {
+        const mine = list.filter((e) => e.voucherId === v.id);
+        if (!mine.length) continue;
+        entries +=
+          group(
+            'On voucher ' +
+              v.seq +
+              ' of ' +
+              d.voucherLimit +
+              (v.status === 'draft' ? ' &middot; reopened' : ' &middot; locked'),
+            v.submittedAt ? 'Submitted ' + esc(shortDate(String(v.submittedAt).slice(0, 10))) : '',
+          ) + mine.map(expenseCard).join('');
+      }
+      const open = list.filter((e) => !e.voucherId);
+      if (open.length) {
+        const k = nextSeq();
+        entries +=
+          group(
+            k > d.voucherLimit
+              ? "Open &middot; waits for next month's voucher"
+              : 'Open &middot; goes on voucher ' + k,
+            'Can still be added and changed',
+            'open',
+          ) + open.map(expenseCard).join('');
+      }
+      const openAll = d.expenses.filter((e) => !e.voucherId);
+      const openSum = openAll.reduce((sum, e) => sum + e.totalAmount, 0);
+      const vcard = (v) =>
+        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">' +
+        esc(monthName()) +
+        ' voucher ' +
+        v.seq +
+        ' of ' +
+        d.voucherLimit +
+        '</div>' +
+        voucherPill(v) +
+        '</div>' +
+        (v.status === 'draft'
+          ? '<p class="pc-sub pc-pad">' +
+            v.entryCount +
+            ' entries on it. Open it to count the cash and submit.</p>'
+          : stepperHtml(v) + '<p class="pc-sub pc-pad">' + voucherSentence(v) + '</p>') +
+        (v.status === 'released' && d.can.write
+          ? '<button type="button" class="pc-btn pc-btn-primary pc-wide" data-pcc-receive="' +
+            v.id +
+            '">Confirm cash received</button>'
+          : '<button type="button" class="pc-btn pc-wide" data-pcc-voucher="' +
+            v.id +
+            '">Open the voucher</button>') +
+        '</div>';
+      const nextCard = () =>
+        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">' +
+        esc(monthName()) +
+        ' voucher ' +
+        (d.monthVouchers.length + 1) +
+        ' of ' +
+        d.voucherLimit +
+        '</div>' +
+        chip('Open', 'blue') +
+        '</div><p class="pc-sub pc-pad">' +
+        (openAll.length
+          ? openAll.length +
+            (openAll.length === 1 ? ' entry, AED ' : ' entries, AED ') +
+            money(openSum) +
+            '. The next voucher is made from the open entries.'
+          : 'No open entries yet. The next voucher is made from the open entries.') +
+        ' This month allows ' +
+        d.voucherLimit +
+        (d.voucherLimit === 1 ? ' voucher.' : ' vouchers.') +
+        '</p><button type="button" class="pc-btn ' +
+        (d.monthVouchers.length ? '' : 'pc-btn-primary ') +
+        'pc-wide" data-pcc-voucher="new">' +
+        (d.monthVouchers.length ? 'Open the voucher' : 'Prepare ' + esc(monthName()) + ' voucher') +
+        '</button></div>';
+      const draftCard = d.monthVouchers.find((v) => v.status === 'draft');
+      const cardsRight =
+        d.monthVouchers.map((v) => vcard(v)).join('') +
+        (!draftCard && d.canPrepareNext ? nextCard() : '') +
+        (!draftCard && !d.canPrepareNext && openAll.length
+          ? '<div class="pc-panel"><p class="pc-sub">This month allows ' +
+            d.voucherLimit +
+            (d.voucherLimit === 1 ? ' voucher' : ' vouchers') +
+            ' and all are used. The ' +
+            openAll.length +
+            " open entries wait for next month's voucher.</p></div>"
+          : '');
       return (
         '<div class="pc-grid"><div class="pc-col">' +
-        '<div class="pc-panel"><div class="pc-flex"><div><div class="pc-lbl">Cash in hand</div><div class="pc-big' +
+        '<div class="pc-panel"><div class="pc-flex"><div><div class="pc-lbl">Cash in hand (book)</div><div class="pc-big' +
         (d.balances.low ? ' pc-neg' : ' pc-pos') +
         '">' +
         money(d.balances.cashInHand) +
@@ -359,7 +526,9 @@
         money(d.balances.owedToStaff) +
         '</div></div><div class="pc-meter"><i style="width:' +
         pct.toFixed(1) +
-        '%"></i></div></div>' +
+        '%"></i></div>' +
+        inTransitHtml() +
+        '</div>' +
         (todo.length
           ? '<div class="pc-todo"><b>To do:</b><span>' +
             esc(todo.join(' ')) +
@@ -384,23 +553,14 @@
           )
           .join('') +
         '</div>' +
-        (list.length
-          ? list.map(expenseCard).join('')
+        (entries
+          ? entries
           : '<p class="pc-empty">' +
             (d.expenses.length ? 'Nothing matches this filter.' : 'No expenses this month yet.') +
             '</p>') +
         '</div></div><div class="pc-col">' +
-        '<div class="pc-panel"><div class="pc-lbl">' +
-        esc(MONTHS[Number(d.month.slice(5, 7)) - 1]) +
-        ' voucher</div>' +
-        stepperHtml(d.voucher) +
-        '<p class="pc-sub pc-pad">At month end the voucher is made from these entries. Entries lock when it is submitted.</p>' +
-        '<button type="button" class="pc-btn pc-btn-primary pc-wide" data-pcc-view="close">' +
-        (d.voucher && d.voucher.status !== 'draft'
-          ? 'Open the voucher'
-          : 'Prepare ' + esc(MONTHS[Number(d.month.slice(5, 7)) - 1]) + ' voucher') +
-        '</button></div>' +
-        '<div class="pc-panel"><div class="pc-lbl">How it works</div><ol class="pc-how"><li>Buy what the job needs.</li><li>Add the expense and attach the receipt.</li><li>Pick Float or Own money.</li><li>At month end, prepare the voucher, sign, send to Accounts.</li></ol></div>' +
+        cardsRight +
+        '<div class="pc-panel"><div class="pc-lbl">How it works</div><ol class="pc-how"><li>Buy what the job needs.</li><li>Add the expense and attach the receipt.</li><li>Pick Float or Own money.</li><li>Prepare a voucher, sign, send to Accounts.</li><li>When the cash arrives, count it and confirm.</li></ol></div>' +
         '</div></div>'
       );
     }
@@ -477,29 +637,43 @@
             money(d.totals.month) +
             '</td><td></td><td></td></tr>'
           : '<tr><td colspan="8" class="pc-empty">No expenses this month yet.</td></tr>') +
-        '</tbody></table></div><p class="pc-sub pc-pad">Entries without a TRN are marked No TRN and carry no input VAT. Each entry needs its invoice or receipt attached. Once the month voucher is submitted the entries lock. Staff who paid from their own money are reimbursed on the same voucher.</p>'
+        '</tbody></table></div><p class="pc-sub pc-pad">Entries without a TRN are marked No TRN and carry no input VAT. Each entry needs its invoice or receipt attached. Once a voucher is submitted its entries lock. Staff who paid from their own money are reimbursed on the same voucher.</p>'
       );
     }
 
     // ------------------------------------------------------------------ month close (Service Head, Admin)
-    function ownByPerson() {
+    const tip = (text) =>
+      '<span class="tooltip" tabindex="0"><span class="tooltip-icon" aria-hidden="true">i</span><span class="tooltip-bubble" role="tooltip">' +
+      text +
+      '</span></span>';
+    // Entries that belong on a voucher: its own once submitted, otherwise its own plus every open entry.
+    function mineOf(v) {
+      const all = st.data.expenses;
+      if (v && v.status !== 'draft') return all.filter((e) => e.voucherId === v.id);
+      return all.filter((e) => !e.voucherId || (v && e.voucherId === v.id));
+    }
+    function ownByPerson(list) {
       const totals = {};
-      for (const e of st.data.expenses)
+      for (const e of list || st.data.expenses)
         if (e.paidFrom === 'own')
           totals[e.paidByName] = (totals[e.paidByName] || 0) + e.totalAmount;
       return Object.entries(totals);
     }
     function closeHtml() {
       const d = st.data;
-      const v = d.voucher;
+      const v = st.preparing && d.canPrepareNext ? null : d.voucher;
       const status = v ? v.status : 'draft';
       const draft = status === 'draft';
+      const vno = v ? v.seq : d.monthVouchers.length + 1;
+      const mine = mineOf(v);
+      const missing = mine.filter((e) => !e.files.length).length;
+      const noTrn = mine.filter((e) => !e.supplierTrn).length;
       const dot = (state, n) =>
         '<span class="pc-dot ' + state + '">' + (state === 'done' ? '&#10003;' : n) + '</span>';
       const book = d.balances.cashInHand;
       const counted = v && v.countedCash !== null ? v.countedCash : null;
       const diff = counted === null ? null : Math.round((counted - book) * 100) / 100;
-      const okReceipts = d.expenses.length > 0 && d.totals.missingReceipt === 0;
+      const okReceipts = mine.length > 0 && missing === 0;
       const okCash = counted !== null && (diff === 0 || (v && v.cashNote));
       const row = (state, n, title, sub, extra) =>
         '<div class="pc-row">' +
@@ -511,54 +685,169 @@
         '</div></div>' +
         (extra || '') +
         '</div>';
-      const per = ownByPerson();
-      const sign = (label, who, when, waitText, n, verb) =>
-        row(
-          who ? 'done' : 'wait',
-          n,
-          label,
-          who ? esc(who) + (when ? ', ' + verb + ' ' + stamp(when) : '') : waitText,
-        );
+      const per = ownByPerson(mine);
+      const sumOf = (from) =>
+        mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
       const owedLine = per.length
         ? ' and <b>' +
-          money(d.balances.owedToStaff) +
+          money(sumOf('own')) +
           '</b> to reimburse ' +
           esc(per.map(([n, a]) => n + ' (' + money(a) + ')').join(' and '))
         : '';
+      const vid = v ? ' data-pcc-vid="' + v.id + '"' : '';
       const buttons = [];
       if (status === 'submitted' && d.can.check)
         buttons.push(
-          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="check">Check voucher</button>',
+          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="check"' +
+            vid +
+            '>Check voucher</button>',
         );
       if (status === 'checked' && d.can.approve)
         buttons.push(
-          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="approve">Approve voucher</button>',
+          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="approve"' +
+            vid +
+            '>Approve voucher</button>',
         );
       if (status === 'approved' && d.can.release)
         buttons.push(
-          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="release">Release funds (Accounts)</button>',
+          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="release"' +
+            vid +
+            '>Release funds (Accounts)</button>',
         );
       const canReopen =
         ['submitted', 'checked', 'approved'].includes(status) && (d.can.check || d.can.approve);
-      return (
-        '<div class="pc-grid pc-grid-close"><div class="pc-panel"><div class="pc-lbl">Month-end checklist</div>' +
+
+      // ---- vouchers this month
+      const ordinal = ['first', 'second', 'third'];
+      const nextMonth = MONTHS[Number(shiftMonth(st.month, 1).slice(5, 7)) - 1];
+      const openAll = d.expenses.filter((e) => !e.voucherId);
+      const vrow = (v2) => {
+        const act =
+          v2.status === 'released' && d.can.write
+            ? '<button type="button" class="pc-btn pc-btn-primary" data-pcc-receive="' +
+              v2.id +
+              '">Confirm cash received</button>'
+            : '<button type="button" class="pc-btn" data-pcc-voucher="' +
+              v2.id +
+              '">' +
+              (v2.status === 'draft' ? 'Prepare voucher ' + v2.seq : 'Open') +
+              '</button>';
+        return (
+          '<div class="pc-vrow' +
+          (v && v2.id === v.id ? ' sel' : '') +
+          '"><div class="pc-row-main"><b>Voucher ' +
+          v2.seq +
+          ' &middot; ' +
+          esc(v2.voucherNo) +
+          '</b><div class="pc-sub">' +
+          v2.entryCount +
+          (v2.entryCount === 1 ? ' entry' : ' entries') +
+          ' &middot; ' +
+          (v2.status === 'draft'
+            ? money(v2.entryTotal) + ' &middot; not submitted yet'
+            : money(v2.expected.total) +
+              ' to release &middot; submitted ' +
+              stamp(v2.submittedAt)) +
+          '</div></div>' +
+          voucherPill(v2) +
+          act +
+          '</div>'
+        );
+      };
+      const nextRow = () =>
+        '<div class="pc-vrow' +
+        (!v ? ' sel' : '') +
+        '"><div class="pc-row-main"><b>Voucher ' +
+        (d.monthVouchers.length + 1) +
+        ' &middot; PCV-' +
+        d.month +
+        '-' +
+        (d.monthVouchers.length + 1) +
+        '</b><div class="pc-sub">' +
+        openAll.length +
+        (openAll.length === 1 ? ' open entry' : ' open entries') +
+        ' &middot; ' +
+        money(openAll.reduce((sum, e) => sum + e.totalAmount, 0)) +
+        ' &middot; not submitted yet</div></div>' +
+        chip('Open', 'blue') +
+        '<button type="button" class="pc-btn" data-pcc-voucher="new">Prepare voucher ' +
+        (d.monthVouchers.length + 1) +
+        '</button></div>';
+      const hasDraft = d.monthVouchers.some((x) => x.status === 'draft');
+      const vouchersPanel =
+        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Vouchers this month</div><span class="pc-sub">' +
+        d.monthVouchers.length +
+        ' of ' +
+        d.voucherLimit +
+        ' allowed &middot; set by Admin</span></div>' +
+        d.monthVouchers.map(vrow).join('') +
+        (!hasDraft && d.canPrepareNext ? nextRow() : '') +
+        (!hasDraft && !d.canPrepareNext
+          ? '<div class="pc-notebox">A ' +
+            ordinal[d.voucherLimit] +
+            ' voucher cannot be started in ' +
+            esc(monthName()) +
+            '. Entries made after voucher ' +
+            d.voucherLimit +
+            ' is submitted wait for ' +
+            esc(nextMonth) +
+            '.</div>'
+          : '') +
+        '</div>';
+
+      // ---- difference review (Accounts and Admin)
+      const reviewer = d.can.release || d.can.manage;
+      const diffPanels = reviewer
+        ? d.monthVouchers
+            .filter((x) => x.differenceStatus === 'open')
+            .map(
+              (x) =>
+                '<div class="pc-diffbox"><div class="pc-flex"><div class="pc-lbl pc-warn-lbl">Voucher ' +
+                x.seq +
+                ': difference to review (Accounts and Admin)</div>' +
+                chip(money(x.difference), 'red') +
+                '</div>' +
+                '<div class="pc-stats"><div><span class="pc-sub">Released by Accounts</span><b>' +
+                money(x.expected.total) +
+                '</b></div>' +
+                '<div><span class="pc-sub">Received, ' +
+                esc(shortDate(x.receivedOn)) +
+                (x.receivedByName ? ' by ' + esc(x.receivedByName) : '') +
+                '</span><b>' +
+                money(x.receivedTotal) +
+                '</b></div><div class="bad"><span class="pc-sub">Difference</span><b>' +
+                money(x.difference) +
+                '</b></div></div>' +
+                '<p class="pc-sub pc-pad"><b>Note from custodian:</b> ' +
+                esc(x.receivedNote || '') +
+                '</p>' +
+                '<div class="pc-actions"><button type="button" class="pc-btn pc-btn-primary" data-pcc-diff-act="accept_difference" data-pcc-vid="' +
+                x.id +
+                '">Accept difference</button><button type="button" class="pc-btn" data-pcc-diff-act="carry_difference" data-pcc-vid="' +
+                x.id +
+                '">Add to next release</button></div></div>',
+            )
+            .join('')
+        : '';
+
+      // ---- checklist for the voucher being prepared or opened
+      const checklist =
+        '<div class="pc-panel"><div class="pc-lbl">Month-end checklist &middot; voucher ' +
+        vno +
+        '</div>' +
         row(
           okReceipts ? 'done' : 'wait',
           1,
           'Every entry has its receipt',
-          d.expenses.length
-            ? d.expenses.length - d.totals.missingReceipt + ' of ' + d.expenses.length + ' attached'
+          mine.length
+            ? mine.length - missing + ' of ' + mine.length + ' attached'
             : 'No expenses yet',
         ) +
         row(
-          d.expenses.length ? 'done' : 'wait',
+          mine.length ? 'done' : 'wait',
           2,
           'TRN entered, or marked No TRN',
-          d.expenses.length -
-            d.totals.noTrn +
-            ' with TRN, ' +
-            d.totals.noTrn +
-            ' No TRN (no VAT claim, 0.00)',
+          mine.length - noTrn + ' with TRN, ' + noTrn + ' No TRN (no VAT claim, 0.00)',
         ) +
         row(
           okCash ? 'done' : 'now',
@@ -598,16 +887,12 @@
                   : ''),
           draft && d.can.write
             ? '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="submit"' +
-                (d.expenses.length && okReceipts ? '' : ' disabled') +
+                (mine.length && okReceipts ? '' : ' disabled') +
                 '>Prepare voucher</button>'
             : '',
         ) +
         '<div class="pc-info">Ask Accounts to release <b>' +
-        money(
-          d.balances.cashInHand < d.settings.floatAmount
-            ? d.settings.floatAmount - d.balances.cashInHand
-            : 0,
-        ) +
+        money(sumOf('float')) +
         '</b> to bring the float back to ' +
         money(d.settings.floatAmount) +
         owedLine +
@@ -618,7 +903,9 @@
         '<p class="pc-msg" data-pcc-closemsg hidden></p>' +
         '<div class="pc-actions"><button type="button" class="pc-btn" data-pcc-print>Print voucher</button>' +
         (v && !draft && (d.can.write || d.can.approve || d.can.release)
-          ? '<label class="pc-btn pc-filebtn">Upload signed scan<input type="file" data-pcc-scan accept="image/*,application/pdf" hidden></label>'
+          ? '<label class="pc-btn pc-filebtn">Upload signed scan<input type="file" data-pcc-scan' +
+            vid +
+            ' accept="image/*,application/pdf" hidden></label>'
           : '') +
         (v && v.scanUrl
           ? '<a class="pc-link" target="_blank" rel="noopener" href="' +
@@ -630,27 +917,66 @@
         buttons.join('') +
         '</div>' +
         (canReopen
-          ? '<div class="pc-reopen"><input class="pc-in" data-pcc-reopen-reason maxlength="500" placeholder="Reason to reopen (required)"><button type="button" class="pc-btn" data-pcc-step="reopen">Reopen voucher</button></div>'
+          ? '<div class="pc-reopen"><input class="pc-in" data-pcc-reopen-reason maxlength="500" placeholder="Reason to reopen (required)"><button type="button" class="pc-btn" data-pcc-step="reopen"' +
+            vid +
+            '>Reopen voucher</button></div>'
           : '') +
-        '</div><div class="pc-col"><div class="pc-panel"><div class="pc-lbl">Who signs</div>' +
+        '</div>';
+
+      // ---- who signs, in the real order
+      const sign = (n, label, who, when, waitText, verb) =>
+        row(
+          who ? 'done' : 'wait',
+          n,
+          label,
+          who ? esc(who) + (when ? ', ' + verb + ' ' + stamp(when) : '') : waitText,
+        );
+      const receivedRow =
+        v && v.status === 'received'
+          ? row(
+              v.differenceStatus === 'open' ? 'warn' : 'done',
+              5,
+              'Cash received (custodian)',
+              'Received ' +
+                esc(shortDate(v.receivedOn)) +
+                (v.receivedByName ? ' by ' + esc(v.receivedByName) : '') +
+                (v.difference ? ' with a difference of ' + money(v.difference) : ''),
+            )
+          : row('wait', 5, 'Cash received (custodian)', 'Custodian, waiting for the cash');
+      const vpm = d.can.manage
+        ? '<select class="pc-in pc-in-s" style="width:5.5rem" data-pcc-vpm aria-label="Vouchers per month"><option value="1"' +
+          (d.voucherLimit === 1 ? ' selected' : '') +
+          '>1</option><option value="2"' +
+          (d.voucherLimit === 2 ? ' selected' : '') +
+          '>2</option></select>'
+        : '<b>' + d.voucherLimit + '</b>';
+      return (
+        '<div class="pc-grid pc-grid-close"><div class="pc-col">' +
+        vouchersPanel +
+        diffPanels +
+        checklist +
+        '</div><div class="pc-col"><div class="pc-panel"><div class="pc-lbl">Who signs, voucher ' +
+        vno +
+        ' (in this order)</div>' +
         sign(
+          1,
+          'Receiver (custodian)',
+          v && v.submittedByName,
+          v && v.submittedAt,
+          'Custodian, waiting',
+          'submitted',
+        ) +
+        sign(
+          2,
           'Dept. Head',
           v && v.checkedByName,
           v && v.checkedAt,
           'Service Head, waiting',
-          1,
           'checked',
         ) +
-        sign(
-          'Receiver',
-          v && v.submittedByName,
-          v && v.submittedAt,
-          'Custodian, waiting',
-          2,
-          'submitted',
-        ) +
-        sign('Accounts', v && v.releasedByName, v && v.releasedAt, 'Waiting', 3, 'released') +
-        sign('Management', v && v.approvedByName, v && v.approvedAt, 'Waiting', 4, 'approved') +
+        sign(3, 'Management', v && v.approvedByName, v && v.approvedAt, 'Waiting', 'approved') +
+        sign(4, 'Accounts', v && v.releasedByName, v && v.releasedAt, 'Waiting', 'released') +
+        receivedRow +
         '</div><div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Admin settings</div>' +
         (d.can.manage
           ? '<button type="button" class="pc-link" data-pcc-settings>Edit</button>'
@@ -661,7 +987,11 @@
         money(d.settings.lowCashAlert) +
         '</b><span>Custodian</span><b>' +
         esc(d.settings.custodianName || 'Chosen by Admin') +
-        '</b><span>Categories and A/c. Head</span><b>' +
+        '</b><span>Vouchers per month ' +
+        tip('Choose 1 or 2. Changing it never affects vouchers already submitted.') +
+        '</span>' +
+        vpm +
+        '<span>Categories and A/c. Head</span><b>' +
         d.categories.filter((c) => c.active && c.acHead).length +
         ' of ' +
         d.categories.filter((c) => c.active).length +
@@ -678,6 +1008,8 @@
       root.querySelectorAll('[data-pcc-month]').forEach((b) =>
         b.addEventListener('click', () => {
           st.month = shiftMonth(st.month, Number(b.dataset.pccMonth));
+          st.voucherId = '';
+          st.preparing = false;
           render(root);
         }),
       );
@@ -710,16 +1042,70 @@
       if (add) add.addEventListener('click', () => openExpense(null, false));
       const snap = root.querySelector('[data-pcc-snap]');
       if (snap) snap.addEventListener('click', () => openExpense(null, true));
-      root.querySelector('[data-pcc-xlsx]').addEventListener('click', async () => {
-        try {
-          deps.download(
-            await deps.apiBlob('/api/petty-cash/export.xlsx?month=' + st.month),
-            'Petty_cash_' + st.month + '.xlsx',
-          );
-        } catch (error) {
-          say(note, error.message || 'Could not download.', true);
-        }
-      });
+      root.querySelectorAll('[data-pcc-voucher]').forEach((b) =>
+        b.addEventListener('click', async () => {
+          const id = b.dataset.pccVoucher;
+          st.view = 'close';
+          st.preparing = id === 'new';
+          st.voucherId = id === 'new' ? '' : id;
+          await render(root);
+        }),
+      );
+      root.querySelectorAll('[data-pcc-receive]').forEach((b) =>
+        b.addEventListener('click', () => {
+          const v = st.data.monthVouchers.find((x) => x.id === b.dataset.pccReceive);
+          if (v) openReceive(v);
+        }),
+      );
+      root
+        .querySelectorAll('[data-pcc-diff-act]')
+        .forEach((b) =>
+          b.addEventListener('click', () =>
+            stepCall({ action: b.dataset.pccDiffAct, voucherId: b.dataset.pccVid }),
+          ),
+        );
+      const vpmSel = root.querySelector('[data-pcc-vpm]');
+      if (vpmSel)
+        vpmSel.addEventListener('change', async () => {
+          const d = st.data;
+          try {
+            await deps.apiRequest('/api/petty-cash/settings', {
+              method: 'PUT',
+              body: JSON.stringify({
+                floatAmount: d.settings.floatAmount,
+                lowCashAlert: d.settings.lowCashAlert,
+                largeExpenseLimit: d.settings.largeExpenseLimit,
+                custodianProfileId: d.settings.custodianProfileId,
+                vouchersPerMonth: Number(vpmSel.value),
+                categories: d.categories.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  acHead: c.acHead,
+                  active: c.active,
+                })),
+              }),
+            });
+            await render(root);
+          } catch (error) {
+            say(
+              root.querySelector('[data-pcc-closemsg]') || note,
+              error.message || 'Could not save.',
+              true,
+            );
+          }
+        });
+      const xlsxBtn = root.querySelector('[data-pcc-xlsx]');
+      if (xlsxBtn)
+        xlsxBtn.addEventListener('click', async () => {
+          try {
+            deps.download(
+              await deps.apiBlob('/api/petty-cash/export.xlsx?month=' + st.month),
+              'Petty_cash_' + st.month + '.xlsx',
+            );
+          } catch (error) {
+            say(note, error.message || 'Could not download.', true);
+          }
+        });
       const settings = root.querySelector('[data-pcc-settings]');
       if (settings) settings.addEventListener('click', () => deps.openSettings());
       const print = root.querySelector('[data-pcc-print]');
@@ -734,6 +1120,8 @@
           method: 'POST',
           body: JSON.stringify(body),
         });
+        st.preparing = false;
+        st.voucherId = st.data.voucher ? st.data.voucher.id : '';
         draw();
       } catch (error) {
         say(
@@ -777,9 +1165,9 @@
           if (action === 'submit' && counted) await saveCountQuiet(counted, noteIn);
           if (action === 'reopen') {
             const reason = root.querySelector('[data-pcc-reopen-reason]').value;
-            return stepCall({ action, reason });
+            return stepCall({ action, reason, voucherId: b.dataset.pccVid });
           }
-          return stepCall({ action });
+          return stepCall({ action, voucherId: b.dataset.pccVid });
         }),
       );
       const scan = root.querySelector('[data-pcc-scan]');
@@ -790,7 +1178,10 @@
           fd.append('file', scan.files[0]);
           try {
             st.data = await deps.upload(
-              '/api/petty-cash/vouchers/' + st.month + '/scan',
+              '/api/petty-cash/vouchers/' +
+                st.month +
+                '/scan?voucher=' +
+                (scan.dataset.pccVid || ''),
               fd,
               'POST',
             );
@@ -819,10 +1210,114 @@
       }
     }
 
+    // ------------------------------------------------------------------ confirm cash received
+    function openReceive(v) {
+      const d = st.data;
+      const mount = host();
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+      const payee = v.payees.filter(Boolean);
+      const ownLabel = payee.length === 1 ? 'Paid to ' + esc(payee[0]) : 'Paid to staff';
+      const num = (value) => Number(String(value).replace(/,/g, '')) || 0;
+      mount.innerHTML =
+        '<div class="pc-backdrop" data-pcc-close></div><div class="pc-modal" role="dialog" aria-modal="true" aria-labelledby="pcRecTitle">' +
+        '<div class="pc-mh"><div><h4 id="pcRecTitle">Confirm cash received</h4><p class="pc-sub">' +
+        esc(monthName()) +
+        ' voucher ' +
+        v.seq +
+        ' of ' +
+        d.voucherLimit +
+        ' &middot; released by Accounts, ' +
+        stamp(v.releasedAt) +
+        '</p></div><button type="button" class="pc-btn pc-btn-mini" data-pcc-close aria-label="Close">&times;</button></div>' +
+        '<div class="pc-rec"><div class="pc-rec-h">What Accounts released</div>' +
+        '<div class="pc-rec-r"><span>Top up the float</span><b>' +
+        money(v.expected.float) +
+        '</b></div>' +
+        '<div class="pc-rec-r"><span>' +
+        (payee.length
+          ? 'Reimburse ' + esc(payee.join(' and ')) + ' (paid from own money)'
+          : 'Reimburse staff') +
+        '</span><b>' +
+        money(v.expected.own) +
+        '</b></div>' +
+        '<div class="pc-rec-r tot"><b>Total released</b><b>' +
+        money(v.expected.total) +
+        '</b></div></div>' +
+        '<div class="pc-lbl pc-pad">What you counted</div><div class="pc-fields pc-fields-3">' +
+        '<label class="pc-f"><span class="pc-lbl">Date received</span><input class="pc-in" type="date" data-r="on" value="' +
+        today +
+        '"></label>' +
+        '<label class="pc-f"><span class="pc-lbl">Float top-up received</span><input class="pc-in" inputmode="decimal" data-r="float" value="' +
+        v.expected.float.toFixed(2) +
+        '"></label>' +
+        '<label class="pc-f"><span class="pc-lbl">' +
+        ownLabel +
+        '</span><input class="pc-in" inputmode="decimal" data-r="own" value="' +
+        v.expected.own.toFixed(2) +
+        '"></label></div>' +
+        '<div class="pc-flex pc-pad"><span>Total received <b data-r-total></b></span><span data-r-diff></span></div>' +
+        '<label class="pc-f"><span class="pc-lbl" data-r-notelbl>Note (optional)</span><textarea class="pc-in" rows="2" style="min-height:3.2rem;height:3.2rem" maxlength="500" data-r="note"></textarea></label>' +
+        '<div class="pc-info" data-r-info></div><p class="pc-msg" data-r-msg hidden></p>' +
+        '<div class="pc-actions"><span class="pc-grow"></span><button type="button" class="pc-btn" data-pcc-close>Cancel</button>' +
+        '<button type="button" class="pc-btn pc-btn-primary" data-r-save>Confirm received</button></div></div>';
+      const q = (sel) => mount.querySelector(sel);
+      const field = (k) => q('[data-r="' + k + '"]');
+      mount
+        .querySelectorAll('[data-pcc-close]')
+        .forEach((b) => b.addEventListener('click', closeModal));
+      const refresh = () => {
+        const f = num(field('float').value);
+        const o = num(field('own').value);
+        const total = Math.round((f + o) * 100) / 100;
+        const diff = Math.round((total - v.expected.total) * 100) / 100;
+        const differ =
+          Math.abs(diff) > 0.004 ||
+          Math.abs(f - v.expected.float) > 0.004 ||
+          Math.abs(o - v.expected.own) > 0.004;
+        q('[data-r-total]').textContent = money(total);
+        q('[data-r-diff]').innerHTML = chip('Difference ' + money(diff), differ ? 'red' : 'green');
+        q('[data-r-notelbl]').textContent = differ
+          ? 'Note (required when the amounts differ)'
+          : 'Note (optional)';
+        const after = Math.round((d.balances.cashInHand + f) * 100) / 100;
+        const info = q('[data-r-info]');
+        info.className = 'pc-info' + (differ ? ' warn' : '');
+        info.innerHTML = differ
+          ? 'After you confirm, <b>Cash in hand becomes ' +
+            money(after) +
+            '</b> (what you really received). Accounts and Admin see the difference on the voucher.'
+          : 'After you confirm, <b>Cash in hand becomes ' +
+            money(after) +
+            '</b> and the voucher is closed as Received.';
+      };
+      mount.querySelectorAll('[data-r]').forEach((el) => el.addEventListener('input', refresh));
+      refresh();
+      q('[data-r-save]').addEventListener('click', async () => {
+        try {
+          st.data = await deps.apiRequest('/api/petty-cash/vouchers/' + st.month, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'receive',
+              voucherId: v.id,
+              receivedOn: field('on').value,
+              receivedFloat: num(field('float').value),
+              receivedOwn: num(field('own').value),
+              cashNote: field('note').value,
+            }),
+          });
+          st.voucherId = v.id;
+          closeModal();
+          draw();
+        } catch (error) {
+          say(q('[data-r-msg]'), error.message || 'Could not save.', true);
+        }
+      });
+    }
+
     // ------------------------------------------------------------------ add / change expense (3 steps)
     function openExpense(expense, snap) {
       const dd = st.data;
-      const editable = dd.can.write && !dd.locked;
+      const editable = dd.can.write && !(expense && expense.locked);
       const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
       const defaultDay = today.slice(0, 7) === st.month ? today : st.month + '-01';
       const x = {
@@ -1093,8 +1588,8 @@
     // ------------------------------------------------------------------ voucher print (portal print style)
     function printVoucher() {
       const d = st.data;
-      const v = d.voucher;
-      const list = [...d.expenses].reverse();
+      const v = st.preparing && d.canPrepareNext ? null : d.voucher;
+      const list = mineOf(v).slice().reverse();
       const rows = list
         .map((e, i) => {
           const dh = Math.floor(e.totalAmount);
@@ -1124,21 +1619,27 @@
           );
         })
         .join('');
-      const total = d.totals.month;
+      const total = Math.round(list.reduce((sum, e) => sum + e.totalAmount, 0) * 100) / 100;
+      const inputVat = Math.round(list.reduce((sum, e) => sum + e.vatAmount, 0) * 100) / 100;
       const sign = (label, who, when, verb) =>
         '<div class="sign-box">' +
         label +
         '<br><span class="pc-p-small">' +
         (who ? esc(verb) + ' on screen, ' + esc(stamp(when)) : 'name / signature / date') +
         '</span></div>';
-      const per = ownByPerson();
-      const topUp = Math.max(0, d.settings.floatAmount - d.balances.cashInHand);
+      const per = ownByPerson(list);
+      const sumOwn = list
+        .filter((e) => e.paidFrom === 'own')
+        .reduce((sum, e) => sum + e.totalAmount, 0);
+      const topUp = list
+        .filter((e) => e.paidFrom === 'float')
+        .reduce((sum, e) => sum + e.totalAmount, 0);
       const body =
         '<style>.pc-p-small{font-size:10px;color:#666}.pc-p-img{page-break-before:always;page-break-inside:avoid;margin:0 0 10px;text-align:center}.pc-p-img img{max-width:100%;max-height:235mm;border:1px solid #ccc}.pc-p-th{width:32px}.pc-p-page{display:flex;flex-direction:column;min-height:262mm}.pc-p-foot{margin-top:auto;display:flex;justify-content:space-between;font-size:10px;color:#888}.pc-p-acc{display:grid;grid-template-columns:1fr 1fr 1fr 120px;gap:16px;align-items:end;margin-top:10px}.pc-p-acc span{border-bottom:1px solid #444;padding-bottom:3px;font-size:12px}.pc-p-stamp{border:1px dashed #888;height:62px;display:flex;align-items:center;justify-content:center;color:#888;font-size:11px}</style><div class="pc-p-page"><div>' +
         '<div class="doc-head quote-head"><img class="logo logo-big" src="' +
         deps.logo +
         '" alt="Jacky\'s Distribution LLC" /><div class="qh-service"><span>Jacky\'s Service Center</span></div><div class="qh-title">PETTY CASH VOUCHER</div><div class="qh-ref">Voucher No: <strong>' +
-        esc(v ? v.voucherNo : 'PCV-' + d.month.replace('-', '-') + ' (draft)') +
+        esc(v ? v.voucherNo : 'PCV-' + d.month + '-' + (d.monthVouchers.length + 1) + ' (draft)') +
         '</strong></div></div>' +
         '<h2>Voucher details</h2><div class="grid"><div class="item"><span class="label">Paid to Mr./Ms.</span><span class="value">' +
         esc(d.settings.custodianName || '') +
@@ -1153,7 +1654,7 @@
         (rows || '<tr><td colspan="7">No expenses</td></tr>') +
         '</tbody></table>' +
         '<table class="totals"><tr><td>Input VAT (entries with TRN)</td><td class="num">' +
-        money(d.totals.inputVat) +
+        money(inputVat) +
         '</td></tr><tr class="grand"><td>TOTAL (AED)</td><td class="num">' +
         money(total) +
         '</td></tr></table>' +
@@ -1165,7 +1666,7 @@
         '</td></tr><tr><td>Reimburse staff who paid from their own money' +
         (per.length ? ' (' + esc(per.map(([n, a]) => n + ' ' + money(a)).join(', ')) + ')' : '') +
         '</td><td class="num">' +
-        money(d.balances.owedToStaff) +
+        money(sumOwn) +
         '</td></tr><tr><td>Attachments (invoices and receipts, in entry order)</td><td class="num">' +
         list.reduce((s, e) => s + e.files.length, 0) +
         ' files</td></tr></tbody></table>' +
@@ -1239,6 +1740,15 @@
           )
           .join('') +
         '</select></label>' +
+        '<label class="pc-f"><span class="pc-lbl">Vouchers per month ' +
+        tip(
+          'Choose 1 or 2. Entries not yet on a voucher stay open for the next one. Changing it never affects vouchers already submitted.',
+        ) +
+        '</span><select class="pc-in" data-set="vouchersPerMonth"><option value="1"' +
+        (s.vouchersPerMonth === 1 ? ' selected' : '') +
+        '>1</option><option value="2"' +
+        (s.vouchersPerMonth === 2 ? ' selected' : '') +
+        '>2</option></select></label>' +
         '<label class="pc-f"><span class="pc-lbl">Largest single expense (AED)</span><input class="pc-in" data-set="largeExpenseLimit" inputmode="decimal" value="' +
         money(s.largeExpenseLimit) +
         '"><span class="pc-sub">Above this needs a note for Management.</span></label></div>' +
@@ -1273,6 +1783,7 @@
               floatAmount: Number(get('floatAmount').replace(/,/g, '')),
               lowCashAlert: Number(get('lowCashAlert').replace(/,/g, '')),
               largeExpenseLimit: Number(get('largeExpenseLimit').replace(/,/g, '')),
+              vouchersPerMonth: Number(get('vouchersPerMonth')),
               custodianProfileId: get('custodianProfileId') || null,
               categories: cats
                 .filter((c) => c.name.trim())
