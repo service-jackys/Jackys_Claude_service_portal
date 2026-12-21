@@ -1786,7 +1786,7 @@
         esc(d.settings.custodianName || '') +
         '</span></div><div class="item"><span class="label">Date</span><span class="value">' +
         esc(longDate(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }))) +
-        '</span></div><div class="item"><span class="label">Dept.</span><span class="value">Service</span></div><div class="item"><span class="label">Period</span><span class="value">' +
+        '</span></div><div class="item"><span class="label">Dept.</span><span class="value">Jacky&#39;s Service Center</span></div><div class="item"><span class="label">Period</span><span class="value">' +
         esc(monthLabel(d.month)) +
         ' · Float AED ' +
         money(d.settings.floatAmount) +
