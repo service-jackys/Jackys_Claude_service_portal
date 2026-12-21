@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 417,
+    "title": "Leave planner: clearer wording on the bar tooltip",
+    "area": "General",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "A past approved leave read \"Taken by Vysakh\", which looked like Vysakh had taken the leave. \"Taken\" is the status (the dates are past) and Vysakh is the approver.",
+    "changes": [
+      "What changed:: The tooltip now reads \"1 Nov to 30 Nov 2026 · 30 days · Taken (approved by Vysakh)\". Same for Approved and Planned leave."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 416,
     "title": "Petty cash: Accounts verifies before Management, and everyone sees where a voucher stands",
     "area": "General",

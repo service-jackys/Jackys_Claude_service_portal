@@ -114,7 +114,7 @@
         leave.days +
         ' days · ' +
         (leave.status === 'planned' ? 'Planned' : leave.taken ? 'Taken' : 'Approved') +
-        (leave.approvedByName ? ' by ' + leave.approvedByName : '') +
+        (leave.approvedByName ? ' (approved by ' + leave.approvedByName + ')' : '') +
         (leave.overLimit ? ' · Approved past the limit: ' + (leave.overrideReason || '') : '');
       return (
         '<button type="button" class="lv-bar lv-bar-' +
