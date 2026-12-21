@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #411 — Petty cash: voucher print no longer adds the receipt pages
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull and hard-refresh. Front end only, no migration.
+- **Scope:** Records > Petty cash > Print voucher.
+
+**Why.** The original invoices and receipts are handed to Accounts with the voucher, so printing a copy of each attachment after the voucher is not needed.
+
+**What changed:**
+
+1. Print voucher now prints the voucher only. The attachment pages are gone.
+2. The Settlement table still shows how many attachment files there are, and the footer says the originals go to Accounts with the voucher.
+3. Accounts can still open any receipt from its entry (Open receipt) and print it from the browser.
+
 ## Modification #410 — Weekly ROI email: wider Remarks / Next Action, Status on one line
 
 - **Date:** 2026-12-19
