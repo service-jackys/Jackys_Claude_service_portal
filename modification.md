@@ -5219,6 +5219,7 @@ Display only; no pricing formulas, API or database changes.
 2. `petty_cash.approve` now only approves (description updated).
 3. Migration 130 gives `petty_cash.release` to every role that already has `petty_cash.approve`, so nothing stops working. Then untick Approve and tick Release on the Accounts role; the Management role keeps Approve.
 4. A user with only Release can open Petty cash and upload the signed scan.
+
 ## Modification #411 — Petty cash: voucher print no longer adds the receipt pages
 
 - **Date:** 2026-12-21
