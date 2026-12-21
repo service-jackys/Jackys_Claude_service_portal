@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 411,
+    "title": "Petty cash: voucher print no longer adds the receipt pages",
+    "area": "Invoices & billing",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The original invoices and receipts are handed to Accounts with the voucher, so printing a copy of each attachment after the voucher is not needed.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 410,
     "title": "Weekly ROI email: wider Remarks / Next Action, Status on one line",
     "area": "Tasks",
