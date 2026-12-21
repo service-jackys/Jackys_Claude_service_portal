@@ -5215,6 +5215,14 @@ Display only; no pricing formulas, API or database changes.
 
 **What changed:** The tooltip now reads "1 Nov to 30 Nov 2026 · 30 days · Taken (approved by Vysakh)". Same for Approved and Planned leave.
 
+## Modification #418 — Petty cash: printed voucher department name
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull and hard-refresh. No migration, no API restart.
+- **Scope:** Printed petty cash voucher.
+
+**What changed:** The Dept. field on the printed voucher now reads "Jacky's Service Center" instead of "Service".
+
 ## Modification #416 — Petty cash: Accounts verifies before Management, and everyone sees where a voucher stands
 
 - **Date:** 2026-12-21

@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 418,
+    "title": "Petty cash: printed voucher department name",
+    "area": "Invoices & billing",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Printed petty cash voucher.",
+    "changes": [
+      "What changed:: The Dept. field on the printed voucher now reads \"Jacky's Service Center\" instead of \"Service\"."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 417,
     "title": "Leave planner: clearer wording on the bar tooltip",
     "area": "General",
