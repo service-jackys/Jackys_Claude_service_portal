@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #412 — Petty cash: separate permission to release the funds
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API, hard-refresh.
+- **Scope:** Petty cash voucher sign-off, Roles & permissions.
+
+**Why.** One permission (approve) controlled both Approve voucher (Management) and Release funds (Accounts), so an Accounts user could also approve a voucher.
+
+**What changed:**
+
+1. New permission `petty_cash.release` (Petty cash: release the funds after Management approval). Only it shows the Release funds (Accounts) button and allows the release.
+2. `petty_cash.approve` now only approves (description updated).
+3. Migration 130 gives `petty_cash.release` to every role that already has `petty_cash.approve`, so nothing stops working. Then untick Approve and tick Release on the Accounts role; the Management role keeps Approve.
+4. A user with only Release can open Petty cash and upload the signed scan.
+
 ## Modification #411 — Petty cash: voucher print no longer adds the receipt pages
 
 - **Date:** 2026-12-21

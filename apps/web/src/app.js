@@ -1531,7 +1531,8 @@
       hasPermission('petty_cash.read') ||
       hasPermission('petty_cash.write') ||
       hasPermission('petty_cash.check') ||
-      hasPermission('petty_cash.approve')
+      hasPermission('petty_cash.approve') ||
+      hasPermission('petty_cash.release')
     );
     const canChat = hasPermission('chat.use');
     $('#chatNav').hidden = !canChat;
@@ -26997,7 +26998,13 @@ ${bodyHtml}
       heading: 'Petty cash',
       description:
         'Record service center petty cash expenses with their receipts, and prepare the monthly voucher for sign-off.',
-      permission: ['petty_cash.read', 'petty_cash.write', 'petty_cash.check', 'petty_cash.approve'],
+      permission: [
+        'petty_cash.read',
+        'petty_cash.write',
+        'petty_cash.check',
+        'petty_cash.approve',
+        'petty_cash.release',
+      ],
       hideCurrencyNote: true,
       domains: [],
       load: (root) => getPettyCashUi().render(root),

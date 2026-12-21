@@ -84,7 +84,7 @@ const overview = (status: string | null = null) => ({
   },
   balances: { cashInHand: 2665, owedToStaff: 84, low: false },
   locked: Boolean(status && status !== 'draft'),
-  can: { write: true, check: true, approve: true, manage: true },
+  can: { write: true, check: true, approve: true, release: true, manage: true },
 });
 
 async function openPetty(page: Page, status: string | null = null) {

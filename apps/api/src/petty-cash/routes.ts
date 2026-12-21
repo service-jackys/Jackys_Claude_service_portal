@@ -59,9 +59,15 @@ export function createPettyCashHandlers(
     'petty_cash.write',
     'petty_cash.check',
     'petty_cash.approve',
+    'petty_cash.release',
     'petty_cash.manage',
   ]);
-  const act = requireAnyPermission(['petty_cash.write', 'petty_cash.check', 'petty_cash.approve']);
+  const act = requireAnyPermission([
+    'petty_cash.write',
+    'petty_cash.check',
+    'petty_cash.approve',
+    'petty_cash.release',
+  ]);
   const manage = requirePermission('petty_cash.manage');
   const wrap =
     (

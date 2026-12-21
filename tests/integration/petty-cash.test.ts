@@ -56,6 +56,7 @@ test(
       const custodian = authFor(profileId, ['petty_cash.write', 'petty_cash.read']);
       const checker = authFor(profileId, ['petty_cash.check']);
       const approver = authFor(profileId, ['petty_cash.approve']);
+      const releaser = authFor(profileId, ['petty_cash.release']);
       const reader = authFor(profileId, ['petty_cash.read']);
 
       const view = await service.settingsView();
@@ -200,7 +201,16 @@ test(
       await service.voucherAction(custodian, month, { action: 'submit' });
       await service.voucherAction(checker, month, { action: 'check' });
       await service.voucherAction(approver, month, { action: 'approve' });
-      const released = await service.voucherAction(approver, month, { action: 'release' });
+      // Approving does not let a person release the funds, and releasing does not let him approve
+      await assert.rejects(
+        () => service.voucherAction(approver, month, { action: 'release' }),
+        /cannot release/,
+      );
+      await assert.rejects(
+        () => service.voucherAction(releaser, month, { action: 'approve' }),
+        /cannot approve/,
+      );
+      const released = await service.voucherAction(releaser, month, { action: 'release' });
       assert.equal(released.voucher?.status, 'released');
       // Once released the float is whole again and nothing is owed for that month
       assert.equal(released.balances.cashInHand, base_cash);
