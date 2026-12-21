@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 415,
+    "title": "Petty cash: Accounts is told about a cash difference, and an accepted one can be changed",
+    "area": "General",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Accounts only learned about a difference by opening Month close, and an accepted difference could not be undone if it was a mistake.",
+    "changes": [
+      "What changed:"
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 414,
     "title": "Petty cash: a cash difference stays visible and blocks the next voucher, plus tooltips",
     "area": "General",

@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #415 — Petty cash: Accounts is told about a cash difference, and an accepted one can be changed
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull and restart the API, hard-refresh. No migration.
+- **Scope:** Notification bell, email, Month close.
+
+**Why.** Accounts only learned about a difference by opening Month close, and an accepted difference could not be undone if it was a mistake.
+
+**What changed:**
+
+1. When the custodian confirms cash received with a difference, Accounts and Admin (anyone with the release or manage permission) get an item in the notification bell: "Petty cash: cash difference to review". Clicking it opens Petty cash. The item disappears once the difference is accepted or added to the next release.
+2. The same people also get an email, when outgoing email is set up on the server (EMAIL_ENABLED and the provider key). Without it only the bell is used.
+3. New button **Change to add to next release** on an accepted difference (Month close, Accounts and Admin only). The difference is then carried into the next release. It is refused while another voucher is released and waiting for its cash, and an accepted difference only.
+
 ## Modification #414 — Petty cash: a cash difference stays visible and blocks the next voucher, plus tooltips
 
 - **Date:** 2026-12-21

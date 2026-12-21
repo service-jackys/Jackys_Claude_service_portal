@@ -36,6 +36,7 @@ import {
 } from '../../../../packages/db/src/petty-cash.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
+import { sendMail } from '../mail/mailer.js';
 import { createSignedDownloadToken, verifySignedDownloadToken } from '../attachments/signed-url.js';
 import {
   deleteAttachmentFile,
@@ -434,6 +435,7 @@ export function createPettyCashService(pool: Pool) {
           receive: 'released',
           accept_difference: 'received',
           carry_difference: 'received',
+          reopen_difference: 'received',
         }[body.action as string];
         voucher =
           [...vouchers].reverse().find((item) => !wanted || item.status === wanted) ??
@@ -559,6 +561,25 @@ export function createPettyCashService(pool: Pool) {
           difference_by: auth.profileId,
           difference_at: now,
         });
+      } else if (body.action === 'reopen_difference') {
+        if (!has(auth, 'petty_cash.release') && !has(auth, 'petty_cash.manage'))
+          throw new PettyCashError('forbidden', 'Only Accounts and Admin can change a difference.');
+        expect('received');
+        if (voucher.differenceStatus !== 'accepted')
+          throw new PettyCashError('invalid', 'Only an accepted difference can be changed.');
+        const onTheWay = (await listPettyVouchers(client)).find(
+          (item) => item.status === 'released',
+        );
+        if (onTheWay)
+          throw new PettyCashError(
+            'invalid',
+            `Voucher ${onTheWay.voucherNo} is released and waiting for the cash. Change the difference after the custodian confirms it.`,
+          );
+        await updatePettyVoucher(client, id, {
+          difference_status: 'carried',
+          difference_by: auth.profileId,
+          difference_at: now,
+        });
       } else {
         if (!has(auth, 'petty_cash.check') && !has(auth, 'petty_cash.approve'))
           throw new PettyCashError('forbidden', 'You cannot reopen the voucher.');
@@ -595,7 +616,66 @@ export function createPettyCashService(pool: Pool) {
       });
       return id;
     });
+    if (body.action === 'receive') await notifyDifference(focus);
     return overview(auth, monthStart, focus);
+  }
+
+  // Accounts and Admin hear about a cash difference by email (when email is set up); the bell is always on.
+  async function notifyDifference(voucherId: string) {
+    try {
+      const client = await pool.connect();
+      try {
+        const voucher = await findPettyVoucherById(client, voucherId);
+        if (!voucher || voucher.differenceStatus !== 'open') return;
+        const { rows } = await client.query(
+          `SELECT DISTINCT p.email FROM profiles p
+             JOIN profile_roles pr ON pr.profile_id = p.id
+             JOIN role_permissions rp ON rp.role_id = pr.role_id
+             JOIN permissions pm ON pm.id = rp.permission_id
+            WHERE p.active AND pm.code IN ('petty_cash.release', 'petty_cash.manage')`,
+        );
+        const short = money(voucher.shortFloat + voucher.shortOwn);
+        const text =
+          `Petty cash voucher ${voucher.voucherNo} was received with a difference.\n\n` +
+          `The custodian received ${short > 0 ? `${short.toFixed(2)} less` : `${Math.abs(short).toFixed(2)} more`} than Accounts released.\n` +
+          `Custodian's note: ${voucher.receivedNote ?? ''}\n\n` +
+          `Open Petty cash > Month close and choose Accept difference or Add to next release.`;
+        for (const row of rows)
+          await sendMail({
+            to: String(row.email),
+            subject: `Petty cash ${voucher.voucherNo}: cash difference to review`,
+            text,
+          });
+      } finally {
+        client.release();
+      }
+    } catch (error) {
+      console.error('Petty cash difference email failed', error);
+    }
+  }
+
+  // Items for the notification bell.
+  async function bellItems(auth: ApplicationAuth) {
+    if (!has(auth, 'petty_cash.release') && !has(auth, 'petty_cash.manage')) return [];
+    const client = await pool.connect();
+    try {
+      return (await listPettyVouchers(client))
+        .filter((item) => item.status === 'received' && item.differenceStatus === 'open')
+        .map((item) => {
+          const short = money(item.shortFloat + item.shortOwn);
+          return {
+            id: `petty-difference:${item.id}`,
+            kind: 'petty_cash',
+            title: 'Petty cash: cash difference to review',
+            detail: `${item.voucherNo}: received ${Math.abs(short).toFixed(2)} ${short > 0 ? 'less' : 'more'} than released. Accept it or add it to the next release.`,
+            at: item.receivedAt ?? new Date(),
+            link: 'petty-cash',
+            level: 'attention' as const,
+          };
+        });
+    } finally {
+      client.release();
+    }
   }
 
   async function uploadScan(
@@ -758,6 +838,7 @@ export function createPettyCashService(pool: Pool) {
     removeExpense,
     voucherAction,
     uploadScan,
+    bellItems,
     downloadFile,
     downloadScan,
     settingsView,

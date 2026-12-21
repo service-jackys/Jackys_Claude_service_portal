@@ -458,6 +458,7 @@ export function createRouteCatalog(
         createServiceTypeService(pool),
         requirePermission,
         createApplicationAuth(pool, localAuth).requireSignedIn,
+        (auth) => createPettyCashService(pool).bellItems(auth),
       )
     : {
         list: [
