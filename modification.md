@@ -5215,6 +5215,14 @@ Display only; no pricing formulas, API or database changes.
 
 **What changed:** The tooltip now reads "1 Nov to 30 Nov 2026 · 30 days · Taken (approved by Vysakh)". Same for Approved and Planned leave.
 
+## Modification #419 — Housekeeping: BUILD_STATUS and AI snapshot test
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — documentation and test only. No migration, no API restart.
+- **Scope:** `docs/BUILD_STATUS.md`, `tests/integration/ai-ops-snapshot.test.ts`.
+
+**What changed:** BUILD_STATUS.md has a "Since September 2026" summary and the latest baseline. The AI snapshot test now clears job cards before appointments so it no longer fails on a database that already has job cards.
+
 ## Modification #418 — Petty cash: printed voucher department name
 
 - **Date:** 2026-12-21

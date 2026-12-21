@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 419,
+    "title": "Housekeeping: BUILD_STATUS and AI snapshot test",
+    "area": "Portal look & feel",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "docs/BUILD_STATUS.md, tests/integration/ai-ops-snapshot.test.ts.",
+    "changes": [
+      "What changed:: BUILD_STATUS.md has a \"Since September 2026\" summary and the latest baseline. The AI snapshot test now clears job cards before appointments so it no longer fails on a database that already has job cards."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 418,
     "title": "Petty cash: printed voucher department name",
     "area": "Invoices & billing",

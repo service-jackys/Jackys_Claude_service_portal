@@ -57,6 +57,7 @@ test(
       assert.ok(!JSON.stringify(snap).includes('Secret'));
       assert.equal(await buildOpsSnapshot(pool as unknown as Pool, 'nope'), null);
 
+      await client.query('DELETE FROM service_job_cards');
       await client.query('DELETE FROM appointments');
       const addApt = (n: number, status: string, offsetDays: number) =>
         client.query(

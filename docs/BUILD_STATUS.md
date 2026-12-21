@@ -1,9 +1,9 @@
 # Build Status
 
-**Updated:** 2026-09-29
+**Updated:** 2026-12-21
 **Repository:** `https://github.com/service-jackys/Jackys_Claude_service_portal`
 **Branch:** `main`
-**Latest committed baseline:** Modification #22 (see `modification.md`)
+**Latest committed baseline:** Modification #418 (see `modification.md`)
 
 Phase0 through Phase5 are complete, committed, and pushed to `origin/main`. Phase5
 (service-operations parity) landed incrementally through the day-to-day changes tracked in
@@ -13,6 +13,22 @@ detail; this page only summarizes phase-level status.
 **For anything more recent than a phase-level summary, `modification.md` is the current,
 authoritative record — it's updated after every change. This file and `DEVELOPMENT_PLAN.md` are
 only refreshed at phase boundaries.**
+
+## Since September 2026 (summary, 21 Dec 2026)
+
+This page is still phase-level. The change-by-change record is `modification.md` (mods #23 to #418) and the Admin > Changelog page. Main areas added after the September baseline:
+
+- **Revenue Service Dashboard and billing engine:** portal-owned billing rules (the master workbook is no longer relied on), Compare with Excel with a "Why:" line for the daily trip cap, clubbed jobs (one invoice, several salesmen: split of the delivery fee and transport, Reports > Clubbed jobs, "Clubbed job" in Delivery + Installation New job), shared compact style tokens.
+- **Fridge and freezer pricing:** Admin-set large-fridge cut-off (live 500 L), fridge capacity from the Stock Master, freezers follow the fridge capacity rule (preview before Apply), Rate card in three tabs. All Rate card prices are VAT-inclusive.
+- **Service type per model:** service type (SDA, MDA Standard, MDA Built-in, Gas charging, AC) mandatory on every job, model master built from user entries, review on the portal-wide notification bell, Re-apply charges preview. Jobs with an issued tax invoice are never changed (credit notes are not built).
+- **Job workflow:** step layouts for long forms (Admin > Form layouts), job card and quotation link (Out Warranty only), walk-in multi-unit job card, appointment messages with the Out Warranty note, and Delivered jobs opening as read-only steps.
+- **TAT engine:** working-day turnaround (Sundays and UAE holidays skipped), WIP-only clock, On hold board, date and remark when leaving a pending status, migrated jobs excluded (Admin > Masters > TAT).
+- **Tasks and ROI:** linked tasks (grouped in the List view), click-to-sort headings, weekly ROI email left pane and column widths.
+- **Leave planner (Records):** yearly annual leave for service center staff, Service staff master, limit per team role, own-leave permission.
+- **Petty cash (Records):** monthly vouchers (1 or 2 a month), receipts and TRN, cash received confirmation with difference handling, order Receiver, Dept. Head, Accounts verifies, Management approves, Accounts releases; bell notifications for every step; printed voucher in the portal print style.
+- **Latest migration:** 132 (`132_petty_cash_accounts_verify.sql`).
+
+Not built or still open: credit notes for issued tax invoices, REPAIR-MATERIAL plug rows and Stock Master entry, "Mark delivered" in Scan a unit box, Service Budget 2027 live-data job, go-live cleanup (remove Compare with Excel and other workbook screens), production authentication and cutover.
 
 ## Overall status
 
@@ -57,10 +73,10 @@ use locally. Local PostgreSQL verification has passed with Docker Desktop and Po
 
 | Check                          | Previous result                          | Current action                              |
 | ------------------------------ | ---------------------------------------- | ------------------------------------------- |
-| `npm run typecheck`            | Passed                                   | Passed after the Phase5 queue endpoint       |
-| `npm run build`                | Pending                                  | Run after the Phase5 frontend work           |
-| `npm run format:check`         | Pending                                  | New Phase5 files need formatting review      |
-| API/OpenAPI tests              | Pending                                  | Contract/OpenAPI checks were added; rerun    |
+| `npm run typecheck`            | Passed                                   | Passed after the Phase5 queue endpoint      |
+| `npm run build`                | Pending                                  | Run after the Phase5 frontend work          |
+| `npm run format:check`         | Pending                                  | New Phase5 files need formatting review     |
+| API/OpenAPI tests              | Pending                                  | Contract/OpenAPI checks were added; rerun   |
 | Docker availability            | Passed: Docker 29.8.0 and Compose v5.5.1 | Recheck after a workstation restart         |
 | PostgreSQL container           | Passed: healthy and running              | Run `docker compose ps`                     |
 | Migration first run            | Passed: no pending migrations            | Migration `002` is already applied          |
