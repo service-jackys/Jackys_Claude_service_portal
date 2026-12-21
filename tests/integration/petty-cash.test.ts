@@ -269,10 +269,19 @@ test(
         () => service.voucherAction(custodian, month, { action: 'accept_difference' }),
         /Only Accounts and Admin/,
       );
+      // No other voucher can be prepared while the difference waits for Accounts
+      const blocked = await service.overview(admin, month);
+      assert.equal(blocked.canPrepareNext, false);
+      assert.equal(blocked.prepareBlockedBy, 'PCV-2031-03-1');
+      await assert.rejects(
+        () => service.voucherAction(custodian, month, { action: 'count', countedCash: 1 }),
+        /cash difference waiting for Accounts/,
+      );
       const accepted = await service.voucherAction(releaser, month, {
         action: 'accept_difference',
       });
       assert.equal(accepted.voucher?.differenceStatus, 'accepted');
+      assert.equal((await service.overview(admin, month)).prepareBlockedBy, null);
 
       // Second voucher in the same month, then the limit of 2 is reached
       await service.createExpense(
