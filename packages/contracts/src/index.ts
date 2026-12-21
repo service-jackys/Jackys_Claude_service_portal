@@ -2800,6 +2800,7 @@ export const pettyVoucherActionSchema = z.object({
     'count',
     'submit',
     'check',
+    'verify',
     'approve',
     'release',
     'reopen',

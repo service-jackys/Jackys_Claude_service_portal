@@ -19,8 +19,16 @@
     'November',
     'December',
   ];
-  const STEPS = ['draft', 'submitted', 'checked', 'approved', 'released', 'received'];
-  const STEP_LABELS = ['Draft', 'Submitted', 'Checked', 'Approved', 'Released', 'Received'];
+  const STEPS = ['draft', 'submitted', 'checked', 'verified', 'approved', 'released', 'received'];
+  const STEP_LABELS = [
+    'Draft',
+    'Submitted',
+    'Checked',
+    'Verified',
+    'Approved',
+    'Released',
+    'Received',
+  ];
   const money = (value) =>
     Number(value || 0).toLocaleString('en-US', {
       minimumFractionDigits: 2,
@@ -261,11 +269,16 @@
 
     // ------------------------------------------------------------------ cards view (Option B)
     function stepperHtml(voucher) {
-      // Five steps. A step is done once the voucher has passed it; the next one is outlined.
-      const passed = { submitted: 1, checked: 2, approved: 3, released: 4, received: 5 }[
-        voucher.status
-      ];
-      const labels = ['Submitted', 'Checked', 'Approved', 'Released', 'Received'];
+      // Six steps. A step is done once the voucher has passed it; the next one is outlined.
+      const passed = {
+        submitted: 1,
+        checked: 2,
+        verified: 3,
+        approved: 4,
+        released: 5,
+        received: 6,
+      }[voucher.status];
+      const labels = ['Submitted', 'Checked', 'Verified', 'Approved', 'Released', 'Received'];
       return (
         '<div class="pc-stepper">' +
         labels
@@ -338,7 +351,13 @@
         );
       if (v.status === 'checked')
         return (
-          'Checked' + by(v.checkedByName, v.checkedAt) + '. Waiting for Management to approve it.'
+          'Checked' + by(v.checkedByName, v.checkedAt) + '. Waiting for Accounts to verify it.'
+        );
+      if (v.status === 'verified')
+        return (
+          'Verified' +
+          by(v.verifiedByName, v.verifiedAt) +
+          '. Waiting for Management to approve it.'
         );
       if (v.status === 'approved')
         return (
@@ -756,7 +775,13 @@
             vid +
             '>Check voucher</button>',
         );
-      if (status === 'checked' && d.can.approve)
+      if (status === 'checked' && d.can.release)
+        buttons.push(
+          '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="verify"' +
+            vid +
+            '>Verify voucher (Accounts)</button>',
+        );
+      if (status === 'verified' && d.can.approve)
         buttons.push(
           '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="approve"' +
             vid +
@@ -769,7 +794,8 @@
             '>Release funds (Accounts)</button>',
         );
       const canReopen =
-        ['submitted', 'checked', 'approved'].includes(status) && (d.can.check || d.can.approve);
+        ['submitted', 'checked', 'verified', 'approved'].includes(status) &&
+        (d.can.check || d.can.approve);
 
       // ---- vouchers this month
       const ordinal = ['first', 'second', 'third'];
@@ -1027,14 +1053,14 @@
         v && v.status === 'received'
           ? row(
               v.differenceStatus === 'open' ? 'warn' : 'done',
-              5,
+              6,
               'Cash received (custodian)',
               'Received ' +
                 esc(shortDate(v.receivedOn)) +
                 (v.receivedByName ? ' by ' + esc(v.receivedByName) : '') +
                 (v.difference ? ' with a difference of ' + money(v.difference) : ''),
             )
-          : row('wait', 5, 'Cash received (custodian)', 'Custodian, waiting for the cash');
+          : row('wait', 6, 'Cash received (custodian)', 'Custodian, waiting for the cash');
       const vpm = d.can.manage
         ? '<select class="pc-in pc-in-s" style="width:5.5rem" data-pcc-vpm aria-label="Vouchers per month"><option value="1"' +
           (d.voucherLimit === 1 ? ' selected' : '') +
@@ -1067,8 +1093,30 @@
           'Service Head, waiting',
           'checked',
         ) +
-        sign(3, 'Management', v && v.approvedByName, v && v.approvedAt, 'Waiting', 'approved') +
-        sign(4, 'Accounts', v && v.releasedByName, v && v.releasedAt, 'Waiting', 'released') +
+        sign(
+          3,
+          'Accounts (verifies)',
+          v && v.verifiedByName,
+          v && v.verifiedAt,
+          'Accounts, waiting',
+          'verified',
+        ) +
+        sign(
+          4,
+          'Management (approves)',
+          v && v.approvedByName,
+          v && v.approvedAt,
+          'Waiting',
+          'approved',
+        ) +
+        sign(
+          5,
+          'Accounts (releases funds)',
+          v && v.releasedByName,
+          v && v.releasedAt,
+          'Accounts, waiting',
+          'released',
+        ) +
         receivedRow +
         '</div><div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">Admin settings</div>' +
         (d.can.manage
@@ -1764,9 +1812,9 @@
         list.reduce((s, e) => s + e.files.length, 0) +
         ' files</td></tr></tbody></table>' +
         '<div class="sign-row" style="grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px">' +
-        sign('Dept. Head', v && v.checkedByName, v && v.checkedAt, 'Checked') +
         sign('Receiver', v && v.submittedByName, v && v.submittedAt, 'Submitted') +
-        sign('Accounts', v && v.releasedByName, v && v.releasedAt, 'Released') +
+        sign('Dept. Head', v && v.checkedByName, v && v.checkedAt, 'Checked') +
+        sign('Accounts', v && v.verifiedByName, v && v.verifiedAt, 'Verified') +
         sign('Management', v && v.approvedByName, v && v.approvedAt, 'Approved') +
         '</div>' +
         '<h2 style="margin-top:26px">For accounts use only</h2><div class="pc-p-acc"><span>A/c. Head :</span><span>Dept. :</span><span>Amount :</span><div class="pc-p-stamp">(STAMP)</div></div></div>' +
