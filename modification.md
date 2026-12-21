@@ -5205,6 +5205,16 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #417 — Leave planner: clearer wording on the bar tooltip
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull and hard-refresh. No migration, no API restart.
+- **Scope:** Leave planner bar tooltip.
+
+**Why.** A past approved leave read "Taken by Vysakh", which looked like Vysakh had taken the leave. "Taken" is the status (the dates are past) and Vysakh is the approver.
+
+**What changed:** The tooltip now reads "1 Nov to 30 Nov 2026 · 30 days · Taken (approved by Vysakh)". Same for Approved and Planned leave.
+
 ## Modification #416 — Petty cash: Accounts verifies before Management, and everyone sees where a voucher stands
 
 - **Date:** 2026-12-21
