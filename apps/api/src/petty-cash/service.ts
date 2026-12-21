@@ -430,7 +430,8 @@ export function createPettyCashService(pool: Pool) {
       } else {
         const wanted = {
           check: 'submitted',
-          approve: 'checked',
+          verify: 'checked',
+          approve: 'verified',
           release: 'approved',
           receive: 'released',
           accept_difference: 'received',
@@ -503,9 +504,17 @@ export function createPettyCashService(pool: Pool) {
           checked_by: auth.profileId,
           checked_at: now,
         });
+      } else if (body.action === 'verify') {
+        need('petty_cash.release', 'Only Accounts can verify the voucher.');
+        expect('checked');
+        await updatePettyVoucher(client, id, {
+          status: 'verified',
+          verified_by: auth.profileId,
+          verified_at: now,
+        });
       } else if (body.action === 'approve') {
         need('petty_cash.approve', 'You cannot approve the voucher.');
-        expect('checked');
+        expect('verified');
         await updatePettyVoucher(client, id, {
           status: 'approved',
           approved_by: auth.profileId,
@@ -603,6 +612,8 @@ export function createPettyCashService(pool: Pool) {
           submitted_at: null,
           checked_by: null,
           checked_at: null,
+          verified_by: null,
+          verified_at: null,
           approved_by: null,
           approved_at: null,
         });
@@ -654,16 +665,64 @@ export function createPettyCashService(pool: Pool) {
     }
   }
 
-  // Items for the notification bell.
+  // Items for the notification bell. Everyone who works with petty cash sees where each voucher
+  // stands; it counts on the badge only for the person who has to act next.
   async function bellItems(auth: ApplicationAuth) {
-    if (!has(auth, 'petty_cash.release') && !has(auth, 'petty_cash.manage')) return [];
+    const involved = [
+      'petty_cash.read',
+      'petty_cash.write',
+      'petty_cash.check',
+      'petty_cash.approve',
+      'petty_cash.release',
+      'petty_cash.manage',
+    ].some((code) => has(auth, code));
+    if (!involved) return [];
+    const reviewer = has(auth, 'petty_cash.release') || has(auth, 'petty_cash.manage');
+    const nextStep: Record<string, { who: string; code: string; verb: string }> = {
+      submitted: { who: 'the Dept. Head', code: 'petty_cash.check', verb: 'check' },
+      checked: { who: 'Accounts', code: 'petty_cash.release', verb: 'verify' },
+      verified: { who: 'Management', code: 'petty_cash.approve', verb: 'approve' },
+      approved: { who: 'Accounts', code: 'petty_cash.release', verb: 'release the funds for' },
+      released: {
+        who: 'the custodian',
+        code: 'petty_cash.write',
+        verb: 'confirm the cash received for',
+      },
+    };
     const client = await pool.connect();
     try {
-      return (await listPettyVouchers(client))
-        .filter((item) => item.status === 'received' && item.differenceStatus === 'open')
-        .map((item) => {
+      const items = [];
+      for (const item of await listPettyVouchers(client)) {
+        const step = nextStep[item.status];
+        if (step) {
+          const mine = has(auth, step.code);
+          const at =
+            item.status === 'submitted'
+              ? item.submittedAt
+              : item.status === 'checked'
+                ? item.checkedAt
+                : item.status === 'verified'
+                  ? item.verifiedAt
+                  : item.status === 'approved'
+                    ? item.approvedAt
+                    : item.releasedAt;
+          items.push({
+            id: `petty-step:${item.id}:${item.status}`,
+            kind: 'petty_cash',
+            title: mine
+              ? `Petty cash ${item.voucherNo}: waiting for you`
+              : `Petty cash ${item.voucherNo}: waiting for ${step.who}`,
+            detail: mine
+              ? `Open Petty cash > Month close to ${step.verb} this voucher.`
+              : `${step.who[0].toUpperCase()}${step.who.slice(1)} has to ${step.verb} this voucher.`,
+            at: at ?? new Date(),
+            link: 'petty-cash',
+            level: mine ? ('attention' as const) : ('info' as const),
+          });
+        }
+        if (reviewer && item.status === 'received' && item.differenceStatus === 'open') {
           const short = money(item.shortFloat + item.shortOwn);
-          return {
+          items.push({
             id: `petty-difference:${item.id}`,
             kind: 'petty_cash',
             title: 'Petty cash: cash difference to review',
@@ -671,8 +730,10 @@ export function createPettyCashService(pool: Pool) {
             at: item.receivedAt ?? new Date(),
             link: 'petty-cash',
             level: 'attention' as const,
-          };
-        });
+          });
+        }
+      }
+      return items;
     } finally {
       client.release();
     }

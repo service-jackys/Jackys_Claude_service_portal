@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 416,
+    "title": "Petty cash: Accounts verifies before Management, and everyone sees where a voucher stands",
+    "area": "General",
+    "date": "2026-12-21",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Management (the VP) should approve last, after Accounts has looked at the voucher. The bell also showed nothing when the custodian submitted a voucher.",
+    "changes": [
+      "What changed:",
+      "Database:: migration 132 (new status and the columns verified_by and verified_at)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 415,
     "title": "Petty cash: Accounts is told about a cash difference, and an accepted one can be changed",
     "area": "General",

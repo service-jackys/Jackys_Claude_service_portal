@@ -5205,6 +5205,24 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #416 — Petty cash: Accounts verifies before Management, and everyone sees where a voucher stands
+
+- **Date:** 2026-12-21
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API, hard-refresh.
+- **Scope:** Petty cash voucher sign-off, notification bell, voucher print.
+
+**Why.** Management (the VP) should approve last, after Accounts has looked at the voucher. The bell also showed nothing when the custodian submitted a voucher.
+
+**What changed:**
+
+1. New order: Receiver (custodian), Dept. Head checks, **Accounts verifies**, Management approves, Accounts releases the funds, custodian confirms the cash. Accounts verifies with the existing release permission, so no role change is needed.
+2. New button **Verify voucher (Accounts)** and a new status Verified. The stepper has six steps (Submitted, Checked, Verified, Approved, Released, Received) in two rows of three. Who signs lists six lines. The printed voucher shows Receiver, Dept. Head, Accounts, Management.
+3. Reopen also works on a Verified voucher and clears the Accounts verification.
+4. The notification bell now follows every step. Everyone who works with petty cash sees one item per voucher in progress: "waiting for you" (counts on the badge) for the person who must act next, and "waiting for (Dept. Head, Accounts, Management, the custodian)" as information for the others. The bell refreshes every minute.
+5. A voucher that is already Checked when you update now waits for Accounts to verify. A voucher already Approved goes straight to release.
+
+**Database:** migration 132 (new status and the columns verified_by and verified_at).
+
 ## Modification #415 — Petty cash: Accounts is told about a cash difference, and an accepted one can be changed
 
 - **Date:** 2026-12-21

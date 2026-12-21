@@ -40,7 +40,7 @@ export type PettyVoucher = {
   periodMonth: string;
   seq: number;
   voucherNo: string;
-  status: 'draft' | 'submitted' | 'checked' | 'approved' | 'released' | 'received';
+  status: 'draft' | 'submitted' | 'checked' | 'verified' | 'approved' | 'released' | 'received';
   floatAmount: number;
   countedCash: number | null;
   cashNote: string | null;
@@ -48,6 +48,8 @@ export type PettyVoucher = {
   submittedByName: string | null;
   submittedAt: Date | null;
   checkedByName: string | null;
+  verifiedByName: string | null;
+  verifiedAt: Date | null;
   checkedAt: Date | null;
   approvedByName: string | null;
   approvedAt: Date | null;
@@ -319,6 +321,7 @@ const voucherSelect = `
     v.reopen_reason AS "reopenReason",
     sb.display_name AS "submittedByName", v.submitted_at AS "submittedAt",
     cb.display_name AS "checkedByName", v.checked_at AS "checkedAt",
+    vb.display_name AS "verifiedByName", v.verified_at AS "verifiedAt",
     ab.display_name AS "approvedByName", v.approved_at AS "approvedAt",
     rb.display_name AS "releasedByName", v.released_at AS "releasedAt",
     v.scan_file_name AS "scanFileName", v.scan_content_type AS "scanContentType", v.scan_storage_key AS "scanStorageKey",
@@ -329,7 +332,7 @@ const voucherSelect = `
     db.display_name AS "differenceByName", v.difference_at AS "differenceAt"
   FROM petty_cash_vouchers v
   LEFT JOIN profiles sb ON sb.id = v.submitted_by LEFT JOIN profiles cb ON cb.id = v.checked_by
-  LEFT JOIN profiles ab ON ab.id = v.approved_by LEFT JOIN profiles rb ON rb.id = v.released_by
+  LEFT JOIN profiles vb ON vb.id = v.verified_by LEFT JOIN profiles ab ON ab.id = v.approved_by LEFT JOIN profiles rb ON rb.id = v.released_by
   LEFT JOIN profiles xb ON xb.id = v.received_by LEFT JOIN profiles db ON db.id = v.difference_by`;
 const mapVoucher = (row: Record<string, unknown>): PettyVoucher => ({
   ...(row as unknown as PettyVoucher),

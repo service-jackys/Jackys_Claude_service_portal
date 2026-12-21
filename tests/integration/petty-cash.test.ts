@@ -196,6 +196,26 @@ test(
         (await service.voucherAction(checker, month, { action: 'check' })).voucher?.status,
         'checked',
       );
+      // Accounts verifies before Management approves
+      await assert.rejects(
+        () => service.voucherAction(approver, month, { action: 'approve' }),
+        /not available/,
+      );
+      await assert.rejects(
+        () => service.voucherAction(approver, month, { action: 'verify' }),
+        /Only Accounts can verify/,
+      );
+      const waiting = await service.bellItems(releaser);
+      assert.ok(waiting.some((i) => i.level === 'attention' && /waiting for you/.test(i.title)));
+      assert.ok(
+        (await service.bellItems(custodian)).every(
+          (i) => i.level === 'info' || /received/.test(i.detail),
+        ),
+      );
+      assert.equal(
+        (await service.voucherAction(releaser, month, { action: 'verify' })).voucher?.status,
+        'verified',
+      );
       assert.equal(
         (await service.voucherAction(approver, month, { action: 'approve' })).voucher?.status,
         'approved',
@@ -214,6 +234,7 @@ test(
       assert.equal(reopened.voucher?.reopenReason, 'Wrong amount');
       await service.voucherAction(custodian, month, { action: 'submit' });
       await service.voucherAction(checker, month, { action: 'check' });
+      await service.voucherAction(releaser, month, { action: 'verify' });
       await service.voucherAction(approver, month, { action: 'approve' });
       // Approving does not let a person release the funds, and releasing does not let him approve
       await assert.rejects(

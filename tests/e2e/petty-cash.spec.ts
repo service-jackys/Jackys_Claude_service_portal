@@ -185,11 +185,11 @@ test('Cards home shows cash in hand, chips per entry, filters and the voucher st
   await page.screenshot({ path: 'test-results/petty-table.png' });
 });
 
-test('Cards home shows the 5-step stepper, cash on the way and the Confirm cash received dialog', async ({
+test('Cards home shows the 6-step stepper, cash on the way and the Confirm cash received dialog', async ({
   page,
 }) => {
   const calls = await openPetty(page, 'released');
-  await expect(page.locator('.pc-stepper .pc-stp')).toHaveCount(5);
+  await expect(page.locator('.pc-stepper .pc-stp')).toHaveCount(6);
   await expect(page.locator('.pc-transit')).toContainText('On the way from Accounts');
   await expect(page.locator('.pc-grp').first()).toContainText('On voucher 1 of 2');
   await page.screenshot({ path: 'test-results/petty-cards-released.png' });
@@ -258,7 +258,7 @@ test('Own-money expense asks who paid, and a large amount asks for a note', asyn
 test('Month close shows the checklist, the sign-offs and prints the voucher', async ({ page }) => {
   const calls = await openPetty(page, 'submitted');
   await page.locator('[data-pcc-view="close"]').first().click();
-  await expect(page.locator('.pc-row')).toHaveCount(9);
+  await expect(page.locator('.pc-row')).toHaveCount(10);
   await expect(page.locator('.pc-info')).toContainText('335.00');
   await page.screenshot({ path: 'test-results/petty-close.png' });
   await expect(page.locator('.pc-vrow')).toHaveCount(2);
