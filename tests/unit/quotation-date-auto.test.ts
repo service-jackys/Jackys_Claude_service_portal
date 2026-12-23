@@ -40,16 +40,36 @@ async function run(handlers: unknown[], body: Record<string, unknown>) {
   });
 }
 
-test('A new quotation is stamped with today (Dubai) whatever date the client sends', async () => {
+test('A quotation cannot be created on its own any more (job cards first)', async () => {
   const { service, calls } = fakeService();
   const handlers = createQuotationHandlers(
     service,
     (() => (_q: unknown, _r: unknown, next: () => void) => next()) as never,
   ) as unknown as { create: unknown[] };
-  await run(handlers.create, { customerName: 'A', quotationDate: '2001-01-01' });
-  assert.equal(calls.create?.quotationDate, dubaiToday());
-  await run(handlers.create, { customerName: 'B' });
-  assert.equal(calls.create?.quotationDate, dubaiToday());
+  const statuses: number[] = [];
+  const last = handlers.create[handlers.create.length - 1] as (...a: unknown[]) => Promise<void>;
+  const response = {
+    locals: { auth: { profileId: 'p1' } },
+    status(code: number) {
+      statuses.push(code);
+      return this;
+    },
+    type() {
+      return this;
+    },
+    set() {
+      return this;
+    },
+    json() {
+      return this;
+    },
+    send() {
+      return this;
+    },
+  };
+  await last({ body: { customerName: 'A' }, header: () => undefined }, response, () => {});
+  assert.deepEqual(statuses, [409]);
+  assert.equal(calls.create, undefined);
 });
 
 test('Editing a quotation never changes its date', async () => {

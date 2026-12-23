@@ -502,6 +502,15 @@ export function createServiceJobCardHandlers(
     createFromQuotation: [
       requirePermission('service_job_card.write'),
       async (request, response, next) => {
+        // Closed (modification #423): job cards come first, then the quotation is made from them.
+        problem(
+          response,
+          409,
+          'conflict',
+          'Conflict',
+          'Job cards are no longer created from a quotation. Create the job card first, then make the quotation from it (Quotations > New quotation).',
+        );
+        return;
         try {
           const auth = response.locals.auth as ApplicationAuth;
           response.status(201).json({

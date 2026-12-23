@@ -5205,6 +5205,19 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #423 — Quotations: close the two old routes, stamp the date on job-first quotations
+
+- **Date:** 2026-12-23
+- **Status:** Code complete — pull and restart the API. No migration.
+- **Scope:** API only.
+
+**What changed.**
+- `POST /api/quotations` (a quotation with no job card) and `POST /api/quotations/{id}/job-card` (a job card made from a quotation) now answer 409 with a plain message. The screens no longer used them.
+- A quotation made from ticked job cards gets today's date (Dubai) from the system, never from the screen. (The old route did this; the new route did not, so it is added there.)
+- Tests updated to match.
+
+**Files.** apps/api/src/quotations/routes.ts, apps/api/src/job-cards/routes.ts, apps/api/src/quotation-links/service.ts, tests.
+
 ## Modification #422 — Quotations: impact fixes, smaller controls, scrolling list
 
 - **Date:** 2026-12-23

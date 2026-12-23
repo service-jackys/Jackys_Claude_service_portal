@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 423,
+    "title": "Quotations: close the two old routes, stamp the date on job-first quotations",
+    "area": "General",
+    "date": "2026-12-23",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "API only.",
+    "changes": [
+      "POST /api/quotations (a quotation with no job card) and POST /api/quotations/{id}/job-card (a job card made from a quotation) now answer 409 with a plain message. The screens no longer used them.",
+      "A quotation made from ticked job cards gets today's date (Dubai) from the system, never from the screen. (The old route did this; the new route did not, so it is added there.)",
+      "Tests updated to match."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/api/src/quotations/routes.ts, apps/api/src/job-cards/routes.ts, apps/api/src/quotation-links/service.ts, tests."
+  },
+  {
     "id": 422,
     "title": "Quotations: impact fixes, smaller controls, scrolling list",
     "area": "Portal look & feel",

@@ -161,6 +161,10 @@ export function createQuotationLinkService(pool: Pool) {
         client,
         {
           ...input.quotation,
+          // The quotation date is set by the system (Dubai today), never by the person.
+          quotationDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+            new Date(),
+          ),
           customerName: first.customerName || undefined,
           customerType: first.customerType || undefined,
           b2bBranchSchool: first.b2bBranchSchool || undefined,

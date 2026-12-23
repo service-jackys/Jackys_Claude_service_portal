@@ -218,6 +218,10 @@ test(
         'customer comes from the jobs, not the form',
       );
       assert.equal(Number(created.grandTotal), 299.25);
+      const dubaiToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dubai' }).format(
+        new Date(),
+      );
+      assert.equal(String(created.quotationDate).slice(0, 10), dubaiToday);
       const state = await service.stateFor([created.id]);
       assert.equal(state[created.id].jobs.length, 2);
       assert.ok(state[created.id].jobs.every((j) => j.linkKind === 'new'));
