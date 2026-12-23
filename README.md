@@ -72,7 +72,12 @@ uses the actual values for this machine:
 - API / web UI: **http://localhost:3100**
 - Postgres: host port **5544** (the container's own internal port is still 5432 — only the
   host-side mapping changed, in `docker-compose.yml`)
-- Database name: **jackys_service_portal_nah** — renamed with its own dedicated Docker
+- **Which database is live (23 Dec 2026):** the portal your team uses runs on
+  **`jackys_service_portal_staging`**, in the same Docker container as `jackys_service_portal_nah`
+  (the `nah` one holds only old test rows). Back up and restore **staging**. In the commands
+  further down, replace `jackys_service_portal_nah` with `jackys_service_portal_staging`.
+  Backup: `docker compose exec postgres sh -c "pg_dump -U jackys jackys_service_portal_staging" > backup_staging.sql`
+- Database name (original setup): **jackys_service_portal_nah** — renamed with its own dedicated Docker
   volume so this project never shares a database, volume, or data with anything else
   running on this machine.
 

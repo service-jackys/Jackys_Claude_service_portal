@@ -749,6 +749,8 @@ export const quotationListQuerySchema = z
     quotationStatus: z.enum(quotationStatuses).optional(),
     erpStatus: z.enum(quotationErpStatuses).optional(),
     customerType: customerTypeSchema.optional(),
+    // Old-quotation clean-up (modification #420): whether the quotation has a linked job card.
+    linkState: z.enum(['not-linked', 'linked', 'no-job']).optional(),
     // Quotation month, YYYY-MM.
     month: z
       .string()

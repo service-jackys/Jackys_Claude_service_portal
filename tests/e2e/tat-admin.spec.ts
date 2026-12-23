@@ -95,7 +95,7 @@ test('Admin > Masters > TAT: targets, days not counted and Mark migrated jobs (C
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('#staff-workspace')).toBeVisible();
   await page.locator('#mastersNav').dispatchEvent('click');
-  await page.getByRole('tab', { name: 'TAT' }).click();
+  await page.getByRole('tab', { name: 'TAT', exact: true }).click();
 
   await expect(page.locator('#tatJobAmber')).toHaveValue('5');
   await expect(page.locator('.tm-wd[aria-pressed="true"]')).toHaveText('Sun');

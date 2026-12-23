@@ -98,7 +98,31 @@ test.describe('quotations workspace', () => {
         });
         return;
       }
-      if (url.pathname === '/api/quotations' && request.method() === 'POST') {
+      if (url.pathname === '/api/quotation-links/pick-jobs') {
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            jobs: [
+              {
+                id: '55',
+                jobCardReference: 'JBC-2026-00055',
+                customerName: 'Quotation Customer',
+                customerType: 'B2C',
+                customerContact: '0500000000',
+                modelNo: 'WM100',
+                brand: 'LG',
+                itemDescription: 'Washing machine',
+                jobFinalStatus: 'Customer approval pending',
+                warrantyStatus: 'Out Warranty',
+                openDays: 2,
+                quotationReference: null,
+              },
+            ],
+          }),
+        });
+        return;
+      }
+      if (url.pathname === '/api/quotation-links/create' && request.method() === 'POST') {
         createBody = request.postDataJSON();
         await route.fulfill({
           status: 201,
@@ -122,10 +146,16 @@ test.describe('quotations workspace', () => {
     await expect(page.getByRole('heading', { name: 'Quotations' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'QTN-2026-00001' })).toBeVisible();
 
+    // New quotation starts with the job card pick list (modification #420).
     await page.getByRole('tab', { name: 'New quotation' }).click();
+    const picker = page.getByRole('dialog');
+    await expect(picker).toContainText('Select the job cards to quote');
+    await picker.getByLabel('Tick JBC-2026-00055').check();
+    await picker.getByRole('button', { name: /Continue to quotation/ }).click();
     await expect(page.locator('#quotationCreatePanel')).toBeVisible();
-    await page.locator('#qtcCustomerName').fill('Quotation Customer');
-    await page.locator('#qtcCustomerType').selectOption('B2C');
+    await expect(page.locator('#quotationPickedJobs')).toContainText('JBC-2026-00055');
+    await expect(page.locator('#qtcCustomerName')).toHaveValue('Quotation Customer');
+    await expect(page.locator('#qtcCustomerName')).toHaveAttribute('readonly', '');
     await page.locator('#qtcErpStatus').selectOption('Pending invoice');
     await page
       .locator('#quotationCreatePanel')
@@ -134,9 +164,14 @@ test.describe('quotations workspace', () => {
     // Saving asks for the quotation status first; keep the default (Pending).
     await page.locator('#qStatusOk').click();
 
-    await expect(page.locator('#workspaceMessage')).toHaveText('Quotation QTN-2026-00001 created.');
+    await expect(page.locator('#workspaceMessage')).toHaveText(
+      'Quotation QTN-2026-00001 created. It is linked to the job card.',
+    );
     await expect(page.locator('#quotationDetailHeading')).toHaveText('QTN-2026-00001');
-    expect((createBody as { customerName?: string }).customerName).toBe('Quotation Customer');
+    expect((createBody as { quotation?: { customerName?: string } }).quotation?.customerName).toBe(
+      'Quotation Customer',
+    );
+    expect((createBody as { jobCardIds?: string[] }).jobCardIds).toEqual(['55']);
 
     await page.context().addInitScript(() => {
       window.print = () => {};
@@ -1034,16 +1069,44 @@ test.describe('quotation and inspection forms', () => {
         });
         return;
       }
+      if (url.pathname === '/api/quotation-links/pick-jobs') {
+        await route.fulfill({
+          contentType: 'application/json',
+          body: JSON.stringify({
+            jobs: [
+              {
+                id: '55',
+                jobCardReference: 'JBC-2026-00055',
+                customerName: 'Quotation Customer',
+                customerType: 'B2C',
+                customerContact: '0500000000',
+                modelNo: '',
+                itemDescription: '',
+                jobFinalStatus: 'Customer approval pending',
+                warrantyStatus: 'Out Warranty',
+                openDays: 2,
+                quotationReference: null,
+              },
+            ],
+          }),
+        });
+        return;
+      }
       await route.continue();
     });
     await signIn(page, 'sales@jackys.com');
 
     await page.locator('#quotationsNav').dispatchEvent('click');
     await page.getByRole('tab', { name: 'New quotation' }).click();
+    const picker = page.getByRole('dialog');
+    await picker.getByLabel('Tick JBC-2026-00055').check();
+    await picker.getByRole('button', { name: /Continue to quotation/ }).click();
     await page.locator('#qtcProjectName').fill('GEMS');
     await expect(page.locator('#qtcProjectList option')).toHaveCount(2);
-    await page.locator('#qtcAddUnitButton').click();
+    // The ticked job card brings its own unit; Add unit adds a second one.
     await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(1);
+    await page.locator('#qtcAddUnitButton').click();
+    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(2);
     const unit = page.locator('#qtcUnits .q-unit').first();
     await unit.locator('[data-ufield="partNo"]').fill('VG352');
     await expect(page.locator('#qUnitCodes option')).toHaveCount(1);

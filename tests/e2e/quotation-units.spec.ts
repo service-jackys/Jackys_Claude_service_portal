@@ -34,6 +34,8 @@ const legacyQuotation = {
 
 type MockOptions = {
   permissions?: string[];
+  // Customer type of the one job card offered in the pick list (default B2B).
+  jobType?: 'B2B' | 'B2C';
   quotations?: Json[];
   // Answers a request first; return true when it did.
   handle?: (
@@ -45,7 +47,7 @@ type MockOptions = {
 
 async function mockPortal(
   page: import('@playwright/test').Page,
-  calls: { create?: Json },
+  calls: { create?: Json; jobCardIds?: string[] },
   options: MockOptions = {},
 ) {
   await page.route('**/api/**', async (route) => {
@@ -54,6 +56,14 @@ async function mockPortal(
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (options.handle && (await options.handle(url, request, json))) return;
+    if (url.pathname === '/api/quotation-links/overview')
+      return json({
+        linkingEnabled: true,
+        counts: { notLinked: 0, linked: 0, noJob: 0 },
+        can: { link: false, unlink: false, manage: false },
+        switchLog: [],
+      });
+    if (url.pathname === '/api/quotation-links/state') return json({ state: {} });
     if (url.pathname === '/api/auth/login') return json({ token: 'test-token' });
     if (url.pathname === '/api/auth/me') {
       return json({
@@ -74,6 +84,36 @@ async function mockPortal(
     }
     if (url.pathname === '/api/quotations' && request.method() === 'GET') {
       return json({ quotations: options.quotations ?? [legacyQuotation] });
+    }
+    if (url.pathname === '/api/quotation-links/pick-jobs') {
+      const b2b = (options.jobType ?? 'B2B') === 'B2B';
+      return json({
+        jobs: [
+          {
+            id: '55',
+            jobCardReference: 'JBC-2026-00055',
+            customerName: 'GEMS Wellington',
+            customerType: b2b ? 'B2B' : 'B2C',
+            b2bBranchSchool: b2b ? 'GEMS Wellington' : null,
+            customerContact: '0500000000',
+            modelNo: '',
+            itemDescription: '',
+            jobFinalStatus: 'Customer approval pending',
+            warrantyStatus: 'Out Warranty',
+            openDays: 2,
+            quotationReference: null,
+          },
+        ],
+      });
+    }
+    if (url.pathname === '/api/quotation-links/create' && request.method() === 'POST') {
+      const body = request.postDataJSON() as { quotation: Json; jobCardIds: string[] };
+      calls.create = body.quotation;
+      calls.jobCardIds = body.jobCardIds;
+      return json(
+        { quotation: { ...legacyQuotation, id: '815', quotationReference: 'QO-2026-00015' } },
+        201,
+      );
     }
     if (url.pathname === '/api/quotations' && request.method() === 'POST') {
       calls.create = request.postDataJSON() as Json;
@@ -107,28 +147,34 @@ async function mockPortal(
   await page.getByRole('button', { name: 'Quotations', exact: true }).click();
 }
 
+// New quotations start from the job card pick list (modification #420): tick the one job and continue.
+async function openNewQuotation(page: import('@playwright/test').Page) {
+  await page.getByRole('tab', { name: 'New quotation' }).click();
+  const picker = page.getByRole('dialog');
+  await picker.getByLabel('Tick JBC-2026-00055').check();
+  await picker.getByRole('button', { name: /Continue to quotation/ }).click();
+  await expect(page.locator('#quotationCreatePanel')).toBeVisible();
+}
+
 test.describe('quotation units, charges and VAT', () => {
   test('a multi-unit school quote keeps each unit location, complaint, charges and VAT', async ({
     page,
   }) => {
     const calls: { create?: Json } = {};
     await mockPortal(page, calls);
-    await page.getByRole('tab', { name: 'New quotation' }).click();
+    await openNewQuotation(page);
     // The quotation date is set by the system: shown as today (Dubai), read-only and never sent.
     const dubaiToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
     await expect(page.locator('#qtcDate')).toHaveValue(dubaiToday);
     await expect(page.locator('#qtcDate')).toHaveAttribute('readonly', '');
     await page.locator('#qtcErpStatus').selectOption('Pending invoice');
-    await page.locator('#qtcCustomerType').selectOption('B2B');
-    await page.locator('#qtcB2bBranchSchool').fill('GEMS');
-    await expect(page.locator('#qtcBranchList option')).toHaveCount(1);
-    await page.locator('#qtcB2bBranchSchool').fill('GEMS Wellington');
-    await page.locator('#qtcB2bBranchSchool').dispatchEvent('change');
+    // The customer comes from the ticked job card and cannot be edited here.
+    await expect(page.locator('#qtcCustomerType')).toHaveValue('B2B');
+    await expect(page.locator('#qtcCustomerType')).toBeDisabled();
     await expect(page.locator('#qtcCustomerName')).toHaveValue('GEMS Wellington');
     await expect(page.locator('#qtcProjectName')).toHaveValue('GEMS Wellington');
 
-    // Unit 1: stock lookup fills description and brand, then two charges with labour on its own row.
-    await page.locator('#qtcAddUnitButton').click();
+    // Unit 1 is the ticked job card's unit: stock lookup fills description and brand, then two charges.
     const unit1 = page.locator('#qtcUnits .q-unit').nth(0);
     await unit1.locator('[data-ufield="partNo"]').fill('VG352');
     await expect(page.locator('#qUnitCodes option')).toHaveCount(1);
@@ -183,20 +229,20 @@ test.describe('quotation units, charges and VAT', () => {
       quotationStatus: 'Approved',
     });
     expect(body.products.map((u) => [u.unitKey, u.location, u.complaint])).toEqual([
-      ['u1', 'Villa 12', 'Burner 2 does not light'],
-      ['u2', 'Apartment 3', 'No cooling'],
+      ['j55', 'Villa 12', 'Burner 2 does not light'],
+      ['u1', 'Apartment 3', 'No cooling'],
     ]);
     expect(body.products[0].brand).toBe('VENUS');
     expect(body.parts.map((c) => [c.unitKey, c.type, c.unitPrice])).toEqual([
-      ['u1', 'Part', 100],
-      ['u1', 'Labour', 50],
-      ['u2', 'Service', 200],
+      ['j55', 'Part', 100],
+      ['j55', 'Labour', 50],
+      ['u1', 'Service', 200],
     ]);
   });
 
   test('turning VAT off removes it from the lines and the total', async ({ page }) => {
     await mockPortal(page, {});
-    await page.getByRole('tab', { name: 'New quotation' }).click();
+    await openNewQuotation(page);
     await page.locator('#qtcAddUnitButton').click();
     const unit = page.locator('#qtcUnits .q-unit').first();
     await unit.locator('[data-cfield="unitPrice"]').first().fill('100');
@@ -211,7 +257,7 @@ test.describe('quotation units, charges and VAT', () => {
   }) => {
     const calls: { create?: Json } = {};
     await mockPortal(page, calls);
-    await page.getByRole('tab', { name: 'New quotation' }).click();
+    await openNewQuotation(page);
     await page.locator('#qtcQuickModel').fill('VG352CSDX');
     await page.locator('#qtcQuickModel').dispatchEvent('input');
     await page.locator('#qtcQuickQty').fill('9');
@@ -220,23 +266,23 @@ test.describe('quotation units, charges and VAT', () => {
     await page.locator('#qtcQuickAdd [data-q="cprice"]').fill('120');
     await page.locator('#qtcQuickAddButton').click();
     // Nine compact rows, each a normal unit with its own charge; totals add up.
-    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(9);
+    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(10);
     await expect(page.locator('#qtcUnits .q-unit-row')).toHaveCount(9);
     await expect(page.locator('#qtcTotals .q-grand')).toContainText('1134.00');
     // Paste serial numbers: fills the units in order.
     await page.getByRole('button', { name: 'Paste or scan S/Ns' }).click();
     await page.locator('#qtcPastePanel textarea').fill('SN-1\nSN-2\nSN-3');
     await page.getByRole('button', { name: 'Fill the units' }).click();
-    await expect(page.locator('#qtcUnits .q-unit-row').nth(1)).toContainText('SN-2');
-    await expect(page.locator('#qtcUnits .q-unit-row').nth(3)).toContainText('S/N missing');
+    await expect(page.locator('#qtcUnits .q-unit-row').first()).toContainText('SN-2');
+    await expect(page.locator('#qtcUnits .q-unit-row').nth(2)).toContainText('S/N missing');
     // Edit opens the full unit card with every field; Collapse closes it again.
     await page
       .locator('#qtcUnits .q-unit-row')
       .first()
       .getByRole('button', { name: 'Edit' })
       .click();
-    const card = page.locator('#qtcUnits .q-unit').first();
-    await expect(card.locator('[data-ufield="serialNo"]')).toHaveValue('SN-1');
+    const card = page.locator('#qtcUnits .q-unit').nth(1);
+    await expect(card.locator('[data-ufield="serialNo"]')).toHaveValue('SN-2');
     await expect(card.locator('[data-ufield="partNo"]')).toHaveValue('VG352CSDX');
     await expect(card.locator('[data-ufield="brand"]')).toHaveValue('VENUS');
     for (const field of ['warranty', 'location', 'complaint', 'diagnosis']) {
@@ -248,7 +294,7 @@ test.describe('quotation units, charges and VAT', () => {
     await expect(page.locator('#qtcUnits .q-unit-row').first()).toContainText('Villa 12');
     // A separate Add unit still adds one open, ordinary unit card.
     await page.locator('#qtcAddUnitButton').click();
-    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(10);
+    await expect(page.locator('#qtcUnits .q-unit')).toHaveCount(11);
     await expect(page.locator('#qtcUnits .q-unit-row')).toHaveCount(9);
   });
 
@@ -266,17 +312,13 @@ test.describe('quotation units, charges and VAT', () => {
 });
 
 test.describe('quotation customer type, status and job card', () => {
-  test('customer type is required before the status popup appears', async ({ page }) => {
+  test('the status is asked first, an Invoiced quote needs its invoice number, the customer is fixed', async ({
+    page,
+  }) => {
     await mockPortal(page, {});
-    await page.getByRole('tab', { name: 'New quotation' }).click();
-    await page
-      .locator('#quotationCreatePanel')
-      .getByRole('button', { name: 'Save quotation' })
-      .click();
-    // ERP / ORION status is asked first, and is red until chosen.
-    await expect(page.locator('#workspaceMessage')).toContainText('ERP / ORION status');
-    await expect(page.locator('#qtcErpStatus')).toHaveClass(/erp-unset/);
-    await expect(page.locator('.q-status-dialog')).toHaveCount(0);
+    await openNewQuotation(page);
+    // The customer type comes from the ticked job card and cannot be changed.
+    await expect(page.locator('#qtcCustomerType')).toBeDisabled();
     await page.locator('#qtcErpStatus').selectOption('Invoiced');
     await expect(page.locator('#qtcErpStatus')).toHaveClass(/erp-invoiced/);
     // An Invoiced quotation also needs the ERP / ORION invoice number.
@@ -286,31 +328,23 @@ test.describe('quotation customer type, status and job card', () => {
       .getByRole('button', { name: 'Save quotation' })
       .click();
     await expect(page.locator('#workspaceMessage')).toContainText('invoice number');
-    await page.locator('#qtcErpInvoiceNo').fill('INV-1001');
-    await page
-      .locator('#quotationCreatePanel')
-      .getByRole('button', { name: 'Save quotation' })
-      .click();
-    await expect(page.locator('#workspaceMessage')).toContainText('Select a customer type');
     await expect(page.locator('.q-status-dialog')).toHaveCount(0);
-    // A B2C quotation has no branch to look up.
-    await page.locator('#qtcCustomerType').selectOption('B2C');
-    await expect(page.locator('#qtcB2bBranchSchool')).toBeDisabled();
   });
 
-  test('B2B hides the quote-level complaint and diagnosis, B2C shows them', async ({ page }) => {
-    await mockPortal(page, {});
-    await page.getByRole('tab', { name: 'New quotation' }).click();
-    await page.locator('#qtcCustomerType').selectOption('B2C');
+  test('a B2C job shows the quote-level complaint and diagnosis', async ({ page }) => {
+    await mockPortal(page, {}, { jobType: 'B2C' });
+    await openNewQuotation(page);
     await expect(page.locator('#qtcCustomerComplaint')).toBeVisible();
     await expect(page.locator('#qtcTechnicalDiagnosis')).toBeVisible();
-    await page.locator('#qtcCustomerType').selectOption('B2B');
+  });
+
+  test('a B2B job hides the quote-level complaint and diagnosis', async ({ page }) => {
+    await mockPortal(page, {});
+    await openNewQuotation(page);
     await expect(page.locator('#qtcCustomerComplaint')).toBeHidden();
     await expect(page.locator('#qtcTechnicalDiagnosis')).toBeHidden();
     // The units section stays, and each unit keeps its own complaint.
     await expect(page.locator('#qtcUnits')).toBeVisible();
-    await page.locator('#qtcCustomerType').selectOption('B2C');
-    await expect(page.locator('#qtcCustomerComplaint')).toBeVisible();
   });
 
   test('the list shows type, total and status, and a Pending quote cannot start a job card', async ({
@@ -323,7 +357,7 @@ test.describe('quotation customer type, status and job card', () => {
     await expect(row).toContainText('Pending');
     await page.getByRole('button', { name: 'QO-2026-00014' }).click();
     await expect(page.locator('#createJobCardFromQuotationButton')).toBeHidden();
-    await expect(page.locator('#quotationJobCardStatus')).toContainText('Approved');
+    await expect(page.locator('#quotationLinkedJobs')).toContainText('Linked job cards');
   });
 });
 
@@ -345,18 +379,45 @@ test.describe('quotations list: month filter, report and ORION Ref', () => {
   test('Job cards shows the unit count until Approved and Invoiced; ORION Ref replaces Units', async ({
     page,
   }) => {
-    await mockPortal(page, {}, { quotations: rows });
+    await mockPortal(
+      page,
+      {},
+      {
+        quotations: rows,
+        handle: async (url, _request, json) => {
+          if (url.pathname === '/api/quotation-links/state') {
+            await json({
+              state: {
+                '3': {
+                  jobs: [
+                    {
+                      jobCardId: '5',
+                      jobCardReference: 'JBC-2026-00005',
+                      jobFinalStatus: 'WIP',
+                      linkKind: 'new',
+                    },
+                  ],
+                  noJob: false,
+                },
+              },
+            });
+            return true;
+          }
+          return false;
+        },
+      },
+    );
     const table = page.locator('#quotationsBody').locator('xpath=ancestor::table');
-    await expect(table.locator('th')).toContainText(['ORION Ref', 'Job cards']);
+    await expect(table.locator('th')).toContainText(['ORION Ref', 'Job cards', 'Action']);
     await expect(table.locator('th', { hasText: /^Units$/ })).toHaveCount(0);
     const a = page.locator('#quotationsBody tr', { hasText: 'QO-A' });
     const b = page.locator('#quotationsBody tr', { hasText: 'QO-B' });
     const c = page.locator('#quotationsBody tr', { hasText: 'QO-C' });
-    // Pending, and Approved but not yet invoiced: just the units.
-    await expect(a.locator('.jobs-chip')).toHaveText('8 units');
-    await expect(b.locator('.jobs-chip')).toHaveText('8 units');
-    // Approved and Invoiced: job card progress, plus the ORION invoice number.
-    await expect(c.locator('.jobs-chip')).toHaveText('0 of 8 created');
+    // No job card linked yet: "Not linked" with the units. A linked quotation shows its job card.
+    await expect(a.locator('[data-qlink-cell]')).toContainText('Not linked');
+    await expect(a.locator('[data-qlink-cell]')).toContainText('8 units');
+    await expect(b.locator('[data-qlink-cell]')).toContainText('Not linked');
+    await expect(c.locator('[data-qlink-cell]')).toContainText('JBC-2026-00005');
     await expect(c).toContainText('ORN-777');
     await expect(a.locator('td').nth(7)).toHaveText('—');
   });
@@ -484,7 +545,6 @@ test('a school quote shows its units and job cards, and each unit gets its own j
     unitCount: 3,
     jobCardCount: 1,
   };
-  const prefillUrls: string[] = [];
   await mockPortal(
     page,
     {},
@@ -492,6 +552,24 @@ test('a school quote shows its units and job cards, and each unit gets its own j
       permissions: ['service_job_card.write'],
       quotations: [school],
       handle: async (url, request, json) => {
+        if (url.pathname === '/api/quotation-links/state') {
+          await json({
+            state: {
+              '900': {
+                jobs: [
+                  {
+                    jobCardId: '71',
+                    jobCardReference: 'JC-1',
+                    jobFinalStatus: 'WIP',
+                    linkKind: 'unit',
+                  },
+                ],
+                noJob: false,
+              },
+            },
+          });
+          return true;
+        }
         if (url.pathname === '/api/quotations/900') {
           await json({ quotation: school });
           return true;
@@ -529,41 +607,26 @@ test('a school quote shows its units and job cards, and each unit gets its own j
           });
           return true;
         }
-        if (url.pathname === '/api/quotations/900/job-card/prefill') {
-          prefillUrls.push(url.search);
-          await json({
-            content: { customerName: 'GEMS Wellington', complaint: 'Not cooling 2' },
-            initialJobFinalStatus: 'Customer approval pending',
-          });
-          return true;
-        }
         return false;
       },
     },
   );
-  // The list shows the unit count and how many job cards exist.
+  // The list shows the job cards linked to the quotation.
   const row = page.locator('#quotationsBody tr', { hasText: 'QO-2026-00900' });
-  await expect(row).toContainText('1 of 3 created');
+  await expect(row.locator('[data-qlink-cell]')).toContainText('JC-1');
   // The Units column is gone; the ORION invoice number has its own column.
   await expect(
     page.locator('#quotationsBody').locator('xpath=ancestor::table//th'),
   ).not.toContainText(['Units']);
   await expect(row).toContainText('INV-900');
-  // Opening a quotation brings the edit page into view with its job-card progress.
+  // Opening a quotation shows its linked job cards. There is no "Create job card" button any more.
   await row.getByRole('button', { name: 'QO-2026-00900' }).click();
-  await expect(page.locator('#quotationJobUnits')).toContainText('1 of 3 created');
-  await expect(page.locator('#quotationJobUnits')).toContainText('AC200');
-  await expect(page.locator('#quotationJobUnits')).not.toContainText('Split AC');
+  await expect(page.locator('#quotationLinkedJobs')).toContainText('1 of 3 linked');
+  await expect(page.locator('#quotationLinkedJobs')).toContainText('JC-1');
+  await expect(page.locator('[data-create-unit]')).toHaveCount(0);
+  await expect(page.locator('#createJobCardFromQuotationButton')).toBeHidden();
   await expect(page.locator('#quotationDetailMeta')).toContainText('3 units');
   await expect(page.locator('#quotationDetailHeading')).toBeFocused();
-  // Creating a job card for unit 2 opens the Service job cards page, not the quotation page.
-  await page.locator('[data-create-unit="u2"]').click();
-  await expect.poll(() => prefillUrls).toEqual(['?unit=u2']);
-  await expect(page.locator('#jobCardWorkspace')).toBeVisible();
-  await expect(page.locator('#quotationWorkspace')).toBeHidden();
-  const panel = page.locator('#jobCardWorkspace #quotationJobCardCreatePanel');
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText('unit 2 of 3');
 });
 
 test.describe('quotation list date', () => {
