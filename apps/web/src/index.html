@@ -13711,6 +13711,40 @@
       .jc-scroll .job-card-table tbody tr:hover td {
         background: #f7fbff;
       }
+      /* Quotations list scrolls inside its own panel like the job card list: header and the
+         reference column stay in view. */
+      .jc-scroll .quotation-table {
+        border-collapse: separate;
+        border-spacing: 0;
+        min-width: 1280px;
+      }
+      .jc-scroll .quotation-table th,
+      .jc-scroll .quotation-table td {
+        padding-left: 0.55rem;
+        padding-right: 0.55rem;
+      }
+      .jc-scroll .quotation-table th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        background: #f6f9fc;
+      }
+      .jc-scroll .quotation-table td {
+        background: var(--surface, #fff);
+      }
+      .jc-scroll .quotation-table tbody tr:hover td {
+        background: #f7fbff;
+      }
+      .jc-scroll .quotation-table th:first-child,
+      .jc-scroll .quotation-table td:first-child {
+        position: sticky;
+        left: 0;
+        z-index: 2;
+        box-shadow: 1px 0 0 var(--line);
+      }
+      .jc-scroll .quotation-table th:first-child {
+        z-index: 4;
+      }
       .jc-scroll .job-card-table .jc-sel {
         width: 2.6rem;
         min-width: 2.6rem;
@@ -23352,8 +23386,12 @@
                     New quotation
                   </button>
                 </div>
-                <div class="table-wrap list-table-wrap">
-                  <table>
+                <div
+                  class="table-wrap list-table-wrap jc-scroll"
+                  tabindex="0"
+                  aria-label="Quotations list"
+                >
+                  <table class="quotation-table">
                     <caption class="visually-hidden">
                       Quotations
                     </caption>

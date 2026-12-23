@@ -31,7 +31,7 @@
 .ql-num{width:28px;height:28px;border-radius:50%;background:#eef2f7;display:flex;align-items:center;justify-content:center;font-weight:700}
 .ql-foot{padding:14px 20px;border-top:1px solid #e3e9f1;font-size:11.5px;color:#44546a}
 .ql-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
-.ql-actions .ql-btn{white-space:nowrap}
+.ql-actions .ql-btn{white-space:nowrap;font-size:11.5px;padding:3px 8px;border-radius:6px}
 .ql-back{position:fixed;inset:0;background:rgba(8,26,48,.45);z-index:1200}
 .ql-modal{position:fixed;z-index:1201;top:50%;left:50%;transform:translate(-50%,-50%);width:min(1000px,94vw);max-height:92vh;overflow-y:auto;background:#fff;border-radius:14px;border:1px solid #d6dfeb;padding:18px;box-sizing:border-box;box-shadow:0 12px 40px rgba(15,39,68,.18);color:#0f2744}
 .ql-modal h2{margin:4px 0 0;font-size:18px;font-weight:700}
