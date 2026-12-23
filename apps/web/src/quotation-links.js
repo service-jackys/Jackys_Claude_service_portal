@@ -62,6 +62,19 @@
 .ql-log-t{padding:14px 16px;font-size:16px;font-weight:700}
 .ql-lg{display:grid;grid-template-columns:180px 180px 1fr;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #e3e9f1;font-size:14px}
 .ql-lg.ql-lbl{background:#f4f7fb}
+.ql-pwrap{overflow-x:auto}
+.ql-prow{display:grid;grid-template-columns:36px 150px minmax(180px,1.6fr) 70px minmax(120px,1.1fr) minmax(190px,1.1fr) 110px 70px;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #e3e9f1;font-size:14px;min-width:980px}
+.ql-prow.ql-head{border-top:0;background:#f4f7fb}
+.ql-prow.ql-off{background:#f6f8fb;color:#5b6b80}
+.ql-prow.ql-on{background:#f1edfc}
+.ql-prow input{width:18px;height:18px;accent-color:#5b3fc4}
+.ql-prow i{font-size:12px}
+.ql-picked .ql-jr{grid-template-columns:150px 1fr 190px 110px 90px}
+.ql-ro{background:#f4f7fb !important}
+.jc-sec[hidden]{display:none !important}
+.ql-kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ql-kv{display:flex;flex-direction:column;gap:4px;font-size:14px}
+@media (max-width:760px){.ql-kvs{grid-template-columns:1fr}}
 @media (max-width:760px){.ql-jr,.ql-mr,.ql-lg{grid-template-columns:1fr}.ql-bar,.ql-sw,.ql-mfoot{flex-direction:column;align-items:flex-start}}
 `;
 
@@ -112,7 +125,8 @@
 
     async function loadOverview() {
       try {
-        st.overview = await api('/api/quotation-links/overview');
+        const data = await api('/api/quotation-links/overview');
+        st.overview = data && data.counts ? data : null;
       } catch {
         st.overview = null;
       }
@@ -124,7 +138,7 @@
       const host = document.getElementById('quotationLinkBar');
       if (!host) return;
       const ov = await loadOverview();
-      if (!ov) {
+      if (!ov || !ov.counts) {
         host.innerHTML = '';
         return;
       }
@@ -454,6 +468,221 @@
       });
     }
 
+    // Board 1: pick the job cards to quote (step 1 of 2).
+    function customerKey(j) {
+      return (
+        (j.customerName || '').trim().toLowerCase() +
+        '|' +
+        (j.customerType || '').trim().toLowerCase()
+      );
+    }
+    function whyNot(j) {
+      if (j.quotationReference) return 'Already has quotation ' + j.quotationReference;
+      if (j.warrantyStatus !== 'Out Warranty')
+        return 'In Warranty. Change it to Out Warranty on the job card first.';
+      if (j.jobFinalStatus !== 'Customer approval pending')
+        return 'Status is ' + j.jobFinalStatus + '. Set it to Customer approval pending first.';
+      return '';
+    }
+    async function openPicker(options) {
+      const mount = modalHost();
+      mount.innerHTML =
+        '<div class="ql-back" data-ql-close></div><div class="ql-modal" style="width:min(1160px,96vw)" role="dialog" aria-modal="true" aria-labelledby="qlPickTitle"><p>Loading&hellip;</p></div>';
+      const modal = mount.querySelector('.ql-modal');
+      const cancel = () => {
+        closeModal();
+        if (options.onCancel) options.onCancel();
+      };
+      mount.querySelector('[data-ql-close]').addEventListener('click', cancel);
+      let jobs = [];
+      let ticked = new Set((options.preselect || []).map(String));
+      let tab = 'ready';
+      let search = '';
+      const load = async () => {
+        try {
+          jobs =
+            (await api('/api/quotation-links/pick-jobs?search=' + encodeURIComponent(search)))
+              .jobs || [];
+        } catch (error) {
+          modal.innerHTML =
+            '<p>' +
+            esc(error.message || 'Could not load the job cards.') +
+            '</p><button class="ql-btn" type="button" data-ql-x>Close</button>';
+          modal.querySelector('[data-ql-x]').addEventListener('click', cancel);
+          return false;
+        }
+        return true;
+      };
+      const paint = () => {
+        const ready = (j) => !whyNot(j);
+        const tickedJobs = jobs.filter((j) => ticked.has(j.id) && ready(j));
+        const key = tickedJobs.length ? customerKey(tickedJobs[0]) : '';
+        const shown = jobs.filter((j) =>
+          tab === 'ready' ? ready(j) : tab === 'not' ? !ready(j) : true,
+        );
+        const nReady = jobs.filter(ready).length;
+        const row = (j) => {
+          let reason = whyNot(j);
+          if (!reason && key && customerKey(j) !== key)
+            reason = 'Different customer from the ticked jobs';
+          const on = ticked.has(j.id) && !whyNot(j);
+          return (
+            '<div class="ql-prow' +
+            (on ? ' ql-on' : reason ? ' ql-off' : '') +
+            '"><input type="checkbox" data-ql-tick="' +
+            esc(j.id) +
+            '"' +
+            (on ? ' checked' : '') +
+            (reason ? ' disabled' : '') +
+            ' aria-label="' +
+            (reason
+              ? esc(j.jobCardReference) + ' cannot be ticked'
+              : 'Tick ' + esc(j.jobCardReference)) +
+            '"><b>' +
+            esc(j.jobCardReference) +
+            '</b><span>' +
+            esc(j.customerName || '') +
+            (reason ? '<br><i>' + esc(reason) + '</i>' : '') +
+            '</span><span>' +
+            (j.customerType ? chip(j.customerType, j.customerType === 'B2B' ? 'b' : 'g') : '') +
+            '</span><span>' +
+            esc([j.modelNo, j.brand].filter(Boolean).join(' · ') || j.itemDescription || '') +
+            '</span><span>' +
+            chip(j.jobFinalStatus, j.jobFinalStatus === 'Customer approval pending' ? 'a' : 'n') +
+            '</span><span>' +
+            chip(j.warrantyStatus || '', j.warrantyStatus === 'Out Warranty' ? 'a' : 'g') +
+            '</span><span>' +
+            j.openDays +
+            (j.openDays === 1 ? ' day' : ' days') +
+            '</span></div>'
+          );
+        };
+        const tab_ = (k, label, n) =>
+          '<button class="ql-btn' +
+          (tab === k ? ' ql-on' : '') +
+          '" type="button" style="padding:8px 14px" data-ql-tab="' +
+          k +
+          '" aria-pressed="' +
+          (tab === k) +
+          '">' +
+          label +
+          ' (' +
+          n +
+          ')</button>';
+        modal.innerHTML =
+          '<div class="ql-mhead"><div><div class="ql-lbl">New quotation &middot; Step 1 of 2</div><h2 id="qlPickTitle">Select the job cards to quote</h2></div><button class="ql-btn" type="button" data-ql-x>Close</button></div>' +
+          '<div class="ql-info" style="margin-top:16px">A quotation is raised only from jobs in Customer approval pending. If a unit needs a quotation, first set its job status to Customer approval pending. Tick one job, or several jobs of the same customer for one combined quotation. Only Out Warranty jobs can be ticked.</div>' +
+          '<div style="margin-top:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input class="ql-in" style="width:380px;max-width:100%" data-ql-search placeholder="Search job no., customer, phone or model" value="' +
+          esc(search) +
+          '" aria-label="Search job cards">' +
+          tab_('ready', 'Ready to quote', nReady) +
+          tab_('not', 'Not ready', jobs.length - nReady) +
+          tab_('all', 'All open', jobs.length) +
+          '</div>' +
+          '<div class="ql-list ql-pwrap" style="margin-top:16px"><div class="ql-prow ql-head ql-lbl"><span></span><span>Job card</span><span>Customer</span><span>Type</span><span>Unit</span><span>Status</span><span>Warranty</span><span>Open</span></div>' +
+          (shown.length
+            ? shown.map(row).join('')
+            : '<div class="ql-prow" style="grid-template-columns:1fr">No job cards here. Check the Not ready tab, or search again.</div>') +
+          '</div><div class="ql-mfoot"><div style="font-size:14px">' +
+          (tickedJobs.length
+            ? '<b>' +
+              tickedJobs.length +
+              (tickedJobs.length === 1 ? ' job' : ' jobs') +
+              ' ticked</b> &middot; ' +
+              esc(tickedJobs[0].customerName || '') +
+              ' &middot; ' +
+              esc(tickedJobs[0].customerType || '') +
+              ' &middot; Out Warranty ' +
+              chip('Same customer, type and warranty', 'g')
+            : 'No job ticked yet.') +
+          '</div><div style="display:flex;gap:10px"><button class="ql-btn" type="button" data-ql-x2>Cancel</button><button class="ql-btn ql-pri" type="button" data-ql-go' +
+          (tickedJobs.length ? '' : ' disabled') +
+          '>Continue to quotation &rarr;</button></div></div>';
+        modal
+          .querySelectorAll('[data-ql-x],[data-ql-x2]')
+          .forEach((b) => b.addEventListener('click', cancel));
+        modal.querySelectorAll('[data-ql-tab]').forEach((b) =>
+          b.addEventListener('click', () => {
+            tab = b.dataset.qlTab;
+            paint();
+          }),
+        );
+        modal.querySelectorAll('[data-ql-tick]').forEach((b) =>
+          b.addEventListener('change', () => {
+            if (b.checked) ticked.add(b.dataset.qlTick);
+            else ticked.delete(b.dataset.qlTick);
+            paint();
+          }),
+        );
+        const box = modal.querySelector('[data-ql-search]');
+        box.addEventListener('keydown', async (event) => {
+          if (event.key !== 'Enter') return;
+          search = box.value.trim();
+          if (await load()) {
+            paint();
+            modal.querySelector('[data-ql-search]').focus();
+          }
+        });
+        modal.querySelector('[data-ql-go]').addEventListener('click', () => {
+          closeModal();
+          options.onContinue(tickedJobs);
+        });
+      };
+      if (await load()) {
+        if (ticked.size && !jobs.some((j) => ticked.has(j.id))) {
+          // The job asked for is not in the open list (for example a closed job): show it as not ready.
+          tab = 'all';
+        }
+        paint();
+      }
+    }
+
+    // Board 2 (top): the job cards on the quotation being made, with Remove and Change job cards.
+    function renderPicked(host, picked, handlers) {
+      if (!host) return;
+      if (!picked.length) {
+        host.innerHTML = '';
+        host.hidden = true;
+        return;
+      }
+      host.hidden = false;
+      host.className = 'ql-picked';
+      host.innerHTML =
+        '<div class="ql-card" style="margin-bottom:12px"><div class="ql-lhead"><div><div class="ql-lbl">Step 2 of 2 &middot; Linked job cards</div><h3>' +
+        picked.length +
+        (picked.length === 1 ? ' job card' : ' job cards') +
+        ' on this quotation</h3></div>' +
+        '<button class="ql-btn" type="button" data-ql-change>&larr; Change job cards</button></div>' +
+        '<div class="ql-jr ql-lbl" style="background:#f4f7fb"><span>Job card</span><span>Unit</span><span>Status</span><span>Warranty</span><span></span></div>' +
+        picked
+          .map(
+            (j) =>
+              '<div class="ql-jr"><b>' +
+              esc(j.jobCardReference) +
+              '</b><span>' +
+              esc(
+                [j.modelNo, j.brand].filter(Boolean).join(' \u00b7 ') || j.itemDescription || '',
+              ) +
+              '</span><span>' +
+              chip(j.jobFinalStatus, 'a') +
+              '</span><span>' +
+              chip(j.warrantyStatus || '', 'a') +
+              '</span><span class="ql-actions">' +
+              (picked.length > 1
+                ? '<button class="ql-btn ql-sm" type="button" data-ql-remove="' +
+                  esc(j.id) +
+                  '">Remove</button>'
+                : '') +
+              '</span></div>',
+          )
+          .join('') +
+        '<div class="ql-foot">Customer, customer type and warranty come from the job cards and cannot be changed here. Each job card can belong to one quotation only.</div></div>';
+      host.querySelector('[data-ql-change]').addEventListener('click', handlers.onChange);
+      host
+        .querySelectorAll('[data-ql-remove]')
+        .forEach((b) => b.addEventListener('click', () => handlers.onRemove(b.dataset.qlRemove)));
+    }
+
     // ---------------------------------------------------------------- quotation details: linked job cards panel (board 3)
     async function renderPanel(quotation) {
       const host = document.getElementById('quotationLinkedJobs');
@@ -650,6 +879,8 @@
       renderSettings,
       openLinkDialog,
       openUnlinkDialog,
+      openPicker,
+      renderPicked,
     };
   }
 

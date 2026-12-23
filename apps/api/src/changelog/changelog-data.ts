@@ -15,6 +15,26 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 421,
+    "title": "Quotations: job-first (pick list, linked form, 8th job card page) (part 2)",
+    "area": "Job cards",
+    "date": "2026-12-23",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "From now on a quotation is raised from job cards, so the quotation and the job can never drift apart.",
+    "changes": [
+      "New quotation opens a pick list. Only Out Warranty jobs in Customer approval pending can be ticked; other jobs are shown greyed with the reason (Ready to quote / Not ready / All open). Jobs of one customer name and type can be ticked…",
+      "The quotation form keeps its units and charges editor, with a linked-job-cards banner (Remove, Change job cards) and the customer fields locked to the ticked jobs.",
+      "Saving calls POST /api/quotation-links/create (quotation.write): one transaction that checks every job again, creates the quotation, links each job (kind \"new\"), logs each link and writes an audit event.",
+      "A job card with a quotation gets a view-only 8th page with Open quotation and Unlink (if allowed). The top strip also shows Open quotation.",
+      "In Warranty to Out Warranty then opens the pick list with that job ticked.",
+      "Tests: new picker test, integration test for create-from-jobs, older quotation tests updated to go through the pick list; Masters tab selector in the TAT test made exact."
+    ],
+    "needsYou": "pull, npm.cmd run db:migrate (already done if part 1 was merged first), restart the API, hard-refresh. Give the CCE role quotation_link.link only if the CCE should link old quotations.",
+    "migrations": [],
+    "files": "apps/api/src/quotation-links/service.ts and routes.ts, apps/api/src/quotations/service.ts (createQuotationWithClient), apps/web/src/app.js, quotation-links.js, index.html…"
+  },
+  {
     "id": 420,
     "title": "Quotations: link old quotations to job cards, and no \"Create job card\" on a quotation (part 1)",
     "area": "Job cards",

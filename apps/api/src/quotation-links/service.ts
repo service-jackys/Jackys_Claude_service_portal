@@ -19,6 +19,7 @@ import {
 } from '../../../../packages/db/src/quotation-links.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
+import { createQuotationWithClient } from '../quotations/service.js';
 
 // Modification #420: job-first quotations and the old-quotation link clean-up.
 
@@ -41,6 +42,12 @@ export const unlinkSchema = z
   .object({
     jobCardId: z.string().regex(/^\d+$/),
     reason: z.string().trim().min(3, 'Write the reason for unlinking.').max(500),
+  })
+  .strict();
+export const createFromJobsSchema = z
+  .object({
+    quotation: z.record(z.unknown()),
+    jobCardIds: z.array(z.string().regex(/^\d+$/)).min(1, 'Tick at least one job card.').max(50),
   })
   .strict();
 export const switchSchema = z.object({ enabled: z.boolean() }).strict();
@@ -106,6 +113,90 @@ export function createQuotationLinkService(pool: Pool) {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Job-first quotation: create the quotation and link the ticked job cards in one transaction.
+   * Only Customer approval pending + Out Warranty jobs, all of the same customer and type, and no
+   * job that already has a quotation.
+   */
+  async function createFromJobs(
+    auth: ApplicationAuth,
+    input: z.infer<typeof createFromJobsSchema>,
+  ) {
+    const ids = [...new Set(input.jobCardIds)];
+    const quotation = await withTransaction(pool, async (client) => {
+      const jobs = [];
+      for (const id of ids.sort((a, b) => Number(a) - Number(b))) {
+        const job = await findJobForLink(client, id, true);
+        if (!job) throw new QuotationLinkError('not-found', 'A ticked job card was not found.');
+        jobs.push(job);
+      }
+      const norm = (v: string | null) => (v ?? '').trim().toLowerCase();
+      for (const job of jobs) {
+        const ref = job.jobCardReference;
+        if (job.sourceQuotationId || job.linkedQuotationId)
+          throw new QuotationLinkError('conflict', `${ref} already has a quotation.`);
+        if (job.jobFinalStatus !== 'Customer approval pending')
+          throw new QuotationLinkError(
+            'invalid',
+            `${ref}: set the job status to Customer approval pending first.`,
+          );
+        if (job.warrantyStatus !== 'Out Warranty')
+          throw new QuotationLinkError(
+            'invalid',
+            `${ref} is In Warranty. Change it to Out Warranty on the job card first.`,
+          );
+        if (
+          norm(job.customerName) !== norm(jobs[0].customerName) ||
+          norm(job.customerType) !== norm(jobs[0].customerType)
+        )
+          throw new QuotationLinkError(
+            'invalid',
+            'All ticked jobs must be for the same customer and customer type.',
+          );
+      }
+      const first = jobs[0];
+      const created = await createQuotationWithClient(
+        client,
+        {
+          ...input.quotation,
+          customerName: first.customerName || undefined,
+          customerType: first.customerType || undefined,
+          b2bBranchSchool: first.b2bBranchSchool || undefined,
+          warrantyStatus: 'Out Warranty',
+        },
+        auth.profileId,
+      );
+      for (const job of jobs) {
+        await insertQuotationJobLink(client, {
+          jobCardId: job.id,
+          quotationId: created.id,
+          profileId: auth.profileId,
+          kind: 'new',
+          note: null,
+        });
+        await insertLinkLog(client, {
+          profileId: auth.profileId,
+          actorName: actorOf(auth),
+          action: 'link',
+          quotationId: created.id,
+          quotationReference: created.quotationReference,
+          jobCardId: job.id,
+          jobCardReference: job.jobCardReference,
+          note: 'Quotation made from this job card',
+        });
+      }
+      await insertAuditEvent(client, {
+        actorProfileId: auth.profileId,
+        action: 'quotation.created_from_jobs',
+        targetType: 'quotation',
+        targetId: created.id,
+        metadata: { jobCardIds: jobs.map((j) => j.id) },
+      });
+      return created;
+    });
+    return quotation;
   }
 
   /** Link an OLD quotation to a job card that already exists. For the record only: no charge or status change. */
@@ -320,6 +411,7 @@ export function createQuotationLinkService(pool: Pool) {
   return {
     overview,
     stateFor,
+    createFromJobs,
     suggestions,
     pickList,
     linkExisting,

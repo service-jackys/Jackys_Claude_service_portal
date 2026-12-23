@@ -895,7 +895,9 @@
   // Each entry builds the steps for one form instance. instanceId -> { page, host, build, panel }.
   const WF_INSTANCES = {};
   function wfSectionSteps(host, titleOf, rulesFor, limit) {
-    let sections = Array.from(host.querySelectorAll('section.jc-sec'));
+    let sections = Array.from(host.querySelectorAll('section.jc-sec')).filter(
+      (el) => !(el.hasAttribute('data-wf-optional') && el.hidden),
+    );
     if (limit) sections = sections.slice(0, limit);
     return sections.map((el, i) => {
       const title = titleOf ? titleOf(el, i) : el.querySelector('h5')?.textContent.trim();
@@ -2302,6 +2304,14 @@
       </div>
         </div>
       </section>
+      ${
+        prefix === 'jce'
+          ? `<section class="jc-sec" id="jceQuotationSec" data-wf-optional hidden>
+        <header class="ds-head"><h5>Quotation</h5></header>
+        <div class="jc-sec-body"><input type="checkbox" id="jceQuotationSeen" checked tabindex="-1" aria-hidden="true" style="display:none"><div id="jceQuotationView"></div></div>
+      </section>`
+          : ''
+      }
       </div>
       </div>
     `;
@@ -7214,30 +7224,26 @@ ${bodyHtml}
       setMessage('#workspaceMessage', problem);
       return;
     }
+    if (!pendingQuotationJobs.length) {
+      setMessage('#workspaceMessage', 'Choose the job cards to quote first.');
+      openQuotationPicker([]);
+      return;
+    }
     const quotationStatus = await askQuotationStatus('Pending');
     if (!quotationStatus) return;
     setBusy(button, true, 'Saving…');
     try {
-      const result = await apiRequest('/api/quotations', {
+      const result = await apiRequest('/api/quotation-links/create', {
         method: 'POST',
-        body: JSON.stringify({ ...collectQuotationForm('qtc'), quotationStatus }),
+        body: JSON.stringify({
+          quotation: { ...collectQuotationForm('qtc'), quotationStatus },
+          jobCardIds: pendingQuotationJobs.map((job) => job.id),
+        }),
       });
       $('#quotationCreatePanel').hidden = true;
       wfClearDraft('quotation:qtc');
-      let linkNote = '';
-      if (pendingQuotationJobLink) {
-        const jobId = pendingQuotationJobLink;
-        pendingQuotationJobLink = null;
-        try {
-          await apiRequest('/api/job-cards/' + encodeURIComponent(jobId) + '/quotation-link', {
-            method: 'POST',
-            body: JSON.stringify({ quotationId: result.quotation.id }),
-          });
-          linkNote = ' It is linked to the job card.';
-        } catch (linkError) {
-          linkNote = ' It could not be linked to the job card: ' + linkError.message;
-        }
-      }
+      const linkNote = ` It is linked to ${pendingQuotationJobs.length === 1 ? 'the job card' : pendingQuotationJobs.length + ' job cards'}.`;
+      resetQuotationJobFirst();
       await loadQuotations();
       await loadQuotationDetail(result.quotation.id);
       setMessage(
@@ -10409,6 +10415,7 @@ ${bodyHtml}
     $('#jobCardContentFields')
       .querySelectorAll('input, select, textarea, button')
       .forEach((c) => {
+        if (c.closest('#jceQuotationView')) return;
         if (readOnlyMode) {
           if (!c.disabled) {
             c.disabled = true;
@@ -10540,7 +10547,88 @@ ${bodyHtml}
 
 
   // ---- Job card and quotation link (#390) ---------------------------------------------------
-  let pendingQuotationJobLink = null; // job card id waiting for the quotation being created
+  // Job-first quotations (#420): the job cards ticked in the pick list for the quotation being made.
+  let pendingQuotationJobs = [];
+  let quotationFormReady = false;
+
+  function setQuotationCustomerLocked(locked) {
+    ['qtcCustomerName', 'qtcContactNumber', 'qtcB2bBranchSchool'].forEach((id) => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.readOnly = locked;
+      node.classList.toggle('ql-ro', locked);
+    });
+    ['qtcCustomerType', 'qtcWarrantyStatus'].forEach((id) => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.disabled = locked;
+      node.classList.toggle('ql-ro', locked);
+    });
+  }
+
+  function resetQuotationJobFirst() {
+    pendingQuotationJobs = [];
+    quotationFormReady = false;
+    setQuotationCustomerLocked(false);
+    getQuotationLinkUi().renderPicked($('#quotationPickedJobs'), [], {});
+  }
+
+  function openQuotationPicker(preselect) {
+    getQuotationLinkUi().openPicker({
+      preselect,
+      onContinue: (jobs) => startQuotationFromJobs(jobs),
+      onCancel: () => {
+        if (!quotationFormReady) $('#cancelQuotationCreateButton').click();
+      },
+    });
+  }
+
+  function startQuotationFromJobs(jobs) {
+    const keep = quotationFormReady ? collectQuotationForm('qtc') : null;
+    const date = quotationFormReady ? $('#qtcDate').value : '';
+    pendingQuotationJobs = jobs;
+    quotationFormReady = true;
+    setWorkspaceMode('quotations');
+    $('#quotationDetail').hidden = true;
+    $('#createQuotationButton').click();
+    const first = jobs[0];
+    const keys = jobs.map((job) => 'j' + job.id);
+    fillQuotationForm('qtc', {
+      quotationDate: date || new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }),
+      erpStatus: (keep && keep.erpStatus) || 'Pending invoice',
+      customerType: first.customerType || '',
+      b2bBranchSchool: first.b2bBranchSchool || '',
+      customerName: first.customerName || '',
+      projectName: first.b2bBranchSchool || first.customerName || '',
+      contactNumber: first.customerContact || '',
+      technicianName: first.technicianName || '',
+      customerComplaint: jobs.length === 1 ? first.complaint || '' : '',
+      warrantyStatus: 'Out Warranty',
+      labourAmount: keep ? keep.labourAmount || 0 : 0,
+      products: jobs.map((job) => ({
+        unitKey: 'j' + job.id,
+        partNo: job.modelNo || '',
+        description: job.itemDescription || '',
+        brand: job.brand || '',
+        serialNo: job.serialNo || '',
+        warranty: 'Out Warranty',
+        complaint: job.complaint || '',
+      })),
+      parts: keys.flatMap((key) => {
+        const own = keep ? keep.parts.filter((part) => part.unitKey === key) : [];
+        // A unit with no charge yet starts with one empty line, like a unit added by hand.
+        return own.length
+          ? own
+          : [{ unitKey: key, type: 'Part', partNo: '', description: '', qty: 1, unitPrice: 0 }];
+      }),
+    });
+    setQuotationCustomerLocked(true);
+    getQuotationLinkUi().renderPicked($('#quotationPickedJobs'), jobs, {
+      onChange: () => openQuotationPicker(pendingQuotationJobs.map((job) => job.id)),
+      onRemove: (id) =>
+        startQuotationFromJobs(pendingQuotationJobs.filter((job) => job.id !== id)),
+    });
+  }
 
   function openQuotationFromJob(id) {
     if (!id || !hasPermission('quotation.read')) return;
@@ -10576,6 +10664,8 @@ ${bodyHtml}
             ? 'The quotation was rejected. Set the job status to BER or Rejected when you are ready.'
             : 'Waiting for the customer to approve the quotation. The job stays at Customer approval pending.';
       body = `<div class="jq-row">${state || ''}<span class="form-note">${escapeHtml(hint)}</span></div>`;
+      if (info.quotationId && hasPermission('quotation.read'))
+        body += `<button class="button button-outline" type="button" data-jq-quotation="${escapeHtml(info.quotationId)}">Open quotation</button>`;
       if (info.status === 'Approved' && jobCard.jobFinalStatus === 'Customer approval pending' && canWriteJob) {
         body += '<button class="button button-primary" type="button" data-jq-record>Record how the customer approved</button>';
       }
@@ -10606,6 +10696,81 @@ ${bodyHtml}
     box.querySelectorAll('[data-jq-quotation]').forEach((chip) =>
       chip.addEventListener('click', () => openQuotationFromJob(chip.dataset.jqQuotation)),
     );
+  }
+
+  // The eighth page of a job card that has a quotation (#420): view only, with Open quotation and
+  // Unlink for the people allowed to. A job without a quotation keeps its seven pages.
+  async function renderJobQuotationSection(jobCard) {
+    const section = document.getElementById('jceQuotationSec');
+    const view = document.getElementById('jceQuotationView');
+    if (!section || !view) return;
+    const quotationId = jobCard.linkedQuotationId || jobCard.quotationId || '';
+    const show = async (visible) => {
+      if (section.hidden === !visible) return;
+      section.hidden = !visible;
+      jceSig = '';
+      syncJobCardSteps();
+    };
+    if (!quotationId) {
+      view.innerHTML = '';
+      await show(false);
+      return;
+    }
+    let quotation = null;
+    let info = null;
+    try {
+      if (hasPermission('quotation.read'))
+        quotation = (await apiRequest('/api/quotations/' + encodeURIComponent(quotationId))).quotation;
+      info = (await apiRequest('/api/quotation-links/state?ids=' + encodeURIComponent(quotationId))).state?.[quotationId];
+    } catch {
+      /* the page still shows what the job card knows */
+    }
+    if (!currentJobCard || currentJobCard.id !== jobCard.id) return;
+    const chip = (text, tone) => `<span class="ql-chip ql-${tone}">${escapeHtml(text)}</span>`;
+    const jobs = (info && info.jobs) || [];
+    const mine = jobs.find((j) => j.jobCardId === String(jobCard.id));
+    const others = jobs.filter((j) => j.jobCardId !== String(jobCard.id));
+    const ref = (quotation && quotation.quotationReference) || jobCard.linkedQuotationReference || jobCard.quotationReference || '';
+    const status = (quotation && quotation.quotationStatus) || jobCard.linkedQuotationStatus || jobCard.sourceQuotationStatus || '';
+    const unit = quotation
+      ? (quotation.products || []).find((u) => u.unitKey === 'j' + jobCard.id) ||
+        (quotation.products || []).find((u) => (u.partNo || '') === (jobCard.modelNo || ''))
+      : null;
+    const canUnlink = hasPermission('quotation_link.unlink') && mine && mine.linkKind !== 'unit';
+    const kv = (label, value) => `<div class="ql-kv"><span class="ql-lbl">${label}</span>${value}</div>`;
+    view.innerHTML = `<div class="ql-lbl" style="margin-bottom:12px">8 · Quotation (view only)</div>
+      <div class="ql-kvs">
+        ${kv('Quotation', `<b>${escapeHtml(ref)}</b>`)}
+        ${kv('Quotation status', chip(status || 'Pending', status === 'Approved' ? 'g' : status === 'Rejected' ? 'r' : 'n'))}
+        ${quotation ? kv('ERP / ORION', chip(quotation.erpStatus || '', quotation.erpStatus === 'Invoiced' ? 'g' : 'r')) : ''}
+        ${quotation ? kv('Customer', escapeHtml(quotation.customerName || '')) : ''}
+        ${quotation ? kv('Warranty', chip(quotation.warrantyStatus || 'Out Warranty', 'a')) : ''}
+        ${quotation ? kv('Quotation total', `<b>AED ${money(Number(quotation.grandTotal) || 0)}</b>`) : ''}
+      </div>
+      ${
+        unit
+          ? `<div class="ql-card" style="margin-top:16px;overflow:hidden"><div class="ql-jr ql-lbl" style="grid-template-columns:1fr 70px;background:#f4f7fb"><span>This job's line</span><span>Qty</span></div><div class="ql-jr" style="grid-template-columns:1fr 70px"><span>${escapeHtml([unit.partNo, unit.brand].filter(Boolean).join(' · ') || unit.description || '')}${unit.description ? '. ' + escapeHtml(unit.description) : ''}</span><span>${Number(unit.qty) || 1}</span></div></div>`
+          : ''
+      }
+      ${
+        others.length
+          ? `<p class="ql-hint" style="margin-top:14px">Combined quotation: also covers ${others.map((j) => chip(j.jobCardReference, 'n')).join(' ')}</p>`
+          : ''
+      }
+      <p class="ql-hint" style="margin-top:12px">${
+        mine && mine.linkKind !== 'unit'
+          ? `Linked${mine.linkedBy ? ' by ' + escapeHtml(mine.linkedBy) : ''}${mine.linkedAt ? ' on ' + escapeHtml(formatDate(mine.linkedAt)) : ''}. `
+          : ''
+      }To change the quotation, open it in the Quotation tab. Only Service Head, Admin or roles with the "Unlink quotation" permission can unlink it.</p>
+      <div class="ql-actions" style="justify-content:flex-start;margin-top:12px">
+        ${hasPermission('quotation.read') ? '<button class="ql-btn ql-pri" type="button" data-jq-open-q>Open quotation</button>' : ''}
+        ${canUnlink ? '<button class="ql-btn" type="button" data-jq-unlink-q>Unlink (Service Head or Admin)</button>' : ''}
+      </div>`;
+    view.querySelector('[data-jq-open-q]')?.addEventListener('click', () => openQuotationFromJob(quotationId));
+    view.querySelector('[data-jq-unlink-q]')?.addEventListener('click', () =>
+      getQuotationLinkUi().openUnlinkDialog({ id: quotationId, quotationReference: ref }, mine, () => loadJobCardDetail(jobCard.id)),
+    );
+    await show(true);
   }
 
   function renderJobFollowUpPanel(jobCard) {
@@ -10702,37 +10867,11 @@ ${bodyHtml}
         return;
       }
     }
-    pendingQuotationJobLink = jobCard.id;
+    // The pick list opens with this job already ticked (it must be Customer approval pending).
     setWorkspaceMode('quotations');
     $('#quotationDetail').hidden = true;
-    $('#createQuotationButton').click();
-    fillQuotationForm('qtc', {
-      quotationDate: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }),
-      customerType: jobCard.customerType || '',
-      b2bBranchSchool: jobCard.b2bBranchSchool || '',
-      customerName: jobCard.customerName || '',
-      contactNumber: jobCard.customerContact || '',
-      technicianName: jobCard.technicianName || '',
-      customerComplaint: jobCard.complaint || '',
-      warrantyStatus: 'Out Warranty',
-      products: [
-        {
-          unitKey: 'u1',
-          partNo: jobCard.modelNo || '',
-          description: jobCard.itemDescription || '',
-          brand: jobCard.brand || '',
-          serialNo: jobCard.serialNo || '',
-          warranty: 'Out Warranty',
-          complaint: jobCard.complaint || '',
-        },
-      ],
-      parts: [],
-    });
-    setMessage(
-      '#workspaceMessage',
-      `Creating a quotation for ${jobCard.jobCardReference}. It is linked to the job card when you save it.`,
-      true,
-    );
+    resetQuotationJobFirst();
+    openQuotationPicker([jobCard.id]);
   }
 
   function renderJobCardGuide(jobCard) {
@@ -11033,6 +11172,7 @@ ${bodyHtml}
       renderJobCardGuide(jobCard);
       renderClosureApproval(jobCard);
       renderJobQuotationPanel(jobCard);
+      renderJobQuotationSection(jobCard);
       renderJobFollowUpPanel(jobCard);
       $('#jobCardDetailHeading').textContent =
         jobCard.jobCardReference || 'Service job card details';
@@ -14089,6 +14229,11 @@ ${bodyHtml}
     if (event.key === 'Enter') loadWarrantyApprovals();
   });
   $('#createQuotationButton').addEventListener('click', () => {
+    // Quotations are made from job cards: the pick list comes first (modification #420).
+    if (!quotationFormReady) {
+      openQuotationPicker([]);
+      return;
+    }
     $('#quotationDetail').hidden = true;
     $('#qtcDate').value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
     $('#quotationCreatePanel').hidden = false;
@@ -14096,7 +14241,7 @@ ${bodyHtml}
   });
   $('#cancelQuotationCreateButton').addEventListener('click', () => {
     $('#quotationCreatePanel').hidden = true;
-    pendingQuotationJobLink = null;
+    resetQuotationJobFirst();
   });
   $('#quotationCreateForm').addEventListener('submit', async (event) => {
     event.preventDefault();

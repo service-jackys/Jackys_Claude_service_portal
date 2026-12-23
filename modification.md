@@ -5205,6 +5205,26 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #421 — Quotations: job-first (pick list, linked form, 8th job card page) (part 2)
+
+- **Date:** 2026-12-23
+- **Status:** Code complete — same pull, migration (133 from #420), restart and hard-refresh as part 1.
+- **Scope:** Quotations (New quotation), job card (8 of 8 page, top strip), notifications. Built from boards 1, 2 and 5 of the approved "Job-first quotation mockup".
+
+**Why.** From now on a quotation is raised from job cards, so the quotation and the job can never drift apart.
+
+**What changed.**
+- New quotation opens a pick list. Only Out Warranty jobs in Customer approval pending can be ticked; other jobs are shown greyed with the reason (Ready to quote / Not ready / All open). Jobs of one customer name and type can be ticked together for one combined quotation. A job already quoted is never offered.
+- The quotation form keeps its units and charges editor, with a linked-job-cards banner (Remove, Change job cards) and the customer fields locked to the ticked jobs.
+- Saving calls `POST /api/quotation-links/create` (quotation.write): one transaction that checks every job again, creates the quotation, links each job (kind "new"), logs each link and writes an audit event.
+- A job card with a quotation gets a view-only 8th page with Open quotation and Unlink (if allowed). The top strip also shows Open quotation.
+- In Warranty to Out Warranty then opens the pick list with that job ticked.
+- Tests: new picker test, integration test for create-from-jobs, older quotation tests updated to go through the pick list; Masters tab selector in the TAT test made exact.
+
+**Files.** apps/api/src/quotation-links/service.ts and routes.ts, apps/api/src/quotations/service.ts (createQuotationWithClient), apps/web/src/app.js, quotation-links.js, index.html, tests/integration/quotation-links.test.ts, tests/e2e/quotation-links.spec.ts and others.
+
+**Needs you:** pull, `npm.cmd run db:migrate` (already done if part 1 was merged first), restart the API, hard-refresh. Give the CCE role quotation_link.link only if the CCE should link old quotations.
+
 ## Modification #420 — Quotations: link old quotations to job cards, and no "Create job card" on a quotation (part 1)
 
 - **Date:** 2026-12-23

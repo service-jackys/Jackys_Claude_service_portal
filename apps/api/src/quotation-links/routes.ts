@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import {
+  createFromJobsSchema,
   linkExistingSchema,
   markNoJobSchema,
   QuotationLinkError,
@@ -83,6 +84,16 @@ export function createQuotationLinkHandlers(
         async (_auth, request, response) =>
           void response.json(await service.pickList(String(request.query.search ?? ''))),
       ),
+    ],
+    createFromJobs: [
+      requirePermission('quotation.write'),
+      wrap(async (auth, request, response) => {
+        const quotation = await service.createFromJobs(
+          auth,
+          createFromJobsSchema.parse(request.body),
+        );
+        response.status(201).json({ quotation });
+      }),
     ],
     suggestions: [
       requirePermission('quotation_link.link'),

@@ -134,3 +134,118 @@ test(
     }
   },
 );
+
+test(
+  'Job-first quotation: only Customer approval pending + Out Warranty jobs of one customer, one transaction',
+  { skip: !databaseUrl, concurrency: false },
+  async (context) => {
+    try {
+      await migrate();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ECONNREFUSED') {
+        context.skip('PostgreSQL is not available');
+        return;
+      }
+      throw error;
+    }
+    const pool = createDbPool(databaseUrl);
+    const service = createQuotationLinkService(pool);
+    const num = 10000 + Math.floor(Math.random() * 80000);
+    const refs = [1, 2, 3, 4, 5].map((n) => `JBC-2997-${num + n}`);
+    let profileId = '';
+    let quotationId = '';
+    try {
+      profileId = (
+        await pool.query<{ id: string }>(
+          `INSERT INTO profiles (email, display_name) VALUES ($1, 'QJob tester') RETURNING id`,
+          [`qjob-${randomUUID()}@example.test`],
+        )
+      ).rows[0].id;
+      const admin = authFor(profileId, ['*']);
+      const job = async (ref: string, over: Record<string, string> = {}) =>
+        (
+          await pool.query<{ id: string }>(
+            `INSERT INTO service_job_cards (job_card_reference, customer_name, customer_type, customer_contact,
+               job_final_status, warranty_status, status, source_type, model_no)
+             VALUES ($1, $2, 'B2B', '0501234567', $3, $4, 'Open', 'Walk-in', 'M1') RETURNING id`,
+            [
+              ref,
+              over.customer ?? 'QJOB SCHOOL',
+              over.jobStatus ?? 'Customer approval pending',
+              over.warranty ?? 'Out Warranty',
+            ],
+          )
+        ).rows[0].id;
+      const good1 = await job(refs[0]);
+      const good2 = await job(refs[1]);
+      const wip = await job(refs[2], { jobStatus: 'WIP' });
+      const inWarranty = await job(refs[3], { warranty: 'In Warranty' });
+      const other = await job(refs[4], { customer: 'ANOTHER SCHOOL' });
+      const quotation = {
+        quotationDate: '2026-12-23',
+        customerName: 'ignored',
+        contactNumber: '0501234567',
+        erpStatus: 'Pending invoice',
+        quotationStatus: 'Pending',
+        products: [
+          { unitKey: `j${good1}`, partNo: 'M1', description: 'Chiller', qty: 1, unitPrice: 150 },
+          { unitKey: `j${good2}`, partNo: 'M1', description: 'Chiller', qty: 1, unitPrice: 95 },
+        ],
+        parts: [],
+        labourAmount: 40,
+      };
+      for (const bad of [wip, inWarranty, other]) {
+        await assert.rejects(
+          service.createFromJobs(admin, { quotation, jobCardIds: [good1, bad] }),
+          (error: Error) => /status|In Warranty|same customer/.test(error.message),
+        );
+      }
+      const none = await pool.query(
+        `SELECT count(*)::int AS n FROM job_card_quotation_links WHERE job_card_id = ANY($1::bigint[])`,
+        [[good1, good2]],
+      );
+      assert.equal(none.rows[0].n, 0, 'a refused request creates nothing');
+
+      const created = await service.createFromJobs(admin, {
+        quotation,
+        jobCardIds: [good1, good2],
+      });
+      quotationId = created.id;
+      assert.equal(
+        created.customerName,
+        'QJOB SCHOOL',
+        'customer comes from the jobs, not the form',
+      );
+      assert.equal(Number(created.grandTotal), 299.25);
+      const state = await service.stateFor([created.id]);
+      assert.equal(state[created.id].jobs.length, 2);
+      assert.ok(state[created.id].jobs.every((j) => j.linkKind === 'new'));
+      // A job can never be in two quotations.
+      await assert.rejects(
+        service.createFromJobs(admin, { quotation, jobCardIds: [good1] }),
+        /already has a quotation/,
+      );
+      // A combined quotation cannot be linked as an old one.
+      await assert.rejects(
+        service.linkExisting(admin, created.id, { jobCardId: wip, note: '' }),
+        /made from job cards/,
+      );
+      // Unlinking one job leaves the other.
+      const after = await service.unlink(admin, created.id, {
+        jobCardId: good1,
+        reason: 'Wrong job',
+      });
+      assert.equal(after[created.id].jobs.length, 1);
+    } finally {
+      if (quotationId) {
+        await pool.query(`DELETE FROM quotation_link_log WHERE quotation_id = $1`, [quotationId]);
+        await pool.query(`DELETE FROM job_card_quotation_links WHERE quotation_id = $1`, [
+          quotationId,
+        ]);
+        await pool.query(`DELETE FROM quotations WHERE id = $1`, [quotationId]);
+      }
+      await pool.query(`DELETE FROM service_job_cards WHERE job_card_reference = ANY($1)`, [refs]);
+      await pool.end();
+    }
+  },
+);

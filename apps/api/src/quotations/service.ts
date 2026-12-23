@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import {
@@ -123,27 +123,37 @@ function toContent(input: QuotationWriteInput, existing?: QuotationContent): Quo
   return merged;
 }
 
+/** Create a quotation inside a transaction the caller already holds (used by job-first quotations too). */
+export async function createQuotationWithClient(
+  client: PoolClient,
+  input: unknown,
+  profileId: string,
+  requestId: string = randomUUID(),
+) {
+  const data = quotationWriteSchema.parse(input);
+  const scopeDate = data.quotationDate ?? new Date().toISOString().slice(0, 10);
+  const quotationReference = await allocateQuotationReference(client, scopeDate);
+  const quotation = await insertQuotation(client, {
+    quotationReference,
+    createdBy: profileId,
+    content: toContent(data),
+  });
+  await insertAuditEvent(client, {
+    actorProfileId: profileId,
+    action: 'quotation.created',
+    targetType: 'quotation',
+    targetId: quotation.id,
+    metadata: { quotationReference: quotation.quotationReference },
+    requestId,
+  });
+  return quotation;
+}
+
 export function createQuotationService(pool: Pool) {
   async function create(input: unknown, profileId: string, requestId: string = randomUUID()) {
-    const data = quotationWriteSchema.parse(input);
-    return withTransaction(pool, async (client) => {
-      const scopeDate = data.quotationDate ?? new Date().toISOString().slice(0, 10);
-      const quotationReference = await allocateQuotationReference(client, scopeDate);
-      const quotation = await insertQuotation(client, {
-        quotationReference,
-        createdBy: profileId,
-        content: toContent(data),
-      });
-      await insertAuditEvent(client, {
-        actorProfileId: profileId,
-        action: 'quotation.created',
-        targetType: 'quotation',
-        targetId: quotation.id,
-        metadata: { quotationReference: quotation.quotationReference },
-        requestId,
-      });
-      return quotation;
-    });
+    return withTransaction(pool, (client) =>
+      createQuotationWithClient(client, input, profileId, requestId),
+    );
   }
 
   async function update(

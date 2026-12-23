@@ -22,6 +22,22 @@ const quote = (id: string, ref: string, extra = {}) => ({
   ...extra,
 });
 
+const pick = (id: string, status: string, warranty: string, customer: string) => ({
+  id,
+  jobCardReference: 'JBC-2026-00' + id,
+  customerName: customer,
+  customerType: 'B2B',
+  b2bBranchSchool: customer,
+  customerContact: '0500000000',
+  modelNo: 'VG352CS',
+  itemDescription: 'Chiller',
+  brand: 'VENUS',
+  jobFinalStatus: status,
+  warrantyStatus: warranty,
+  openDays: 3,
+  quotationReference: null,
+});
+
 async function open(page: Page) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   let enabled = true;
@@ -106,6 +122,18 @@ async function open(page: Page) {
         ],
         found: [],
       });
+    if (url.pathname === '/api/quotation-links/pick-jobs')
+      return json({
+        jobs: [
+          pick('401', 'Customer approval pending', 'Out Warranty', 'GEMS WESTMINSTER'),
+          pick('402', 'Customer approval pending', 'Out Warranty', 'GEMS WESTMINSTER'),
+          pick('403', 'Customer approval pending', 'Out Warranty', 'AL NOOR SCHOOL'),
+          pick('404', 'WIP', 'Out Warranty', 'GEMS WESTMINSTER'),
+          pick('405', 'Customer approval pending', 'In Warranty', 'GEMS WESTMINSTER'),
+        ],
+      });
+    if (url.pathname === '/api/quotation-links/create' && method === 'POST')
+      return json({ quotation: { ...list[0], id: '9', quotationReference: 'QO-2026-00099' } }, 201);
     if (url.pathname === '/api/quotations/1/link-job') return json({ state: {} });
     if (url.pathname === '/api/quotations/2/unlink-job') return json({ state: {} });
     if (url.pathname === '/api/quotations/2') return json({ quotation: list[1] });
@@ -196,4 +224,43 @@ test('Admin > Masters > Quotation linking: switch, counts and change log', async
     'aria-checked',
     'false',
   );
+});
+
+test('New quotation starts with the job card pick list (board 1 and 2)', async ({ page }) => {
+  const calls = await open(page);
+  await page.getByRole('tab', { name: 'New quotation' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Select the job cards to quote');
+  // Only Customer approval pending and Out Warranty jobs can be ticked, with the reason shown.
+  await dialog.locator('[data-ql-tab="all"]').click();
+  await expect(dialog.getByLabel('JBC-2026-00404 cannot be ticked')).toBeDisabled();
+  await expect(dialog).toContainText('Status is WIP. Set it to Customer approval pending first.');
+  await expect(dialog.getByLabel('JBC-2026-00405 cannot be ticked')).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: /Continue to quotation/ })).toBeDisabled();
+  await dialog.getByLabel('Tick JBC-2026-00401').check();
+  // A job of another customer cannot join the combined quotation.
+  await expect(dialog.getByLabel('JBC-2026-00403 cannot be ticked')).toBeDisabled();
+  await expect(dialog).toContainText('Different customer from the ticked jobs');
+  await dialog.getByLabel('Tick JBC-2026-00402').check();
+  await expect(dialog).toContainText('2 jobs ticked');
+  await page.screenshot({ path: 'test-results/ql-board1-picker.png' });
+  await dialog.getByRole('button', { name: /Continue to quotation/ }).click();
+  const banner = page.locator('#quotationPickedJobs');
+  await expect(banner).toContainText('JBC-2026-00401');
+  await expect(banner).toContainText('JBC-2026-00402');
+  await expect(page.locator('#qtcCustomerName')).toHaveValue('GEMS WESTMINSTER');
+  await expect(page.locator('#qtcCustomerName')).toHaveAttribute('readonly', '');
+  await banner.getByRole('button', { name: 'Remove' }).last().click();
+  await expect(banner).not.toContainText('JBC-2026-00402');
+  await page.screenshot({ path: 'test-results/ql-board2-form.png', fullPage: true });
+  await page.locator('#qtcErpStatus').selectOption('Pending invoice');
+  await page
+    .locator('#quotationCreatePanel')
+    .getByRole('button', { name: 'Save quotation' })
+    .click();
+  await page.locator('#qStatusSelect').selectOption('Pending');
+  await page.locator('#qStatusOk').click();
+  await expect
+    .poll(() => calls.find((c) => c.path === '/api/quotation-links/create')?.body)
+    .toMatchObject({ jobCardIds: ['401'] });
 });

@@ -166,6 +166,11 @@ export type PickJob = {
   warrantyStatus: string | null;
   openDays: number;
   quotationReference: string | null;
+  complaint: string | null;
+  technicianName: string | null;
+  brand: string | null;
+  serialNo: string | null;
+  finalStatus: string | null;
 };
 
 /** Open job cards the pick list may show. Final / BER / Repair Completed / Rejected / Cancelled are never offered. */
@@ -182,7 +187,8 @@ export async function listPickableJobs(client: PoolClient, search: string): Prom
             j.customer_type AS "customerType", j.b2b_branch_school AS "b2bBranchSchool",
             j.customer_contact AS "customerContact", j.item_description AS "itemDescription",
             j.model_no AS "modelNo", j.job_final_status AS "jobFinalStatus",
-            j.warranty_status AS "warrantyStatus",
+            j.warranty_status AS "warrantyStatus", j.complaint, j.technician_name AS "technicianName",
+            j.brand, j.serial_no AS "serialNo", j.final_status AS "finalStatus",
             GREATEST((CURRENT_DATE - j.created_at::date), 0)::int AS "openDays",
             (SELECT q.quotation_reference FROM quotations q
               WHERE q.id = j.quotation_id
@@ -272,7 +278,8 @@ export async function suggestJobsForQuotation(client: PoolClient, quotationId: s
             j.customer_type AS "customerType", j.b2b_branch_school AS "b2bBranchSchool",
             j.customer_contact AS "customerContact", j.item_description AS "itemDescription",
             j.model_no AS "modelNo", j.job_final_status AS "jobFinalStatus",
-            j.warranty_status AS "warrantyStatus",
+            j.warranty_status AS "warrantyStatus", j.complaint, j.technician_name AS "technicianName",
+            j.brand, j.serial_no AS "serialNo", j.final_status AS "finalStatus",
             GREATEST((CURRENT_DATE - j.created_at::date), 0)::int AS "openDays",
             NULL::text AS "quotationReference",
             concat_ws(' · ',
@@ -322,7 +329,8 @@ export async function searchAnyJobs(client: PoolClient, search: string): Promise
             j.customer_type AS "customerType", j.b2b_branch_school AS "b2bBranchSchool",
             j.customer_contact AS "customerContact", j.item_description AS "itemDescription",
             j.model_no AS "modelNo", j.job_final_status AS "jobFinalStatus",
-            j.warranty_status AS "warrantyStatus",
+            j.warranty_status AS "warrantyStatus", j.complaint, j.technician_name AS "technicianName",
+            j.brand, j.serial_no AS "serialNo", j.final_status AS "finalStatus",
             GREATEST((CURRENT_DATE - j.created_at::date), 0)::int AS "openDays",
             (SELECT q.quotation_reference FROM quotations q
               WHERE q.id = j.quotation_id
