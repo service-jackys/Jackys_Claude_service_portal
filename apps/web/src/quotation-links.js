@@ -23,6 +23,25 @@
 .ql-filters .ql-on{background:#0f2744;color:#fff;border-color:#0f2744}
 .ql-cell{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ql-hint{font-size:11px;color:#44546a}
+.ql-jobprice{margin-top:14px;overflow:hidden}
+.ql-jp-head{background:#e6f0fb;color:#14518f;padding:6px 10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px}
+.ql-jp-head span{font-weight:400}
+.ql-jp-scroll{overflow-x:auto}
+.ql-jp-table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:520px}
+.ql-jp-table th{text-align:left;font-size:11px;color:#44546a;font-weight:500;padding:5px 8px;background:#fafbfd}
+.ql-jp-table td{padding:5px 8px;border-top:1px solid #e6ebf1}
+.ql-jp-table .num{text-align:right}
+.ql-jp-table .ql-empty{color:#44546a;text-align:center;padding:10px}
+.ql-jp-tot{border-top:1px solid #d9e0e8;padding:7px 10px;display:flex;justify-content:flex-end}
+.ql-jp-tot>div{min-width:240px}
+.ql-jp-tot p{display:flex;justify-content:space-between;margin:1px 0;font-size:12px}
+.ql-jp-tot p span:first-child{color:#44546a}
+.ql-jp-tot .ql-jp-grand{background:#e6f0fb;border-radius:6px;margin-top:5px;padding:5px 10px;font-weight:700;font-size:13px}
+.ql-jp-tot .ql-jp-grand span:first-child{color:#14518f}
+.ql-jp-all{display:inline-block;margin:10px 0 0;background:#f1f5f9;border:1px solid #d9e0e8;border-radius:6px;padding:3px 10px;font-size:11.5px;font-weight:600}
+.ql-jobs{margin-top:12px;background:#f4f7fb;border:1px solid #e1e8f0;border-radius:8px;padding:7px 10px}
+.ql-jobchip{display:inline-block;padding:2px 8px;border-radius:6px;background:#e6f0fb;color:#14518f;border:1px solid #c4dbf3;font-weight:600;font-size:11.5px;margin:5px 5px 0 0}
+.ql-jobchip.ql-me{background:#14518f;color:#fff;border-color:#14518f}
 .ql-linked{margin:12px 0;overflow:hidden}
 .ql-lhead{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .ql-lhead h3{margin:0;font-size:15px;font-weight:700;color:#0f2744}

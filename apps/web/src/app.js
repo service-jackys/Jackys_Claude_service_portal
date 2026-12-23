@@ -10700,6 +10700,39 @@ ${bodyHtml}
 
   // The eighth page of a job card that has a quotation (#420): view only, with Open quotation and
   // Unlink for the people allowed to. A job without a quotation keeps its seven pages.
+  // Page 8 of a job card: this job's own charge lines, its totals, and the whole-quotation total (view only).
+  function jobPriceBlock(quotation, unit, jobCard, jobCount) {
+    const rate = Number(quotation.vatRate ?? quotationVatRate) || 0;
+    const round2 = (n) => Math.round(n * 100) / 100;
+    const lines = (quotation.parts || [])
+      .filter((c) => (c.unitKey || '') === unit.unitKey)
+      .map((c) => ({ type: c.type || 'Part', description: c.description || c.partNo || '', qty: Number(c.qty) || 0, price: Number(c.unitPrice) || 0 }));
+    if ((Number(unit.unitPrice) || 0) > 0)
+      lines.unshift({ type: 'Part', description: unit.description || 'Unit', qty: Number(unit.qty) || 1, price: Number(unit.unitPrice) });
+    const sub = round2(lines.reduce((t, l) => t + l.qty * l.price, 0));
+    const vat = round2(sub * rate);
+    const model = [unit.partNo, unit.brand].filter(Boolean).join(' \u00B7 ') || unit.description || '';
+    const rows = lines.length
+      ? lines
+          .map((l) => {
+            const amount = l.qty * l.price;
+            return `<tr><td>${escapeHtml(l.type)}</td><td>${escapeHtml(l.description)}</td><td class="num">${l.qty}</td><td class="num">${moneyGrouped(l.price)}</td><td class="num">${moneyGrouped(amount * rate)}</td><td class="num">${moneyGrouped(amount * (1 + rate))}</td></tr>`;
+          })
+          .join('')
+      : '<tr><td colspan="6" class="ql-empty">No prices have been entered for this job yet.</td></tr>';
+    return `<div class="ql-card ql-jobprice" data-job-prices>
+      <div class="ql-jp-head"><b>This job &middot; ${escapeHtml(jobCard.jobCardReference || '')}</b><span>${escapeHtml(model)}</span></div>
+      <div class="ql-jp-scroll"><table class="ql-jp-table"><thead><tr><th>Type</th><th>Description</th><th class="num">Qty</th><th class="num">Unit price</th><th class="num">VAT ${rate ? rate * 100 + '%' : '(none)'}</th><th class="num">Line total</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="ql-jp-tot"><div>
+        <p><span>Subtotal, this job</span><span>${moneyGrouped(sub)}</span></p>
+        <p><span>VAT${rate ? ' ' + rate * 100 + '%' : ''}, this job</span><span>${moneyGrouped(vat)}</span></p>
+        <p class="ql-jp-grand" data-job-total><span>Total, this job</span><span>AED ${moneyGrouped(round2(sub + vat))}</span></p>
+      </div></div>
+    </div>
+    ${jobCount > 1 ? `<p class="ql-jp-all">Whole quotation, all ${jobCount} jobs, incl. VAT: AED ${moneyGrouped(Number(quotation.grandTotal) || 0)}</p>` : ''}
+    <p class="ql-hint">Prices are set on the quotation. Open it to change them.</p>`;
+  }
+
   async function renderJobQuotationSection(jobCard) {
     const section = document.getElementById('jceQuotationSec');
     const view = document.getElementById('jceQuotationView');
@@ -10746,16 +10779,18 @@ ${bodyHtml}
         ${quotation ? kv('ERP / ORION', chip(quotation.erpStatus || '', quotation.erpStatus === 'Invoiced' ? 'g' : 'r')) : ''}
         ${quotation ? kv('Customer', escapeHtml(quotation.customerName || '')) : ''}
         ${quotation ? kv('Warranty', chip(quotation.warrantyStatus || 'Out Warranty', 'a')) : ''}
-        ${quotation ? kv('Quotation total', `<b>AED ${money(Number(quotation.grandTotal) || 0)}</b>`) : ''}
+        ${quotation && !unit ? kv('Quotation total', `<b>AED ${money(Number(quotation.grandTotal) || 0)}</b>`) : ''}
       </div>
       ${
         unit
-          ? `<div class="ql-card" style="margin-top:16px;overflow:hidden"><div class="ql-jr ql-lbl" style="grid-template-columns:1fr 70px;background:#f4f7fb"><span>This job's line</span><span>Qty</span></div><div class="ql-jr" style="grid-template-columns:1fr 70px"><span>${escapeHtml([unit.partNo, unit.brand].filter(Boolean).join(' · ') || unit.description || '')}${unit.description ? '. ' + escapeHtml(unit.description) : ''}</span><span>${Number(unit.qty) || 1}</span></div></div>`
+          ? jobPriceBlock(quotation, unit, jobCard, jobs.length)
           : ''
       }
       ${
-        others.length
-          ? `<p class="ql-hint" style="margin-top:14px">Combined quotation: also covers ${others.map((j) => chip(j.jobCardReference, 'n')).join(' ')}</p>`
+        jobs.length > 1
+          ? `<div class="ql-jobs"><span class="ql-lbl">Jobs on this quotation (${jobs.length})</span><div>${jobs
+              .map((j) => `<span class="ql-jobchip${j.jobCardId === String(jobCard.id) ? ' ql-me' : ''}">${escapeHtml(j.jobCardReference || '')}${j.jobCardId === String(jobCard.id) ? ' &middot; this job' : ''}</span>`)
+              .join('')}</div></div>`
           : ''
       }
       <p class="ql-hint" style="margin-top:12px">${
