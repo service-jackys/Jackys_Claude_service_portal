@@ -10704,6 +10704,7 @@ ${bodyHtml}
     const section = document.getElementById('jceQuotationSec');
     const view = document.getElementById('jceQuotationView');
     if (!section || !view) return;
+    getQuotationLinkUi(); // loads the quotation-linking styles used on this page
     const quotationId = jobCard.linkedQuotationId || jobCard.quotationId || '';
     const show = async (visible) => {
       if (section.hidden === !visible) return;
