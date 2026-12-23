@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
+import { createQuotationService } from '../../apps/api/src/quotations/service.js';
 import { createQuotationLinkService } from '../../apps/api/src/quotation-links/service.js';
 import type { ApplicationAuth } from '../../apps/api/src/auth/application-auth.js';
 import { createDbPool } from '../../packages/db/src/client.js';
@@ -230,6 +231,14 @@ test(
         service.linkExisting(admin, created.id, { jobCardId: wip, note: '' }),
         /made from job cards/,
       );
+      // The saved quotation keeps the customer of its jobs, and counts its job cards.
+      const quotes = createQuotationService(pool);
+      await assert.rejects(
+        quotes.update(created.id, { ...quotation, customerName: 'SOMEONE ELSE' }, profileId),
+        /customer name and customer type cannot be changed/,
+      );
+      const detail = await quotes.detail(created.id);
+      assert.equal(detail.jobCardCount, 2);
       // Unlinking one job leaves the other.
       const after = await service.unlink(admin, created.id, {
         jobCardId: good1,

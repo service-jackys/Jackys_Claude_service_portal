@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 422,
+    "title": "Quotations: impact fixes, smaller controls, scrolling list",
+    "area": "Portal look & feel",
+    "date": "2026-12-23",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Quotations list, pick list and link dialogs, quotation edit, job card link route.",
+    "changes": [
+      "The Job cards count on a quotation (and the \"unused\" filter) now include job-first links.",
+      "The older route POST /api/job-cards/{id}/quotation-link is closed: it skipped the customer check, the log and the notification. The pick list and the Link button are the only ways in.",
+      "A quotation made from job cards cannot have its customer name or customer type changed (409). Old quotations linked by hand can still be corrected.",
+      "Buttons, chips, tabs and text in the new pick list, dialogs, Admin bar and Masters tab follow the portal tab size. The Link existing job card and Open buttons in the list are small.",
+      "The Quotations list scrolls inside its own panel (horizontal and vertical), with the header and the Reference column fixed, like the Service job cards list."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/index.html, quotation-links.js, packages/db/src/quotations.ts, apps/api/src/quotations/service.ts and routes.ts, apps/api/src/job-cards/service.ts, tests."
+  },
+  {
     "id": 421,
     "title": "Quotations: job-first (pick list, linked form, 8th job card page) (part 2)",
     "area": "Job cards",

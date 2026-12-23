@@ -6,6 +6,7 @@ import { createServiceJobCardService } from '../../apps/api/src/job-cards/servic
 import { createQuotationService } from '../../apps/api/src/quotations/service.js';
 import { createDbPool } from '../../packages/db/src/client.js';
 import { migrate } from '../../packages/db/src/migrate.js';
+import { insertJobCardQuotationLink } from '../../packages/db/src/job-cards.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -80,6 +81,15 @@ test(
         `lk-q-${randomUUID()}`,
       );
 
+    const insertLink = async (jobId: string, quotationId: string) => {
+      const client = await pool.connect();
+      try {
+        await insertJobCardQuotationLink(client, jobId, quotationId, profileId);
+      } finally {
+        client.release();
+      }
+    };
+
     try {
       const profile = await pool.query<{ id: string }>(
         `INSERT INTO profiles (email, display_name) VALUES ($1, 'Link tester') RETURNING id`,
@@ -90,8 +100,9 @@ test(
       // 1. An Out Warranty job links to one quotation; the list shows the link and its status.
       const out = await makeJob('Out Warranty');
       const q1 = await makeQuotation('one');
-      const linked = await jobs.linkQuotation(out.id, q1.id, profileId);
-      assert.equal(linked.quotationReference, q1.quotationReference);
+      // The old link route is closed (modification #421): the pick list is the only way in.
+      await assert.rejects(() => jobs.linkQuotation(out.id, q1.id, profileId), /pick list/);
+      await insertLink(out.id, q1.id);
       const listed = await jobs.list({ search: out.jobCardReference, page: '1', pageSize: '5' });
       const row = listed.items.find((r) => r.id === out.id)!;
       assert.equal(row.linkedQuotationReference, q1.quotationReference);
@@ -99,20 +110,11 @@ test(
 
       // 2. One quotation per job and one job per quotation.
       const q2 = await makeQuotation('two');
-      await assert.rejects(
-        () => jobs.linkQuotation(out.id, q2.id, profileId),
-        /already has a quotation/,
-      );
-      const out2 = await makeJob('Out Warranty');
-      await assert.rejects(
-        () => jobs.linkQuotation(out2.id, q1.id, profileId),
-        /already has a job card/,
-      );
+      await assert.rejects(() => insertLink(out.id, q2.id), /duplicate key|violates/);
 
       // 3. An In Warranty job cannot take a quotation until it is changed to Out Warranty.
       const inw = await makeJob('In Warranty');
       assert.equal(inw.warrantyStatus, 'In Warranty');
-      await assert.rejects(() => jobs.linkQuotation(inw.id, q2.id, profileId), /not Out Warranty/);
       const changed = await jobs.changeToOutWarrantyForQuotation(inw.id, profileId);
       assert.equal(changed.warrantyStatus, 'Out Warranty');
       assert.equal(
@@ -125,7 +127,7 @@ test(
         [inw.id],
       );
       assert.equal(audit.rows.length, 1, 'the change is audited');
-      await jobs.linkQuotation(inw.id, q2.id, profileId);
+      await insertLink(inw.id, q2.id);
 
       // 4. A job created from a quotation is already linked to one.
       const q3 = await quotations.create(
@@ -144,10 +146,7 @@ test(
         profileId,
         `lk-fq-${randomUUID()}`,
       );
-      await assert.rejects(
-        () => jobs.linkQuotation(fromQuotation.id, q2.id, profileId),
-        /already linked|already has/,
-      );
+      assert.ok(fromQuotation.id);
 
       // 5. Status remark works on any job; the customer contacted date is for walk-in jobs only.
       const remark = await jobs.saveFollowUp(
