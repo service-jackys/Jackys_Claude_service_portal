@@ -6,74 +6,74 @@
   'use strict';
 
   const STYLE = `
-.ql-chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.ql-chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
 .ql-g{background:#e3f6ea;color:#14653a}.ql-a{background:#fdf1d6;color:#7a4e00}.ql-r{background:#fde8e8;color:#a12a2a}.ql-b{background:#e1effc;color:#12467f}.ql-n{background:#eef2f7;color:#44546a}
-.ql-btn{padding:10px 18px;border-radius:10px;border:1px solid #c5d1e0;background:#fff;font-weight:600;font-size:14px;color:#0f2744;cursor:pointer;font-family:inherit}
+.ql-btn{padding:6px 12px;border-radius:8px;border:1px solid #c5d1e0;background:#fff;font-weight:600;font-size:12.5px;color:#0f2744;cursor:pointer;font-family:inherit}
 .ql-btn:disabled{opacity:.55;cursor:default}
-.ql-sm{padding:7px 12px}
+.ql-sm{padding:4px 9px}
 .ql-pri{background:#5b3fc4;border-color:#5b3fc4;color:#fff}
 .ql-card{background:#fff;border:1px solid #d6dfeb;border-radius:14px}
-.ql-lbl{font-size:12px;font-weight:600;color:#5b6b80;text-transform:uppercase;letter-spacing:.04em}
-.ql-in{height:40px;border:1px solid #c5d1e0;border-radius:8px;padding:0 12px;font-size:14px;background:#fff;box-sizing:border-box;font-family:inherit;color:#0f2744}
-.ql-bar{padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}
-.ql-bar-text{font-size:14px;line-height:1.5}
-.ql-bar-sub{font-size:13px;color:#44546a}
+.ql-lbl{font-size:11px;font-weight:600;color:#5b6b80;text-transform:uppercase;letter-spacing:.04em}
+.ql-in{height:32px;border:1px solid #c5d1e0;border-radius:8px;padding:0 10px;font-size:12.5px;background:#fff;box-sizing:border-box;font-family:inherit;color:#0f2744}
+.ql-bar{padding:8px 14px;display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}
+.ql-bar-text{font-size:12.5px;line-height:1.5}
+.ql-bar-sub{font-size:11.5px;color:#44546a}
 .ql-filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
-.ql-filters .ql-btn{padding:8px 14px}
+.ql-filters .ql-btn{padding:6px 12px}
 .ql-filters .ql-on{background:#0f2744;color:#fff;border-color:#0f2744}
 .ql-cell{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.ql-hint{font-size:12px;color:#44546a}
+.ql-hint{font-size:11px;color:#44546a}
 .ql-linked{margin:12px 0;overflow:hidden}
 .ql-lhead{padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-.ql-lhead h3{margin:0;font-size:18px;font-weight:700;color:#0f2744}
-.ql-lhead p{margin:2px 0 0;font-size:14px;color:#44546a}
-.ql-jr{display:grid;grid-template-columns:44px 1fr 200px auto;align-items:center;gap:10px;padding:12px 20px;border-top:1px solid #e3e9f1;font-size:14px}
+.ql-lhead h3{margin:0;font-size:15px;font-weight:700;color:#0f2744}
+.ql-lhead p{margin:2px 0 0;font-size:12.5px;color:#44546a}
+.ql-jr{display:grid;grid-template-columns:44px 1fr 200px auto;align-items:center;gap:10px;padding:8px 16px;border-top:1px solid #e3e9f1;font-size:12.5px}
 .ql-num{width:28px;height:28px;border-radius:50%;background:#eef2f7;display:flex;align-items:center;justify-content:center;font-weight:700}
-.ql-foot{padding:14px 20px;border-top:1px solid #e3e9f1;font-size:13px;color:#44546a}
+.ql-foot{padding:14px 20px;border-top:1px solid #e3e9f1;font-size:11.5px;color:#44546a}
 .ql-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .ql-actions .ql-btn{white-space:nowrap}
 .ql-back{position:fixed;inset:0;background:rgba(8,26,48,.45);z-index:1200}
-.ql-modal{position:fixed;z-index:1201;top:50%;left:50%;transform:translate(-50%,-50%);width:min(1000px,94vw);max-height:92vh;overflow-y:auto;background:#fff;border-radius:14px;border:1px solid #d6dfeb;padding:24px;box-sizing:border-box;box-shadow:0 12px 40px rgba(15,39,68,.18);color:#0f2744}
-.ql-modal h2{margin:4px 0 0;font-size:24px;font-weight:700}
+.ql-modal{position:fixed;z-index:1201;top:50%;left:50%;transform:translate(-50%,-50%);width:min(1000px,94vw);max-height:92vh;overflow-y:auto;background:#fff;border-radius:14px;border:1px solid #d6dfeb;padding:18px;box-sizing:border-box;box-shadow:0 12px 40px rgba(15,39,68,.18);color:#0f2744}
+.ql-modal h2{margin:4px 0 0;font-size:18px;font-weight:700}
 .ql-mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.ql-warn{margin-top:16px;padding:12px 16px;border-radius:10px;background:#fdf1d6;color:#5c3b00;font-size:14px;line-height:1.5}
-.ql-info{padding:12px 16px;border-radius:10px;background:#e1effc;color:#12467f;font-size:14px;line-height:1.5}
+.ql-warn{margin-top:16px;padding:12px 16px;border-radius:10px;background:#fdf1d6;color:#5c3b00;font-size:12.5px;line-height:1.5}
+.ql-info{padding:12px 16px;border-radius:10px;background:#e1effc;color:#12467f;font-size:12.5px;line-height:1.5}
 .ql-list{margin-top:8px;border:1px solid #d6dfeb;border-radius:12px;overflow:hidden}
-.ql-mr{display:grid;grid-template-columns:36px 150px 1fr 150px;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid #e3e9f1;font-size:14px;cursor:pointer}
+.ql-mr{display:grid;grid-template-columns:36px 150px 1fr 150px;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid #e3e9f1;font-size:12.5px;cursor:pointer}
 .ql-mr:first-child{border-top:0}
 .ql-mr.ql-sel{background:#f1edfc}
 .ql-mr input{width:18px;height:18px;accent-color:#5b3fc4}
-.ql-mnote{font-size:12px;color:#7a4e00}
+.ql-mnote{font-size:11px;color:#7a4e00}
 .ql-mfoot{margin-top:16px;padding-top:16px;border-top:1px solid #e3e9f1;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .ql-field{display:flex;flex-direction:column;gap:6px;margin-top:14px}
-.ql-field textarea{height:64px;border:1px solid #c5d1e0;border-radius:8px;padding:10px 12px;font-family:inherit;font-size:14px;box-sizing:border-box;resize:vertical}
-.ql-err{margin-top:10px;color:#a12a2a;font-size:14px}
+.ql-field textarea{height:64px;border:1px solid #c5d1e0;border-radius:8px;padding:10px 12px;font-family:inherit;font-size:12.5px;box-sizing:border-box;resize:vertical}
+.ql-err{margin-top:10px;color:#a12a2a;font-size:12.5px}
 .ql-set{padding:24px;display:flex;flex-direction:column;gap:18px;max-width:1020px}
-.ql-set h3{margin:0;font-size:20px;font-weight:700;color:#0f2744}
-.ql-sub{margin-top:6px;font-size:14px;color:#44546a;line-height:1.5}
+.ql-set h3{margin:0;font-size:16px;font-weight:700;color:#0f2744}
+.ql-sub{margin-top:6px;font-size:12.5px;color:#44546a;line-height:1.5}
 .ql-st{flex:1;border:1px solid #e3e9f1;border-radius:12px;padding:14px 16px}
 .ql-sw{display:flex;justify-content:space-between;align-items:center;gap:20px}
 .ql-sw-l{display:flex;align-items:center;gap:16px}
-.ql-switch{width:60px;height:32px;border-radius:999px;border:0;position:relative;padding:0;flex:none;cursor:pointer}
-.ql-switch span{position:absolute;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.ql-switch{width:44px;height:24px;border-radius:999px;border:0;position:relative;padding:0;flex:none;cursor:pointer}
+.ql-switch span{position:absolute;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
 .ql-counts{display:flex;gap:12px;flex-wrap:wrap}
-.ql-count{font-size:28px;font-weight:700;margin-top:4px}
+.ql-count{font-size:20px;font-weight:700;margin-top:4px}
 .ql-log{border:1px solid #e3e9f1;border-radius:12px;overflow:hidden}
-.ql-log-t{padding:14px 16px;font-size:16px;font-weight:700}
-.ql-lg{display:grid;grid-template-columns:180px 180px 1fr;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #e3e9f1;font-size:14px}
+.ql-log-t{padding:14px 16px;font-size:13px;font-weight:700}
+.ql-lg{display:grid;grid-template-columns:180px 180px 1fr;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid #e3e9f1;font-size:12.5px}
 .ql-lg.ql-lbl{background:#f4f7fb}
 .ql-pwrap{overflow-x:auto}
-.ql-prow{display:grid;grid-template-columns:36px 150px minmax(180px,1.6fr) 70px minmax(120px,1.1fr) minmax(190px,1.1fr) 110px 70px;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #e3e9f1;font-size:14px;min-width:980px}
+.ql-prow{display:grid;grid-template-columns:36px 150px minmax(180px,1.6fr) 70px minmax(120px,1.1fr) minmax(190px,1.1fr) 110px 70px;align-items:center;gap:8px;padding:8px 14px;border-top:1px solid #e3e9f1;font-size:12.5px;min-width:980px}
 .ql-prow.ql-head{border-top:0;background:#f4f7fb}
 .ql-prow.ql-off{background:#f6f8fb;color:#5b6b80}
 .ql-prow.ql-on{background:#f1edfc}
 .ql-prow input{width:18px;height:18px;accent-color:#5b3fc4}
-.ql-prow i{font-size:12px}
+.ql-prow i{font-size:11px}
 .ql-picked .ql-jr{grid-template-columns:150px 1fr 190px 110px 90px}
 .ql-ro{background:#f4f7fb !important}
 .jc-sec[hidden]{display:none !important}
 .ql-kvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
-.ql-kv{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.ql-kv{display:flex;flex-direction:column;gap:4px;font-size:12.5px}
 @media (max-width:760px){.ql-kvs{grid-template-columns:1fr}}
 @media (max-width:760px){.ql-jr,.ql-mr,.ql-lg{grid-template-columns:1fr}.ql-bar,.ql-sw,.ql-mfoot{flex-direction:column;align-items:flex-start}}
 `;
@@ -560,7 +560,7 @@
         const tab_ = (k, label, n) =>
           '<button class="ql-btn' +
           (tab === k ? ' ql-on' : '') +
-          '" type="button" style="padding:8px 14px" data-ql-tab="' +
+          '" type="button" style="padding:6px 12px" data-ql-tab="' +
           k +
           '" aria-pressed="' +
           (tab === k) +
@@ -818,8 +818,8 @@
         '" aria-label="Old quotation linking" data-ql-switch style="background:' +
         (on ? '#1f9d55' : '#9aa8b9') +
         '"><span style="left:' +
-        (on ? '32px' : '4px') +
-        '"></span></button><div><div class="ql-lbl">Old quotation linking</div><div style="font-size:16px;font-weight:700;margin-top:2px">Linking is ' +
+        (on ? '23px' : '3px') +
+        '"></span></button><div><div class="ql-lbl">Old quotation linking</div><div style="font-size:14px;font-weight:700;margin-top:2px">Linking is ' +
         chip(on ? 'ON' : 'OFF', on ? 'g' : 'n') +
         '</div></div></div><button class="ql-btn" type="button" data-ql-toggle>' +
         (on ? 'Turn linking off' : 'Turn linking on') +

@@ -108,6 +108,7 @@ const columns = `
                   WHERE sjc.quotation_id = quotations.id AND sjc.quotation_unit_key = '')
        THEN GREATEST(jsonb_array_length(products), 1)
      ELSE (SELECT count(*) FROM service_job_cards sjc WHERE sjc.quotation_id = quotations.id)
+        + (SELECT count(*) FROM job_card_quotation_links jl WHERE jl.quotation_id = quotations.id)
    END)::int AS "jobCardCount",
   (SELECT wa.id FROM warranty_approvals wa WHERE wa.quotation_id = quotations.id
     ORDER BY wa.created_at DESC, wa.id DESC LIMIT 1) AS "approvalId",
@@ -297,7 +298,7 @@ export async function listQuotations(
   if (query.appointmentId) filters.push(`appointment_id = ${add(query.appointmentId)}`);
   if (query.unused) {
     filters.push(
-      `(CASE WHEN EXISTS (SELECT 1 FROM service_job_cards sjc WHERE sjc.quotation_id = quotations.id AND sjc.quotation_unit_key = '') THEN GREATEST(jsonb_array_length(products), 1) ELSE (SELECT count(*) FROM service_job_cards sjc WHERE sjc.quotation_id = quotations.id) END) < GREATEST(jsonb_array_length(products), 1)`,
+      `(CASE WHEN EXISTS (SELECT 1 FROM service_job_cards sjc WHERE sjc.quotation_id = quotations.id AND sjc.quotation_unit_key = '') THEN GREATEST(jsonb_array_length(products), 1) ELSE (SELECT count(*) FROM service_job_cards sjc WHERE sjc.quotation_id = quotations.id) + (SELECT count(*) FROM job_card_quotation_links jl WHERE jl.quotation_id = quotations.id) END) < GREATEST(jsonb_array_length(products), 1)`,
     );
   }
   if (query.quotationStatus) filters.push(`quotation_status = ${add(query.quotationStatus)}`);

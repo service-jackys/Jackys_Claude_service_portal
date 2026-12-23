@@ -23,7 +23,7 @@ import { withTransaction } from '../../../../packages/db/src/transaction.js';
 
 export class QuotationServiceError extends Error {
   constructor(
-    public readonly code: 'not-found',
+    public readonly code: 'not-found' | 'linked-customer',
     message: string,
   ) {
     super(message);
@@ -198,6 +198,21 @@ export function createQuotationService(pool: Pool) {
         signatureDate: current.signatureDate,
         legacyReference: current.legacyReference,
       };
+      // A quotation raised from job cards keeps the customer of those jobs (modification #421).
+      const linked = await client.query<{ n: string }>(
+        "SELECT count(*)::text AS n FROM job_card_quotation_links WHERE quotation_id = $1 AND link_kind = 'new'",
+        [id],
+      );
+      if (
+        Number(linked.rows[0]?.n) > 0 &&
+        ((data.customerName ?? '') !== (current.customerName ?? '') ||
+          (data.customerType ?? '') !== (current.customerType ?? ''))
+      ) {
+        throw new QuotationServiceError(
+          'linked-customer',
+          'This quotation is linked to job cards, so its customer name and customer type cannot be changed.',
+        );
+      }
       const quotation = await updateQuotation(client, id, toContent(data, existing), profileId);
       if (!quotation) throw new QuotationServiceError('not-found', 'The quotation was not found.');
       await insertAuditEvent(client, {

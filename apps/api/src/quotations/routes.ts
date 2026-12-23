@@ -18,7 +18,9 @@ function withoutQuotationDate(body: unknown): Record<string, unknown> {
 
 function serviceError(error: unknown, response: Parameters<RequestHandler>[1]): void {
   if (!(error instanceof QuotationServiceError)) throw error;
-  problem(response, 404, 'not-found', 'Not Found', error.message);
+  if (error.code === 'linked-customer')
+    problem(response, 409, 'conflict', 'Conflict', error.message);
+  else problem(response, 404, 'not-found', 'Not Found', error.message);
 }
 
 export function createQuotationHandlers(
