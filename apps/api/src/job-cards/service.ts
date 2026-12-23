@@ -2202,6 +2202,14 @@ export function createServiceJobCardService(pool: Pool) {
     profileId: string,
     requestId: string = randomUUID(),
   ) {
+    // Closed (modification #421): new quotations are made from the pick list in Quotations > New
+    // quotation, and old ones are linked with the Link button. This older route skipped the
+    // customer check, the log and the notification, so it no longer links anything.
+    throw new ServiceJobCardError(
+      'already-linked',
+      'Quotations are now made from the job cards pick list (Quotations > New quotation). Old quotations are linked from the Quotations list.',
+    );
+    // eslint-disable-next-line no-unreachable
     return withTransaction(pool, async (client) => {
       const job = await findServiceJobCardById(client, jobCardId, true);
       if (!job) throw new ServiceJobCardError('not-found', 'The service job card was not found.');
