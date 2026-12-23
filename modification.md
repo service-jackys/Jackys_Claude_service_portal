@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #424 — Job card page 8: this job's own prices
+
+- **Date:** 2026-12-23
+- **Status:** Code complete — pull, hard-refresh the browser. No migration, no API change.
+- **Scope:** Job card, page 8 "Quotation (view only)".
+
+**What changed.**
+- On a job card that is on a combined quotation, page 8 now shows only this job's own charge lines (type, description, quantity, unit price, VAT, line total), with this job's subtotal, VAT and total including VAT in a light blue band.
+- The total of the whole quotation ("all N jobs") shows in smaller text below. It is left out when the quotation has one job.
+- The jobs on the quotation show as blue chips, and the job being viewed is a dark blue chip marked "this job".
+- Prices are still set on the quotation. Page 8 stays view only. Prices show for roles that can read quotations.
+- Test added: only this job's lines are shown, never another job's.
+
+**Files.** apps/web/src/app.js, apps/web/src/quotation-links.js, tests/e2e/quotation-job-page.spec.ts.
+
 ## Modification #423 — Quotations: close the two old routes, stamp the date on job-first quotations
 
 - **Date:** 2026-12-23
