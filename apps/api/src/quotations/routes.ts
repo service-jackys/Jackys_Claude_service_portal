@@ -53,6 +53,16 @@ export function createQuotationHandlers(
     create: [
       requirePermission('quotation.write'),
       async (request, response, next) => {
+        // Closed (modification #423): a quotation is made from ticked job cards through
+        // POST /api/quotation-links/create, never on its own.
+        problem(
+          response,
+          409,
+          'conflict',
+          'Conflict',
+          'A quotation is made from job cards. Use Quotations > New quotation and tick the job cards.',
+        );
+        return;
         try {
           const auth = response.locals.auth as ApplicationAuth;
           response.status(201).json({
