@@ -15,6 +15,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 420,
+    "title": "Quotations: link old quotations to job cards, and no \"Create job card\" on a quotation (part 1)",
+    "area": "Job cards",
+    "date": "2026-12-23",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The CCE makes the job card and the technical supervisor makes a separate quotation. The two were never linked, and approved quotations kept showing \"Create job card\". Quotations are now made from job cards (part 2 follows). Part 1 cleans up the old records and removes the old button.",
+    "changes": [
+      "The old \"Create job card\" button is gone from every quotation. The quotation details show a Linked job cards panel instead: each linked job with its status, who linked it and when, Open job card, and Unlink (only for people with that…",
+      "The Quotations list has an Action column and a Job cards column that shows the linked job numbers, \"Not linked\" or \"No job (old record)\". Filter chips: All, Not linked, Linked, No job (old record). The filters run on the server (linkState).",
+      "Link existing job card (old quotations only): suggested matches by same customer, phone or model, a search for any job card, an optional note. For the record only: no change to charges or status, works for any job status including…",
+      "Unlink needs a reason. Every link, unlink and \"no job\" mark is kept in the new table quotation_link_log.",
+      "Admin > Masters > Quotation linking (Admin only): the ON/OFF switch for linking, the three counts, and the switch change log. When it is OFF the Link buttons disappear for everyone; Unlink still works. The quotations screen shows Admin an…",
+      "Notifications (the bell, last 14 days) for Service Head and anyone with the unlink or manage permission: every link, unlink, switch change and every In Warranty to Out Warranty change.",
+      "One quotation can now hold several job cards (the UNIQUE on job_card_quotation_links.quotation_id is dropped). A job card still belongs to one quotation only.",
+      "New permissions: quotation_link.link, quotation_link.unlink, quotation_link.manage. Admin has all three. Roles that hold service_job_card.approve_closure (Service Head) get link and unlink. Give the CCE quotation_link.link under Roles if…"
+    ],
+    "needsYou": "pull, run the migration, restart the API, give roles the permissions, hard-refresh. Then link the old quotations (Quotations list, filter Not linked).",
+    "migrations": [
+      "133_quotation_job_link.sql"
+    ],
+    "files": "packages/db/migrations/133_quotation_job_link.sql, packages/db/src/quotation-links.ts, apps/api/src/quotation-links/, apps/web/src/quotation-links.js, app.js, index.html, route-catalog.ts…"
+  },
+  {
     "id": 419,
     "title": "Housekeeping: BUILD_STATUS and AI snapshot test",
     "area": "Portal look & feel",

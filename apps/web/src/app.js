@@ -6973,82 +6973,15 @@ ${bodyHtml}
 
   // Job cards made from this quotation. With two or more units there is one job card per
   // unit: show the progress and a Create button on each unit still waiting for one.
-  function renderQuotationJobCards(quotation, jobResult, approved) {
-    const host = $('#quotationJobUnits');
-    const canWrite = hasPermission('service_job_card.write');
-    const jobs = jobResult.jobCards || (jobResult.jobCard ? [jobResult.jobCard] : []);
+  function renderQuotationJobCards(quotation) {
+    // Modification #420: quotations are made from job cards, so "Create job card" is gone. This
+    // panel shows the job cards linked to the quotation and, for old ones, the Link button.
     $('#quotationJobCardStatus').textContent = '';
     $('#createJobCardFromQuotationButton').hidden = true;
+    const host = $('#quotationJobUnits');
     host.hidden = true;
     host.innerHTML = '';
-    if (jobResult.linkedJobCard) {
-      const linked = jobResult.linkedJobCard;
-      $('#quotationJobCardStatus').innerHTML =
-        `Linked job card: <button class="table-link" type="button" id="viewQuotationJobCardButton">${escapeHtml(linked.jobCardReference)}</button> <span class="jq-chip ref">${escapeHtml(linked.jobFinalStatus || '')}</span>`;
-      $('#viewQuotationJobCardButton').addEventListener('click', () => { setWorkspaceMode('job-cards'); loadJobCardDetail(linked.jobCardId); });
-      return;
-    }
-    if (!approved) {
-      $('#quotationJobCardStatus').textContent =
-        'Status is ' +
-        (quotation.quotationStatus || 'Pending') +
-        '. Save the quotation as Approved (approval / LPO received) to create service job cards.';
-      return;
-    }
-    const openJob = (id) => {
-      setWorkspaceMode('job-cards');
-      loadJobCardDetail(id);
-    };
-    if (!jobResult.perUnit) {
-      if (jobs[0]) {
-        $('#quotationJobCardStatus').innerHTML =
-          `Service job card already created: <button class="table-link" type="button" id="viewQuotationJobCardButton">${escapeHtml(jobs[0].jobCardReference)}</button>`;
-        $('#viewQuotationJobCardButton').addEventListener('click', () => openJob(jobs[0].id));
-      } else {
-        $('#createJobCardFromQuotationButton').hidden = !canWrite;
-      }
-      return;
-    }
-    const total = jobResult.unitCount;
-    const done = jobResult.jobCardCount;
-    const percent = total ? Math.round((done / total) * 100) : 0;
-    const tone = done >= total ? 'jobs-done' : done > 0 ? 'jobs-partial' : '';
-    host.innerHTML = `<div class="q-jobs-head">
-        <div class="q-jobs-title"><strong>Service job cards</strong><span>One job card for each unit</span></div>
-        <div class="q-jobs-progress">
-          <span class="jobs-chip ${tone}">${done} of ${total} created</span>
-          <div class="q-progress" role="progressbar" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}" aria-label="Units with a service job card"><span style="width:${percent}%"></span></div>
-        </div>
-      </div>
-      <ul class="q-job-list">${jobResult.units
-        .map((unit, index) => {
-          const action = unit.jobCard
-            ? `<button class="q-job-link" type="button" data-open-job="${escapeHtml(unit.jobCard.id)}">${escapeHtml(unit.jobCard.jobCardReference)}<span aria-hidden="true">›</span></button>`
-            : canWrite
-              ? `<button class="button button-outline q-job-create" type="button" data-create-unit="${escapeHtml(unit.unitKey)}">Create job card</button>`
-              : '<span class="form-note">Not created yet</span>';
-          const code = unit.partNo || unit.description || `Unit ${index + 1}`;
-          return `<li class="${unit.jobCard ? 'is-done' : ''}">
-            <span class="q-job-num" aria-hidden="true">${unit.jobCard ? '✓' : index + 1}</span>
-            <div class="q-job-info">
-              <div class="q-job-title"><strong>${escapeHtml(code)}</strong>${unit.brand ? `<span class="q-job-brand">${escapeHtml(unit.brand)}</span>` : ''}</div>
-              ${unit.location ? `<div class="q-job-sub">${escapeHtml(unit.location)}</div>` : ''}
-            </div>
-            <div class="q-job-action">${action}</div>
-          </li>`;
-        })
-        .join('')}</ul>`;
-    host.hidden = false;
-    host
-      .querySelectorAll('[data-open-job]')
-      .forEach((button) => button.addEventListener('click', () => openJob(button.dataset.openJob)));
-    host
-      .querySelectorAll('[data-create-unit]')
-      .forEach((button) =>
-        button.addEventListener('click', () =>
-          createJobCardFromQuotation(button.dataset.createUnit),
-        ),
-      );
+    getQuotationLinkUi().renderPanel(quotation);
   }
 
   // 2026-09-29 -> 29 Sep 2026, with no time and no time-zone shift.
@@ -7096,10 +7029,11 @@ ${bodyHtml}
     body.innerHTML = quotations
       .map(
         (q) =>
-          `<tr><td><button class="table-link" type="button" data-quotation-id="${escapeHtml(q.id)}">${escapeHtml(q.quotationReference)}</button></td><td>${escapeHtml(formatDateOnly(q.quotationDate))}</td><td>${escapeHtml(q.customerName || '—')}<br>${escapeHtml(q.contactNumber || '')}${quotationListExtra(q)}</td><td>${customerTypeBadge(q.customerType) || '—'}${q.b2bBranchSchool ? `<br><small>${escapeHtml(q.b2bBranchSchool)}</small>` : ''}</td><td class="num">${money(Number(q.grandTotal) || 0)}</td><td><span class="status ${statusClass(q.quotationStatus)}">${escapeHtml(q.quotationStatus || 'Pending')}</span></td><td>${erpStatusChip(q.erpStatus, q.erpInvoiceNo)}</td><td>${q.erpInvoiceNo ? escapeHtml(q.erpInvoiceNo) : '—'}</td><td>${quotationJobsChip(q)}</td><td>${q.approvalStatus ? `<span class="status ${statusClass(q.approvalStatus)}">${escapeHtml(q.approvalStatus)}</span>` : '—'}</td><td>${escapeHtml(formatDate(q.updatedAt))}</td></tr>`,
+          `<tr><td><button class="table-link" type="button" data-quotation-id="${escapeHtml(q.id)}">${escapeHtml(q.quotationReference)}</button></td><td>${escapeHtml(formatDateOnly(q.quotationDate))}</td><td>${escapeHtml(q.customerName || '—')}<br>${escapeHtml(q.contactNumber || '')}${quotationListExtra(q)}</td><td>${customerTypeBadge(q.customerType) || '—'}${q.b2bBranchSchool ? `<br><small>${escapeHtml(q.b2bBranchSchool)}</small>` : ''}</td><td class="num">${money(Number(q.grandTotal) || 0)}</td><td><span class="status ${statusClass(q.quotationStatus)}">${escapeHtml(q.quotationStatus || 'Pending')}</span></td><td>${erpStatusChip(q.erpStatus, q.erpInvoiceNo)}</td><td>${q.erpInvoiceNo ? escapeHtml(q.erpInvoiceNo) : '—'}</td><td data-qlink-cell="${escapeHtml(q.id)}">${quotationJobsChip(q)}</td><td>${q.approvalStatus ? `<span class="status ${statusClass(q.approvalStatus)}">${escapeHtml(q.approvalStatus)}</span>` : '—'}</td><td>${escapeHtml(formatDate(q.updatedAt))}</td><td data-qlink-action="${escapeHtml(q.id)}"></td></tr>`,
       )
       .join('');
     $('#quotationsEmpty').hidden = quotations.length > 0;
+    getQuotationLinkUi().decorateList(quotations, body);
     $$('#quotationsBody [data-quotation-id]').forEach((button) =>
       button.addEventListener('click', () => loadQuotationDetail(button.dataset.quotationId)),
     );
@@ -7188,8 +7122,11 @@ ${bodyHtml}
     if (erpFilter) params.set('erpStatus', erpFilter);
     const month = $('#quotationMonthFilter').value;
     if (month) params.set('month', month);
+    const linkState = getQuotationLinkUi().linkFilter();
+    if (linkState) params.set('linkState', linkState);
+    getQuotationLinkUi().renderBar(loadQuotations);
     $('#quotationsBody').innerHTML =
-      '<tr><td colspan="11" class="empty-state">Loading quotations…</td></tr>';
+      '<tr><td colspan="12" class="empty-state">Loading quotations…</td></tr>';
     try {
       const result = await apiRequest('/api/quotations?' + params);
       renderQuotations(result.quotations || []);
@@ -18906,6 +18843,7 @@ ${bodyHtml}
     if (hasPermission('admin.users')) tabs.push(['tat', 'TAT']);
     if (hasPermission('leave_planner.manage')) tabs.push(['staff', 'Service staff']);
     if (hasPermission('petty_cash.manage')) tabs.push(['petty-cash', 'Petty cash']);
+    if (hasPermission('quotation_link.manage')) tabs.push(['quotation-link', 'Quotation linking']);
     if (!tabs.some(([key]) => key === mastersTab)) mastersTab = tabs[0][0];
     root.innerHTML =
       '<div class="ws-tabs" role="tablist" aria-label="Masters">' +
@@ -18937,6 +18875,7 @@ ${bodyHtml}
     else if (mastersTab === 'tat') await renderTatSettingsTab(body);
     else if (mastersTab === 'staff') await getLeaveUi().renderStaffMaster(body);
     else if (mastersTab === 'petty-cash') await getPettyCashUi().renderSettings(body);
+    else if (mastersTab === 'quotation-link') await getQuotationLinkUi().renderSettings(body);
     else if (mastersTab === 'ai') {
       body.innerHTML =
         '<p class="form-note">Optional. Connects an AI service that can put the Thomson Smart advice into words. Prices, days and margins are always worked out by the portal; the AI only writes the sentences. With no key, or if the AI fails, the calculator shows its own computed advice. The key is stored encrypted and is never shown again.</p>' +
@@ -26734,6 +26673,25 @@ ${bodyHtml}
         },
       });
     return pettyCashUi;
+  }
+  let quotationLinkUi = null;
+  function getQuotationLinkUi() {
+    if (!quotationLinkUi)
+      quotationLinkUi = window.JdQuotationLinks.create({
+        apiRequest,
+        escapeHtml,
+        refreshList: () => loadQuotations(),
+        openMasters: () => {
+          mastersTab = 'quotation-link';
+          setWorkspaceMode('masters');
+        },
+        openQuotation: (id) => loadQuotationDetail(id),
+        openJobCard: (id) => {
+          setWorkspaceMode('job-cards');
+          loadJobCardDetail(id);
+        },
+      });
+    return quotationLinkUi;
   }
   let leaveUi = null;
   function getLeaveUi() {

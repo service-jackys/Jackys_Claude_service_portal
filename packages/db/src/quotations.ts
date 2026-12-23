@@ -280,6 +280,8 @@ export async function listQuotations(
     quotationStatus?: string;
     erpStatus?: string;
     customerType?: string;
+    // Old-quotation clean-up (modification #420).
+    linkState?: 'not-linked' | 'linked' | 'no-job';
     // Quotation month as YYYY-MM (the Records > Quotations month filter).
     month?: string;
     page: number;
@@ -301,6 +303,13 @@ export async function listQuotations(
   if (query.quotationStatus) filters.push(`quotation_status = ${add(query.quotationStatus)}`);
   if (query.erpStatus) filters.push(`erp_status = ${add(query.erpStatus)}`);
   if (query.customerType) filters.push(`customer_type = ${add(query.customerType)}`);
+  if (query.linkState) {
+    const hasJob = `(EXISTS (SELECT 1 FROM job_card_quotation_links l WHERE l.quotation_id = quotations.id) OR EXISTS (SELECT 1 FROM service_job_cards j WHERE j.quotation_id = quotations.id))`;
+    if (query.linkState === 'linked') filters.push(hasJob);
+    else if (query.linkState === 'no-job')
+      filters.push(`(NOT ${hasJob} AND quotations.no_job_old_record)`);
+    else filters.push(`(NOT ${hasJob} AND NOT quotations.no_job_old_record)`);
+  }
   if (query.month) filters.push(`to_char(quotation_date, 'YYYY-MM') = ${add(query.month)}`);
   if (query.search) {
     const parameter = add(`%${query.search}%`);

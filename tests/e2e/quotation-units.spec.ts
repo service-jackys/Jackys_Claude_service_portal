@@ -54,6 +54,14 @@ async function mockPortal(
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
     if (options.handle && (await options.handle(url, request, json))) return;
+    if (url.pathname === '/api/quotation-links/overview')
+      return json({
+        linkingEnabled: true,
+        counts: { notLinked: 0, linked: 0, noJob: 0 },
+        can: { link: false, unlink: false, manage: false },
+        switchLog: [],
+      });
+    if (url.pathname === '/api/quotation-links/state') return json({ state: {} });
     if (url.pathname === '/api/auth/login') return json({ token: 'test-token' });
     if (url.pathname === '/api/auth/me') {
       return json({
@@ -323,7 +331,7 @@ test.describe('quotation customer type, status and job card', () => {
     await expect(row).toContainText('Pending');
     await page.getByRole('button', { name: 'QO-2026-00014' }).click();
     await expect(page.locator('#createJobCardFromQuotationButton')).toBeHidden();
-    await expect(page.locator('#quotationJobCardStatus')).toContainText('Approved');
+    await expect(page.locator('#quotationLinkedJobs')).toContainText('Linked job cards');
   });
 });
 
@@ -345,18 +353,45 @@ test.describe('quotations list: month filter, report and ORION Ref', () => {
   test('Job cards shows the unit count until Approved and Invoiced; ORION Ref replaces Units', async ({
     page,
   }) => {
-    await mockPortal(page, {}, { quotations: rows });
+    await mockPortal(
+      page,
+      {},
+      {
+        quotations: rows,
+        handle: async (url, _request, json) => {
+          if (url.pathname === '/api/quotation-links/state') {
+            await json({
+              state: {
+                '3': {
+                  jobs: [
+                    {
+                      jobCardId: '5',
+                      jobCardReference: 'JBC-2026-00005',
+                      jobFinalStatus: 'WIP',
+                      linkKind: 'new',
+                    },
+                  ],
+                  noJob: false,
+                },
+              },
+            });
+            return true;
+          }
+          return false;
+        },
+      },
+    );
     const table = page.locator('#quotationsBody').locator('xpath=ancestor::table');
-    await expect(table.locator('th')).toContainText(['ORION Ref', 'Job cards']);
+    await expect(table.locator('th')).toContainText(['ORION Ref', 'Job cards', 'Action']);
     await expect(table.locator('th', { hasText: /^Units$/ })).toHaveCount(0);
     const a = page.locator('#quotationsBody tr', { hasText: 'QO-A' });
     const b = page.locator('#quotationsBody tr', { hasText: 'QO-B' });
     const c = page.locator('#quotationsBody tr', { hasText: 'QO-C' });
-    // Pending, and Approved but not yet invoiced: just the units.
-    await expect(a.locator('.jobs-chip')).toHaveText('8 units');
-    await expect(b.locator('.jobs-chip')).toHaveText('8 units');
-    // Approved and Invoiced: job card progress, plus the ORION invoice number.
-    await expect(c.locator('.jobs-chip')).toHaveText('0 of 8 created');
+    // No job card linked yet: "Not linked" with the units. A linked quotation shows its job card.
+    await expect(a.locator('[data-qlink-cell]')).toContainText('Not linked');
+    await expect(a.locator('[data-qlink-cell]')).toContainText('8 units');
+    await expect(b.locator('[data-qlink-cell]')).toContainText('Not linked');
+    await expect(c.locator('[data-qlink-cell]')).toContainText('JBC-2026-00005');
     await expect(c).toContainText('ORN-777');
     await expect(a.locator('td').nth(7)).toHaveText('—');
   });
@@ -484,7 +519,6 @@ test('a school quote shows its units and job cards, and each unit gets its own j
     unitCount: 3,
     jobCardCount: 1,
   };
-  const prefillUrls: string[] = [];
   await mockPortal(
     page,
     {},
@@ -492,6 +526,24 @@ test('a school quote shows its units and job cards, and each unit gets its own j
       permissions: ['service_job_card.write'],
       quotations: [school],
       handle: async (url, request, json) => {
+        if (url.pathname === '/api/quotation-links/state') {
+          await json({
+            state: {
+              '900': {
+                jobs: [
+                  {
+                    jobCardId: '71',
+                    jobCardReference: 'JC-1',
+                    jobFinalStatus: 'WIP',
+                    linkKind: 'unit',
+                  },
+                ],
+                noJob: false,
+              },
+            },
+          });
+          return true;
+        }
         if (url.pathname === '/api/quotations/900') {
           await json({ quotation: school });
           return true;
@@ -529,41 +581,26 @@ test('a school quote shows its units and job cards, and each unit gets its own j
           });
           return true;
         }
-        if (url.pathname === '/api/quotations/900/job-card/prefill') {
-          prefillUrls.push(url.search);
-          await json({
-            content: { customerName: 'GEMS Wellington', complaint: 'Not cooling 2' },
-            initialJobFinalStatus: 'Customer approval pending',
-          });
-          return true;
-        }
         return false;
       },
     },
   );
-  // The list shows the unit count and how many job cards exist.
+  // The list shows the job cards linked to the quotation.
   const row = page.locator('#quotationsBody tr', { hasText: 'QO-2026-00900' });
-  await expect(row).toContainText('1 of 3 created');
+  await expect(row.locator('[data-qlink-cell]')).toContainText('JC-1');
   // The Units column is gone; the ORION invoice number has its own column.
   await expect(
     page.locator('#quotationsBody').locator('xpath=ancestor::table//th'),
   ).not.toContainText(['Units']);
   await expect(row).toContainText('INV-900');
-  // Opening a quotation brings the edit page into view with its job-card progress.
+  // Opening a quotation shows its linked job cards. There is no "Create job card" button any more.
   await row.getByRole('button', { name: 'QO-2026-00900' }).click();
-  await expect(page.locator('#quotationJobUnits')).toContainText('1 of 3 created');
-  await expect(page.locator('#quotationJobUnits')).toContainText('AC200');
-  await expect(page.locator('#quotationJobUnits')).not.toContainText('Split AC');
+  await expect(page.locator('#quotationLinkedJobs')).toContainText('1 of 3 linked');
+  await expect(page.locator('#quotationLinkedJobs')).toContainText('JC-1');
+  await expect(page.locator('[data-create-unit]')).toHaveCount(0);
+  await expect(page.locator('#createJobCardFromQuotationButton')).toBeHidden();
   await expect(page.locator('#quotationDetailMeta')).toContainText('3 units');
   await expect(page.locator('#quotationDetailHeading')).toBeFocused();
-  // Creating a job card for unit 2 opens the Service job cards page, not the quotation page.
-  await page.locator('[data-create-unit="u2"]').click();
-  await expect.poll(() => prefillUrls).toEqual(['?unit=u2']);
-  await expect(page.locator('#jobCardWorkspace')).toBeVisible();
-  await expect(page.locator('#quotationWorkspace')).toBeHidden();
-  const panel = page.locator('#jobCardWorkspace #quotationJobCardCreatePanel');
-  await expect(panel).toBeVisible();
-  await expect(panel).toContainText('unit 2 of 3');
 });
 
 test.describe('quotation list date', () => {

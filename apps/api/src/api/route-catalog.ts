@@ -92,6 +92,8 @@ import { createLeaveHandlers } from '../staff-leave/routes.js';
 import { createLeaveService } from '../staff-leave/service.js';
 import { createPettyCashHandlers } from '../petty-cash/routes.js';
 import { createPettyCashService } from '../petty-cash/service.js';
+import { createQuotationLinkHandlers } from '../quotation-links/routes.js';
+import { createQuotationLinkService } from '../quotation-links/service.js';
 import { createRoiHandlers } from '../roi-tasks/routes.js';
 import { createRoiService } from '../roi-tasks/service.js';
 import { createPricingConfigService } from '../pricing-config/service.js';
@@ -458,7 +460,10 @@ export function createRouteCatalog(
         createServiceTypeService(pool),
         requirePermission,
         createApplicationAuth(pool, localAuth).requireSignedIn,
-        (auth) => createPettyCashService(pool).bellItems(auth),
+        async (auth) => [
+          ...(await createPettyCashService(pool).bellItems(auth)),
+          ...(await createQuotationLinkService(pool).bellItems(auth)),
+        ],
       )
     : {
         list: [
@@ -1007,6 +1012,23 @@ export function createRouteCatalog(
         'downloadScan',
         'settings',
         'saveSettings',
+      ]);
+  const quotationLinkHandlers = pool
+    ? createQuotationLinkHandlers(
+        createQuotationLinkService(pool),
+        requirePermission,
+        requireAnyPermission,
+      )
+    : unavailableHandlers([
+        'overview',
+        'state',
+        'pickJobs',
+        'suggestions',
+        'linkJob',
+        'unlinkJob',
+        'noJob',
+        'setSwitch',
+        'log',
       ]);
   const leaveHandlers = pool
     ? createLeaveHandlers(createLeaveService(pool), requirePermission, requireAnyPermission)
@@ -5254,6 +5276,112 @@ export function createRouteCatalog(
         requestBody: 'leave' as const,
         responses: [200, 400, 401, 403, 500],
         handlers: leaveHandlers.limits,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/quotation-links/overview',
+        operationId: 'getQuotationLinkOverview',
+        tags: ['Quotations'],
+        summary: 'Old-quotation clean-up counts, the Admin switch and what the caller may do',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: quotationLinkHandlers.overview,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/quotation-links/state',
+        operationId: 'getQuotationLinkState',
+        tags: ['Quotations'],
+        summary: 'Linked job cards of many quotations (ids=1,2,3)',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'ids', in: 'query', required: true, schema: { type: 'string' } }],
+        responses: [200, 401, 403, 500],
+        handlers: quotationLinkHandlers.state,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/quotation-links/pick-jobs',
+        operationId: 'listQuotationPickJobs',
+        tags: ['Quotations'],
+        summary: 'Open job cards for the new-quotation pick list',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'search', in: 'query', required: false, schema: { type: 'string' } }],
+        responses: [200, 401, 403, 500],
+        handlers: quotationLinkHandlers.pickJobs,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/quotation-links/log',
+        operationId: 'listQuotationLinkLog',
+        tags: ['Quotations'],
+        summary: 'Quotation link log: every link and unlink with who, when and why',
+        security: 'bearerAuth' as const,
+        parameters: [
+          { name: 'quotationId', in: 'query', required: false, schema: { type: 'string' } },
+        ],
+        responses: [200, 401, 403, 500],
+        handlers: quotationLinkHandlers.log,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/quotation-links/switch',
+        operationId: 'setQuotationLinkSwitch',
+        tags: ['Quotations'],
+        summary: 'Turn old-quotation linking on or off (Admin)',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: quotationLinkHandlers.setSwitch,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/quotations/{id}/link-suggestions',
+        operationId: 'suggestQuotationJobCards',
+        tags: ['Quotations'],
+        summary: 'Job cards that look like this old quotation (same customer, phone or model)',
+        security: 'bearerAuth' as const,
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'search', in: 'query', required: false, schema: { type: 'string' } },
+        ],
+        responses: [200, 400, 401, 403, 500],
+        handlers: quotationLinkHandlers.suggestions,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/quotations/{id}/link-job',
+        operationId: 'linkQuotationJobCard',
+        tags: ['Quotations'],
+        summary: 'Link an old quotation to an existing job card, for the record only',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: quotationLinkHandlers.linkJob,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/quotations/{id}/unlink-job',
+        operationId: 'unlinkQuotationJobCard',
+        tags: ['Quotations'],
+        summary: 'Unlink a job card from its quotation (reason required)',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: quotationLinkHandlers.unlinkJob,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/quotations/{id}/no-job',
+        operationId: 'markQuotationNoJob',
+        tags: ['Quotations'],
+        summary: 'Mark an old quotation as having no job card (old record)',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: quotationLinkHandlers.noJob,
       },
       {
         method: 'get' as const,

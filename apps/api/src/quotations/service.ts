@@ -213,6 +213,7 @@ export function createQuotationService(pool: Pool) {
         quotationStatus: data.quotationStatus,
         erpStatus: data.erpStatus,
         customerType: data.customerType,
+        linkState: data.linkState,
         month: data.month,
         page: data.page,
         pageSize: data.pageSize,

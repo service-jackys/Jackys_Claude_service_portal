@@ -23325,6 +23325,7 @@
                     New quotation
                   </button>
                 </div>
+                <div id="quotationLinkBar"></div>
                 <div class="inbox-tools">
                   <label class="visually-hidden" for="quotationSearch">Search quotations</label>
                   <input
@@ -23369,6 +23370,7 @@
                         <th>Job cards</th>
                         <th>Customer approval</th>
                         <th>Updated</th>
+                        <th>Action</th>
                       </tr>
                     </thead>
                     <tbody id="quotationsBody"></tbody>
@@ -23443,6 +23445,7 @@
                     aria-live="polite"
                     hidden
                   ></section>
+                  <section id="quotationLinkedJobs" aria-live="polite" hidden></section>
                   <form id="quotationEditForm" class="q-edit-form" novalidate>
                     <div id="quotationEditFields"></div>
                     <div class="form-footer">
@@ -26271,6 +26274,7 @@
     <script src="/portal/tasks.js" defer></script>
     <script src="/portal/leave.js" defer></script>
     <script src="/portal/petty-cash.js" defer></script>
+    <script src="/portal/quotation-links.js" defer></script>
     <script src="/portal/chat.js" defer></script>
     <script src="/portal/app.js" defer></script>
     <dialog class="pw-dialog" id="passwordDialog" aria-labelledby="passwordDialogTitle">
