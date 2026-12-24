@@ -2875,7 +2875,10 @@ export const fleetVehicleSchema = z.object({
   makeModel: fleetText(80),
   bodyType: fleetText(60),
   modelYear: fleetNumber(z.number().int().min(1980).max(2100)),
-  mainDriver: fleetText(80),
+  mainDriverId: z
+    .union([z.literal(''), z.coerce.string().regex(/^\d+$/)])
+    .nullish()
+    .transform((value) => value || null),
   currentKm: fleetNumber(z.number().int().min(0).max(5_000_000)),
   registrationExpiry: fleetDate,
   insuranceExpiry: fleetDate,
@@ -2896,3 +2899,43 @@ export const fleetServiceSchema = z.object({
   invoiceNo: fleetText(60),
   cost: fleetNumber(z.number().min(0).max(10_000_000)),
 });
+
+// Fleet drivers, temporary changes and fines (modification #430).
+const fleetId = z.coerce.string().regex(/^\d+$/);
+const fleetDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((value) => !Number.isNaN(Date.parse(value)), 'Not a date');
+export const fleetDriverSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  phone: fleetText(30),
+  licenceNo: fleetText(30),
+  licenceExpiry: fleetDate,
+  active: z.boolean().default(true),
+});
+export const fleetDriverChangeSchema = z.object({
+  vehicleId: fleetId,
+  driverId: fleetId,
+  startsOn: fleetDay,
+  endsOn: fleetDay,
+  reason: fleetText(200),
+});
+export const fleetFineSchema = z.object({
+  vehicleId: fleetId,
+  finedOn: fleetDay,
+  finedTime: z
+    .union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)])
+    .nullish()
+    .transform((value) => value || null),
+  place: fleetText(120),
+  violation: z.string().trim().min(1).max(120),
+  amount: z.preprocess(
+    (value) => (value === '' || value === undefined || value === null ? undefined : Number(value)),
+    z.number().min(0).max(1_000_000),
+  ),
+  blackPoints: z.preprocess(
+    (value) => (value === '' || value === undefined || value === null ? 0 : Number(value)),
+    z.number().int().min(0).max(100),
+  ),
+});
+export const fleetConfirmFineSchema = z.object({ driverId: fleetId });

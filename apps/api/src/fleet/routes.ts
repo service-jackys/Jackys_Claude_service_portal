@@ -115,6 +115,85 @@ export function createFleetHandlers(
         response.status(204).send();
       }),
     ],
+    drivers: [
+      see,
+      wrap(async (_auth, _request, response) => void response.json(await service.drivers())),
+    ],
+    createDriver: [
+      write,
+      wrap(async (auth, request, response) => {
+        response.status(201).json({ driver: await service.saveDriver(auth, null, request.body) });
+      }),
+    ],
+    updateDriver: [
+      write,
+      wrap(async (auth, request, response) => {
+        response.json({ driver: await service.saveDriver(auth, id(request), request.body) });
+      }),
+    ],
+    createChange: [
+      write,
+      wrap(async (auth, request, response) => {
+        response.status(201).json(await service.addChange(auth, request.body));
+      }),
+    ],
+    removeChange: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.removeChange(auth, id(request));
+        response.status(204).send();
+      }),
+    ],
+    fines: [
+      see,
+      wrap(async (_auth, _request, response) => void response.json(await service.fines())),
+    ],
+    createFine: [
+      write,
+      upload.single('file'),
+      wrap(async (auth, request, response) => {
+        const file = (request as typeof request & { file?: Parameters<FleetService['addFine']>[2] })
+          .file;
+        response.status(201).json(await service.addFine(auth, request.body, file));
+      }),
+    ],
+    confirmFine: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.confirmFine(auth, id(request), request.body);
+        response.status(204).send();
+      }),
+    ],
+    payFine: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.payFine(auth, id(request));
+        response.status(204).send();
+      }),
+    ],
+    removeFine: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.removeFine(auth, id(request));
+        response.status(204).send();
+      }),
+    ],
+    downloadFineFile: [
+      wrap(async (_auth, request, response) => {
+        const { document, buffer } = await service.downloadFineFile(
+          id(request),
+          String(request.query.token ?? ''),
+          String(request.query.expires ?? ''),
+        );
+        response
+          .set('Content-Type', document.contentType)
+          .set(
+            'Content-Disposition',
+            `inline; filename*=UTF-8''${encodeURIComponent(document.fileName)}`,
+          )
+          .send(buffer);
+      }),
+    ],
     // Signed-URL download, authorised by token and expiry like job-card attachments.
     downloadDocument: [
       wrap(async (_auth, request, response) => {

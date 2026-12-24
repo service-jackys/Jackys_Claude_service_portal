@@ -8079,3 +8079,19 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 **Files.** apps/web/src/app.js, apps/web/src/index.html (styles), tests/e2e/transport-rules.spec.ts, modification.md.
 
 **Needs you:** with #249: pull, migrate, restart, hard-refresh the browser.
+
+## Modification #430 — Fleet drivers and fines
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API and hard-refresh.
+- **Scope:** Operations > Fleet only.
+
+**What changed.**
+- New Drivers screen: driver list with licence expiry, "Change driver for a period" and the history of changes.
+- New Fines screen: add a fine from the HR message, with the file attached. The portal shows who was driving on that date. Status goes Open, Driver confirmed, Paid.
+- Overview shows open fines, and "today: name" when a temporary driver has the vehicle.
+- Main driver on a vehicle is now picked from the driver list. Names typed earlier become driver records.
+- Fleet in the menu now has Overview, Vehicles, Drivers and Fines.
+- No new permissions: the two fleet permissions cover drivers and fines.
+
+**Files.** packages/db/migrations/135_fleet_drivers_fines.sql, packages/db/src/fleet-drivers.ts, packages/contracts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/web/src/fleet.js, fleet.css, index.html, phone.js, tests/integration/fleet-drivers.test.ts.

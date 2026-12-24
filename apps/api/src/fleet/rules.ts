@@ -182,3 +182,12 @@ export function vehicleStatus(rows: MaintenanceRow[], documents: Status[]): Stat
     return { level: 'none', label: 'Details missing' };
   return { level: 'green', label: 'OK' };
 }
+
+export function licenceStatus(expiry: string | null, today: string): Status {
+  if (!expiry) return { level: 'none', label: 'Not entered' };
+  const days = daysBetween(today, expiry);
+  if (days < 0) return { level: 'red', label: 'Expired' };
+  if (days <= DOCUMENT_WARNING_DAYS)
+    return { level: 'amber', label: `Expires in ${days} ${plural(days)}` };
+  return { level: 'green', label: 'Valid' };
+}

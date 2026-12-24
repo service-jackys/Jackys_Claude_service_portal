@@ -6,6 +6,7 @@ export type FleetVehicle = {
   makeModel: string | null;
   bodyType: string | null;
   modelYear: number | null;
+  mainDriverId: string | null;
   mainDriver: string | null;
   currentKm: number | null;
   currentKmOn: string | null;
@@ -16,7 +17,7 @@ export type FleetVehicle = {
   notes: string | null;
   active: boolean;
 };
-export type FleetVehicleInput = Omit<FleetVehicle, 'id' | 'currentKmOn'>;
+export type FleetVehicleInput = Omit<FleetVehicle, 'id' | 'currentKmOn' | 'mainDriver'>;
 export type FleetServiceRecord = {
   id: string;
   vehicleId: string;
@@ -44,7 +45,8 @@ export type FleetDocument = {
 
 const day = (column: string, as: string) => `to_char(${column}, 'YYYY-MM-DD') AS "${as}"`;
 const vehicleColumns = `id, plate_no AS "plateNo", make_model AS "makeModel", body_type AS "bodyType",
-  model_year AS "modelYear", main_driver AS "mainDriver", current_km AS "currentKm",
+  model_year AS "modelYear", main_driver_id AS "mainDriverId",
+  (SELECT name FROM fleet_drivers d WHERE d.id = fleet_vehicles.main_driver_id) AS "mainDriver", current_km AS "currentKm",
   ${day('current_km_on', 'currentKmOn')}, ${day('registration_expiry', 'registrationExpiry')},
   ${day('insurance_expiry', 'insuranceExpiry')}, ${day('last_inspection_on', 'lastInspectionOn')},
   last_inspection_result AS "lastInspectionResult", notes, active`;
@@ -80,7 +82,7 @@ const vehicleValues = (v: FleetVehicleInput, kmOn: string | null) => [
   v.makeModel,
   v.bodyType,
   v.modelYear,
-  v.mainDriver,
+  v.mainDriverId,
   v.currentKm,
   kmOn,
   v.registrationExpiry,
@@ -97,7 +99,7 @@ export async function insertFleetVehicle(
   kmOn: string | null,
 ): Promise<string> {
   const result = await client.query<{ id: string }>(
-    `INSERT INTO fleet_vehicles (plate_no, make_model, body_type, model_year, main_driver, current_km,
+    `INSERT INTO fleet_vehicles (plate_no, make_model, body_type, model_year, main_driver_id, current_km,
        current_km_on, registration_expiry, insurance_expiry, last_inspection_on,
        last_inspection_result, notes, active)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
@@ -114,7 +116,7 @@ export async function updateFleetVehicle(
 ): Promise<string> {
   await client.query(
     `UPDATE fleet_vehicles SET plate_no = $1, make_model = $2, body_type = $3, model_year = $4,
-       main_driver = $5, current_km = $6, current_km_on = $7, registration_expiry = $8,
+       main_driver_id = $5, current_km = $6, current_km_on = $7, registration_expiry = $8,
        insurance_expiry = $9, last_inspection_on = $10, last_inspection_result = $11, notes = $12,
        active = $13, updated_at = now() WHERE id = $14`,
     [...vehicleValues(input, kmOn), id],

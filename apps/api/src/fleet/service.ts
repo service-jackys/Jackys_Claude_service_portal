@@ -34,23 +34,18 @@ import {
 } from '../attachments/storage.js';
 import { expiryStatus, maintenanceRows, vehicleStatus } from './rules.js';
 
-export class FleetError extends Error {
-  constructor(
-    public readonly code: 'not-found' | 'invalid' | 'duplicate',
-    message: string,
-  ) {
-    super(message);
-  }
-}
+import { FleetError, idOf, type FleetUpload } from './common.js';
+import { createDriverFineService, driverOn } from './drivers-fines.js';
+import {
+  listFleetDriverChanges,
+  listFleetDrivers,
+  listFleetFines,
+  findFleetDriver,
+} from '../../../../packages/db/src/fleet-drivers.js';
 
-export type FleetUpload = { originalname: string; mimetype: string; size: number; buffer: Buffer };
+export { FleetError, type FleetUpload };
 
 const dubaiToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
-const idOf = (value: string) => {
-  if (!/^\d+$/.test(value)) throw new FleetError('not-found', 'Not found.');
-  return value;
-};
-
 function summary(vehicle: FleetVehicle, services: FleetServiceRecord[], today: string) {
   const maintenance = maintenanceRows(services, vehicle.currentKm, today);
   const registration = expiryStatus(vehicle.registrationExpiry, today);
@@ -116,6 +111,8 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     try {
       const vehicles = await listFleetVehicles(client);
       const services = await listFleetServices(client);
+      const changes = await listFleetDriverChanges(client);
+      const openFines = (await listFleetFines(client)).filter((f) => f.status !== 'paid');
       const rows = vehicles.map((vehicle) => {
         const own = services.filter((s) => s.vehicleId === vehicle.id);
         const s = summary(vehicle, own, now);
@@ -129,7 +126,8 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
                 (a.nextKm ?? Infinity) - (b.nextKm ?? Infinity) ||
                 (a.nextOn ?? '9999').localeCompare(b.nextOn ?? '9999'),
             )[0] ?? null;
-        return { ...vehicle, ...s, next };
+        const todayDriver = driverOn(changes, vehicle.id, now)?.driverName ?? null;
+        return { ...vehicle, ...s, next, todayDriver };
       });
       const active = rows.filter((v) => v.active);
       const year = now.slice(0, 4);
@@ -164,6 +162,8 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
         vehicles: rows,
         doNext,
         totals: {
+          openFines: openFines.length,
+          openFinesAmount: openFines.reduce((sum, f) => sum + f.amount, 0),
           vehicles: active.length,
           overdue: active.filter((v) => has(v, 'red')).length,
           dueSoon: active.filter((v) => !has(v, 'red') && has(v, 'amber')).length,
@@ -194,8 +194,15 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
           };
         },
       );
+      const todayDriver =
+        driverOn(await listFleetDriverChanges(client), record.id, today())?.driverName ?? null;
       return {
-        vehicle: { ...record, ...summary(record, services, today()) },
+        drivers: (await listFleetDrivers(client)).map((d) => ({
+          id: d.id,
+          name: d.name,
+          active: d.active,
+        })),
+        vehicle: { ...record, ...summary(record, services, today()), todayDriver },
         services,
         documents,
       };
@@ -209,6 +216,8 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     return unique(() =>
       withTransaction(pool, async (client) => {
         const existing = id ? await requireVehicle(client, id) : null;
+        if (input.mainDriverId && !(await findFleetDriver(client, input.mainDriverId)))
+          throw new FleetError('invalid', 'Choose the main driver from the list.');
         const kmOn =
           input.currentKm === null
             ? null
@@ -335,6 +344,7 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
   }
 
   return {
+    ...createDriverFineService(pool, today),
     overview,
     vehicle,
     saveVehicle,
