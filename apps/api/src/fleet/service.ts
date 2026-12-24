@@ -1,0 +1,332 @@
+import type { Pool, PoolClient } from 'pg';
+import {
+  fleetServiceSchema,
+  fleetVehicleSchema,
+} from '../../../../packages/contracts/src/index.js';
+import { FLEET_DOCUMENT_TYPES } from '../../../../packages/contracts/src/index.js';
+import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
+import {
+  deleteFleetDocument,
+  deleteFleetService,
+  findFleetDocument,
+  findFleetService,
+  findFleetVehicle,
+  insertFleetDocument,
+  insertFleetService,
+  insertFleetVehicle,
+  listFleetDocuments,
+  listFleetServices,
+  listFleetVehicles,
+  raiseFleetKm,
+  updateFleetService,
+  updateFleetVehicle,
+  type FleetServiceRecord,
+  type FleetVehicle,
+} from '../../../../packages/db/src/fleet.js';
+import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import type { ApplicationAuth } from '../auth/application-auth.js';
+import { createSignedDownloadToken, verifySignedDownloadToken } from '../attachments/signed-url.js';
+import {
+  deleteAttachmentFile,
+  readAttachmentFile,
+  saveAttachmentFile,
+  validateAttachment,
+} from '../attachments/storage.js';
+import { expiryStatus, maintenanceRows, vehicleStatus } from './rules.js';
+
+export class FleetError extends Error {
+  constructor(
+    public readonly code: 'not-found' | 'invalid' | 'duplicate',
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export type FleetUpload = { originalname: string; mimetype: string; size: number; buffer: Buffer };
+
+const dubaiToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+const idOf = (value: string) => {
+  if (!/^\d+$/.test(value)) throw new FleetError('not-found', 'Not found.');
+  return value;
+};
+
+function summary(vehicle: FleetVehicle, services: FleetServiceRecord[], today: string) {
+  const maintenance = maintenanceRows(services, vehicle.currentKm, today);
+  const registration = expiryStatus(vehicle.registrationExpiry, today);
+  const insurance = expiryStatus(vehicle.insuranceExpiry, today);
+  return {
+    maintenance,
+    registration,
+    insurance,
+    status: vehicleStatus(maintenance, [registration, insurance]),
+  };
+}
+
+export function createFleetService(pool: Pool, today: () => string = dubaiToday) {
+  const requireVehicle = async (client: PoolClient, id: string) => {
+    const vehicle = await findFleetVehicle(client, idOf(id));
+    if (!vehicle) throw new FleetError('not-found', 'Vehicle not found.');
+    return vehicle;
+  };
+  const audit = (
+    client: PoolClient,
+    auth: ApplicationAuth,
+    action: string,
+    vehicleId: string,
+    metadata: Record<string, unknown> = {},
+  ) =>
+    insertAuditEvent(client, {
+      actorProfileId: auth.profileId,
+      action,
+      targetType: 'fleet_vehicle',
+      targetId: vehicleId,
+      metadata,
+    });
+  const unique = async <T>(run: () => Promise<T>): Promise<T> => {
+    try {
+      return await run();
+    } catch (error) {
+      if ((error as { code?: string }).code === '23505')
+        throw new FleetError('duplicate', 'A vehicle with this plate number already exists.');
+      throw error;
+    }
+  };
+
+  async function overview() {
+    const now = today();
+    const client = await pool.connect();
+    try {
+      const vehicles = await listFleetVehicles(client);
+      const services = await listFleetServices(client);
+      const rows = vehicles.map((vehicle) => {
+        const own = services.filter((s) => s.vehicleId === vehicle.id);
+        const s = summary(vehicle, own, now);
+        const order = { red: 0, amber: 1, green: 2, none: 3 };
+        const next =
+          s.maintenance
+            .filter((m) => m.nextKm !== null || m.nextOn !== null)
+            .sort(
+              (a, b) =>
+                order[a.status.level] - order[b.status.level] ||
+                (a.nextKm ?? Infinity) - (b.nextKm ?? Infinity) ||
+                (a.nextOn ?? '9999').localeCompare(b.nextOn ?? '9999'),
+            )[0] ?? null;
+        return { ...vehicle, ...s, next };
+      });
+      const active = rows.filter((v) => v.active);
+      const year = now.slice(0, 4);
+      const doNext = active.flatMap((v) => [
+        ...v.maintenance
+          .filter((m) => m.status.level === 'red' || m.status.level === 'amber')
+          .map((m) => ({
+            vehicleId: v.id,
+            level: m.status.level,
+            badge: m.status.label,
+            text: `${v.plateNo}: ${m.label.toLowerCase()}`,
+            expiresOn: null as string | null,
+          })),
+        ...[
+          { name: 'registration', status: v.registration, on: v.registrationExpiry },
+          { name: 'insurance', status: v.insurance, on: v.insuranceExpiry },
+        ]
+          .filter((d) => d.status.level === 'red' || d.status.level === 'amber')
+          .map((d) => ({
+            vehicleId: v.id,
+            level: d.status.level,
+            badge: d.status.label,
+            text: `${v.plateNo}: ${d.name} expiry date`,
+            expiresOn: d.on,
+          })),
+      ]);
+      doNext.sort((a, b) => Number(b.level === 'red') - Number(a.level === 'red'));
+      const has = (v: (typeof active)[number], level: string) =>
+        v.maintenance.some((m) => m.status.level === level);
+      return {
+        today: now,
+        vehicles: rows,
+        doNext,
+        totals: {
+          vehicles: active.length,
+          overdue: active.filter((v) => has(v, 'red')).length,
+          dueSoon: active.filter((v) => !has(v, 'red') && has(v, 'amber')).length,
+          documentsExpiring: active
+            .flatMap((v) => [v.registration, v.insurance])
+            .filter((s) => s.level === 'red' || s.level === 'amber').length,
+          costThisYear: services
+            .filter((s) => s.servicedOn.startsWith(year))
+            .reduce((sum, s) => sum + (s.cost ?? 0), 0),
+        },
+      };
+    } finally {
+      client.release();
+    }
+  }
+
+  async function vehicle(id: string) {
+    const client = await pool.connect();
+    try {
+      const record = await requireVehicle(client, id);
+      const services = await listFleetServices(client, record.id);
+      const documents = (await listFleetDocuments(client, record.id)).map(
+        ({ storageKey: _key, ...document }) => {
+          const { token, expiresAt } = createSignedDownloadToken(`fleet-${document.id}`);
+          return {
+            ...document,
+            url: `/api/fleet/files/${document.id}/download?token=${token}&expires=${expiresAt}`,
+          };
+        },
+      );
+      return {
+        vehicle: { ...record, ...summary(record, services, today()) },
+        services,
+        documents,
+      };
+    } finally {
+      client.release();
+    }
+  }
+
+  async function saveVehicle(auth: ApplicationAuth, id: string | null, body: unknown) {
+    const input = fleetVehicleSchema.parse(body);
+    return unique(() =>
+      withTransaction(pool, async (client) => {
+        const existing = id ? await requireVehicle(client, id) : null;
+        const kmOn =
+          input.currentKm === null
+            ? null
+            : input.currentKm === existing?.currentKm
+              ? existing.currentKmOn
+              : today();
+        const vehicleId = existing
+          ? await updateFleetVehicle(client, existing.id, input, kmOn)
+          : await insertFleetVehicle(client, input, kmOn);
+        await audit(
+          client,
+          auth,
+          existing ? 'fleet.vehicle.updated' : 'fleet.vehicle.added',
+          vehicleId,
+          {
+            plateNo: input.plateNo,
+          },
+        );
+        return findFleetVehicle(client, vehicleId);
+      }),
+    );
+  }
+
+  const parseService = (body: unknown) => {
+    const input = fleetServiceSchema.parse(body);
+    if (input.servicedOn > today())
+      throw new FleetError('invalid', 'The service date cannot be in the future.');
+    if (!input.items.length && !input.workDone)
+      throw new FleetError('invalid', 'Tick what was serviced, or type the work done.');
+    return input;
+  };
+
+  async function addService(auth: ApplicationAuth, vehicleId: string, body: unknown) {
+    const input = parseService(body);
+    return withTransaction(pool, async (client) => {
+      const record = await requireVehicle(client, vehicleId);
+      const id = await insertFleetService(client, record.id, input, auth.profileId);
+      if (input.km !== null) await raiseFleetKm(client, record.id, input.km, input.servicedOn);
+      await audit(client, auth, 'fleet.service.added', record.id, { serviceId: id });
+      return findFleetService(client, id);
+    });
+  }
+
+  async function changeService(auth: ApplicationAuth, id: string, body: unknown) {
+    const input = parseService(body);
+    return withTransaction(pool, async (client) => {
+      const existing = await findFleetService(client, idOf(id));
+      if (!existing) throw new FleetError('not-found', 'Service record not found.');
+      await updateFleetService(client, existing.id, input);
+      if (input.km !== null)
+        await raiseFleetKm(client, existing.vehicleId, input.km, input.servicedOn);
+      await audit(client, auth, 'fleet.service.updated', existing.vehicleId, {
+        serviceId: existing.id,
+        before: existing,
+      });
+      return findFleetService(client, existing.id);
+    });
+  }
+
+  async function removeService(auth: ApplicationAuth, id: string) {
+    await withTransaction(pool, async (client) => {
+      const existing = await findFleetService(client, idOf(id));
+      if (!existing) throw new FleetError('not-found', 'Service record not found.');
+      await deleteFleetService(client, existing.id);
+      await audit(client, auth, 'fleet.service.removed', existing.vehicleId, { removed: existing });
+    });
+  }
+
+  async function addDocument(
+    auth: ApplicationAuth,
+    vehicleId: string,
+    docType: string,
+    file: FleetUpload | undefined,
+  ) {
+    const type = FLEET_DOCUMENT_TYPES.find((t) => t === docType);
+    if (!type) throw new FleetError('invalid', 'Choose the document type.');
+    if (!file) throw new FleetError('invalid', 'Choose a photo or PDF.');
+    try {
+      validateAttachment(file);
+    } catch (error) {
+      throw new FleetError('invalid', (error as Error).message);
+    }
+    return withTransaction(pool, async (client) => {
+      const record = await requireVehicle(client, vehicleId);
+      const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
+      const id = await insertFleetDocument(client, {
+        vehicleId: record.id,
+        docType: type,
+        fileName: file.originalname,
+        contentType: file.mimetype,
+        sizeBytes: file.size,
+        storageKey,
+        uploadedBy: auth.profileId,
+      });
+      await audit(client, auth, 'fleet.document.added', record.id, { documentId: id, type });
+      return { id };
+    });
+  }
+
+  async function removeDocument(auth: ApplicationAuth, id: string) {
+    const key = await withTransaction(pool, async (client) => {
+      const document = await findFleetDocument(client, idOf(id));
+      if (!document) throw new FleetError('not-found', 'Document not found.');
+      await deleteFleetDocument(client, document.id);
+      await audit(client, auth, 'fleet.document.removed', document.vehicleId, {
+        fileName: document.fileName,
+      });
+      return document.storageKey;
+    });
+    await deleteAttachmentFile(key);
+  }
+
+  async function downloadDocument(id: string, token: string, expires: string) {
+    if (!verifySignedDownloadToken(`fleet-${id}`, token, Number(expires)))
+      throw new FleetError('not-found', 'This link has expired. Open the vehicle again.');
+    const client = await pool.connect();
+    try {
+      const document = await findFleetDocument(client, idOf(id));
+      if (!document) throw new FleetError('not-found', 'Document not found.');
+      return { document, buffer: await readAttachmentFile(document.storageKey) };
+    } finally {
+      client.release();
+    }
+  }
+
+  return {
+    overview,
+    vehicle,
+    saveVehicle,
+    addService,
+    changeService,
+    removeService,
+    addDocument,
+    removeDocument,
+    downloadDocument,
+  };
+}
+export type FleetService = ReturnType<typeof createFleetService>;

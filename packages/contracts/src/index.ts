@@ -2833,3 +2833,66 @@ export const pettyVoucherActionSchema = z.object({
     .nullish()
     .transform((value) => value || null),
 });
+
+// Fleet management (modification #427). Every detail except the plate number is optional: they are
+// entered by hand as they become known.
+const fleetText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => value || null);
+const fleetDate = z
+  .union([z.literal(''), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)])
+  .nullish()
+  .transform((value) => value || null)
+  .refine((value) => value === null || !Number.isNaN(Date.parse(value)), 'Not a date');
+const fleetNumber = (schema: z.ZodNumber) =>
+  z.preprocess(
+    (value) => (value === '' || value === undefined || value === null ? null : Number(value)),
+    schema.nullable(),
+  );
+export const FLEET_SERVICE_ITEMS = [
+  'engine_oil',
+  'filters',
+  'fuel_filter',
+  'brakes',
+  'ac',
+  'battery',
+  'tyre_rotation',
+  'tyre_replacement',
+] as const;
+export const FLEET_DOCUMENT_TYPES = [
+  'mulkiya',
+  'insurance',
+  'inspection',
+  'invoice',
+  'other',
+] as const;
+export const fleetVehicleSchema = z.object({
+  plateNo: z.string().trim().min(1).max(30),
+  makeModel: fleetText(80),
+  bodyType: fleetText(60),
+  modelYear: fleetNumber(z.number().int().min(1980).max(2100)),
+  mainDriver: fleetText(80),
+  currentKm: fleetNumber(z.number().int().min(0).max(5_000_000)),
+  registrationExpiry: fleetDate,
+  insuranceExpiry: fleetDate,
+  lastInspectionOn: fleetDate,
+  lastInspectionResult: z
+    .union([z.literal(''), z.enum(['passed', 'failed'])])
+    .nullish()
+    .transform((value) => value || null),
+  notes: fleetText(500),
+  active: z.boolean().default(true),
+});
+export const fleetServiceSchema = z.object({
+  servicedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  km: fleetNumber(z.number().int().min(0).max(5_000_000)),
+  items: z.array(z.enum(FLEET_SERVICE_ITEMS)).default([]),
+  workDone: fleetText(500),
+  garage: fleetText(120),
+  invoiceNo: fleetText(60),
+  cost: fleetNumber(z.number().min(0).max(10_000_000)),
+});

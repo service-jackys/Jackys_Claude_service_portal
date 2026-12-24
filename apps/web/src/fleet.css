@@ -1,0 +1,243 @@
+/* Fleet pages (modification #427). */
+.fl {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--ink);
+}
+.fl h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 1.2rem;
+}
+.fl h4,
+.fl-modal h4 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 0.95rem;
+}
+.fl-hd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.fl-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fl-mu {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.fl-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+}
+.fl-card > .fl-hd {
+  margin-bottom: 8px;
+}
+.fl-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+.fl-num {
+  color: var(--navy);
+  font-size: 1.6rem;
+  font-weight: 800;
+}
+.fl-table {
+  width: 100%;
+  font-size: 0.84rem;
+}
+.fl-table .table-link {
+  font-weight: 800;
+}
+.fl-off {
+  opacity: 0.6;
+}
+.fl-st {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.fl-red {
+  background: #fdecec;
+  color: #a82424;
+}
+.fl-amber {
+  background: #fff3d6;
+  color: #7a5000;
+}
+.fl-green {
+  background: #e3f4ec;
+  color: #176b4d;
+}
+.fl-none {
+  background: #eef2f6;
+  color: #334155;
+}
+.fl-link {
+  align-self: flex-start;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.fl-next {
+  margin-top: 6px;
+}
+.fl-next .fl-link {
+  color: var(--ink);
+  font-weight: 500;
+}
+.fl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+}
+.fl-k {
+  background: var(--surface-soft);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.fl-k small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+.fl-k b {
+  font-size: 0.82rem;
+}
+.fl-files {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.fl-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+.fl-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgb(8 26 48 / 45%);
+}
+.fl-modal {
+  position: fixed;
+  z-index: 1201;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1.2rem 1.4rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.fl-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  margin-top: 0.8rem;
+}
+.fl-f {
+  display: block;
+  flex: 1 1 200px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.fl-wide {
+  flex: 1 1 100%;
+}
+.fl-f input,
+.fl-f select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  margin-top: 4px;
+  padding: 0.45rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+}
+.fl-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.84rem;
+}
+.fl-items label,
+.fl-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 500;
+  font-size: 0.84rem;
+}
+.fl-items input,
+.fl-check input {
+  width: auto;
+  margin: 0;
+}
+.fl-msg {
+  margin: 0.6rem 0 0;
+  color: #b42318;
+  font-size: 0.82rem;
+}
+.fl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+@media (max-width: 900px) {
+  .fl-card {
+    padding: 12px;
+  }
+  /* A card does not list what has not been entered. */
+  #staff-workspace .fl-table td:has(> .fl-dash) {
+    display: none;
+  }
+  .fl-table .phone-only {
+    display: inline;
+    margin: 0 4px;
+  }
+}

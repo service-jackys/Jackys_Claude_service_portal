@@ -1527,6 +1527,7 @@
     $('#pricingMastersNav').hidden = !canReadPricingConfig;
     $('#reportsNav').hidden = !hasPermission('reports.read');
     $('#tasksNav').hidden = !hasPermission('tasks.use');
+    $('#fleetNav').hidden = !(hasPermission('fleet.read') || hasPermission('fleet.write'));
     $('#leaveNav').hidden = !(
       hasPermission('leave_planner.read') ||
       hasPermission('leave_planner.self') ||
@@ -26874,6 +26875,17 @@ ${bodyHtml}
       });
     return quotationLinkUi;
   }
+  let fleetUi = null;
+  function getFleetUi() {
+    if (!fleetUi)
+      fleetUi = window.JdFleet.create({
+        apiRequest,
+        apiUpload: apiUploadRequest,
+        escapeHtml,
+        canWrite: () => hasPermission('fleet.write'),
+      });
+    return fleetUi;
+  }
   let leaveUi = null;
   function getLeaveUi() {
     if (!leaveUi)
@@ -27122,6 +27134,16 @@ ${bodyHtml}
         setAskAiProvider('tasks', () => getTasksUi().askSnapshot());
         return getTasksUi().renderPage(root);
       },
+    },
+    fleet: {
+      navId: 'fleetNav',
+      workspaceId: 'fleetWorkspace',
+      heading: 'Fleet',
+      description: 'Company vehicles: maintenance, service history, documents and renewal dates.',
+      permission: ['fleet.read', 'fleet.write'],
+      hideCurrencyNote: true,
+      domains: [],
+      load: (root) => getFleetUi().render(root),
     },
     'leave-planner': {
       navId: 'leaveNav',
@@ -42485,6 +42507,7 @@ ${bodyHtml}
     }
   });
   $('#tasksNav')?.addEventListener('click', () => setWorkspaceMode('tasks'));
+  $('#fleetNav')?.addEventListener('click', () => setWorkspaceMode('fleet'));
   $('#leaveNav')?.addEventListener('click', () => setWorkspaceMode('leave-planner'));
   $('#pettyCashNav')?.addEventListener('click', () => setWorkspaceMode('petty-cash'));
   $('#chatNav')?.addEventListener('click', () => setWorkspaceMode('chat'));

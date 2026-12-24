@@ -15,6 +15,29 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 427,
+    "title": "Fleet, part 1: vehicles and maintenance",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "New page Operations > Fleet. Nothing else changes.",
+    "changes": [
+      "Vehicles are added by hand. Only the plate number is required; driver, km, renewal dates and photos can be filled in later. No vehicle data is pre-loaded.",
+      "Each vehicle has a maintenance table (engine oil, filters, fuel filter, brakes, AC, battery, tyres) showing overdue, due soon (500 km or 14 days), OK or not entered.",
+      "Service records keep date, km, work done, garage, invoice number and cost. A higher km reading updates the vehicle.",
+      "Mulkiya, insurance, inspection and invoice photos or PDFs can be uploaded. Registration and insurance are flagged from 60 days before expiry.",
+      "Alerts show on the Fleet page only; no bell or email alerts.",
+      "New permissions fleet.read and fleet.write, given to the admin role.",
+      "Drivers, fines, weekly check, cost per vehicle and Excel export come in later parts."
+    ],
+    "needsYou": null,
+    "migrations": [
+      "134_fleet_vehicles.sql"
+    ],
+    "files": "packages/db/migrations/134_fleet_vehicles.sql, packages/db/src/fleet.ts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/api/src/api/openapi.ts, packages/contracts/src/index.ts…"
+  },
+  {
     "id": 426,
     "title": "Phone layout",
     "area": "Portal look & feel",
