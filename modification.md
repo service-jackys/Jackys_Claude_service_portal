@@ -5205,6 +5205,21 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #426 — Phone layout
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull and hard-refresh the browser. No migration, no API change.
+- **Scope:** Portal on screens 900px wide or less. Desktop is unchanged.
+
+**What changed.**
+- Header: menu button, logo, notifications and account. The menu slides out from the left; theme, colours and barcode scan are at its bottom.
+- Live chat, Ask AI and My notes are behind one floating button.
+- Service job cards, service requests, complaints and schedules show as cards. Column sorting and bulk sticker selection stay desktop-only.
+- Dashboard figures show in two columns. Page headings are shorter.
+- "Add to Home screen" uses the Jacky's crest as the icon. Opening full screen without the address bar needs the portal on HTTPS (the server).
+
+**Files.** apps/web/src/phone.js, apps/web/src/phone.css, apps/web/src/manifest.webmanifest, apps/web/src/assets/app/, apps/web/src/index.html, apps/web/src/app.js, tests/e2e/phone-layout.spec.ts.
+
 ## Modification #425 — Sidebar: new "Operations" group
 
 - **Date:** 2026-12-24
