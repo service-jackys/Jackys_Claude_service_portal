@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 434,
+    "title": "Fewer tooltips on the Operations pages",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Fleet, Petty cash, Leave planner, Tasks and their menu items.",
+    "changes": [
+      "The (i) stays only where someone could be unsure, as on the quotation form.",
+      "Hover help on menu items, tabs, buttons and column headings is removed."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/help-tips.js."
+  },
+  {
     "id": 433,
     "title": "Dates read dd/mm/yyyy everywhere",
     "area": "General",
