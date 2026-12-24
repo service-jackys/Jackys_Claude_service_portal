@@ -8151,3 +8151,14 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Hover help on menu items, tabs, buttons and column headings is removed.
 
 **Files.** apps/web/src/help-tips.js.
+
+## Modification #435 — Body type tooltip back on Add vehicle
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull and hard-refresh. No migration.
+- **Scope:** Fleet, Add and Edit vehicle.
+
+**What changed.**
+- Body type has its (i) again, with an example.
+
+**Files.** apps/web/src/help-tips.js.
