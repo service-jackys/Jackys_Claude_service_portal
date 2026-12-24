@@ -1,6 +1,7 @@
 /* Plain-language help on the Operations pages (Fleet, Petty cash, Leave planner, Tasks).
    Headings and form fields get an (i) that opens on hover, focus or tap; tabs, buttons and
-   column headings get the same words on hover. All the wording lives here. The pages are
+   column headings show the same bubble on hover. It looks like every other tooltip in the portal
+   (styles in index.html). All the wording lives here. The pages are
    redrawn often, so new content is picked up as it appears. */
 (() => {
   const PAGES = [
@@ -317,7 +318,7 @@
   function decorate() {
     for (const [selector, help] of Object.entries(MENU)) {
       const el = document.querySelector(selector);
-      if (el && !el.title) el.title = help;
+      if (el && !el.dataset.help) el.dataset.help = help;
     }
     for (const page of PAGES) {
       for (const root of document.querySelectorAll(page.scope)) {
@@ -338,7 +339,14 @@
         }
         for (const box of root.querySelectorAll('.fl-kpi > .fl-mu:first-child')) {
           const help = find(page.labels, ownText(box));
-          if (help && !explained(box)) box.append(icon(help));
+          if (help && !explained(box)) {
+            // The last word and the (i) stay together, so the (i) never sits alone on a line.
+            const words = ownText(box).split(' ');
+            const tail = document.createElement('span');
+            tail.style.whiteSpace = 'nowrap';
+            tail.append(words.pop(), icon(help));
+            box.replaceChildren(words.length ? `${words.join(' ')} ` : '', tail);
+          }
         }
         for (const box of root.querySelectorAll('.tk-kpi-label')) {
           const help = find(page.labels, ownText(box));
@@ -346,12 +354,12 @@
         }
         for (const cell of root.querySelectorAll('th, .lv-hcell')) {
           const help = find(page.columns, clean(cell.textContent));
-          if (help && !cell.title) cell.title = help;
+          if (help && !cell.title && !cell.dataset.help) cell.dataset.help = help;
         }
         for (const button of root.querySelectorAll('button, label.button, label.pc-btn')) {
-          if (button.title) continue;
+          if (button.title || button.dataset.help) continue;
           const help = find(page.buttons, clean(button.textContent));
-          if (help) button.title = help;
+          if (help) button.dataset.help = help;
         }
       }
     }
@@ -366,7 +374,7 @@
   function show(target) {
     hide();
     bubble = document.createElement('div');
-    bubble.className = 'help-pop';
+    bubble.className = 'tooltip-bubble help-pop';
     bubble.id = 'helpPop';
     bubble.setAttribute('role', 'tooltip');
     bubble.textContent = target.dataset.help;
@@ -374,12 +382,17 @@
     target.setAttribute('aria-describedby', 'helpPop');
     const at = target.getBoundingClientRect();
     const size = bubble.getBoundingClientRect();
-    const left = Math.max(8, Math.min(at.left - 12, window.innerWidth - size.width - 8));
-    const below = at.bottom + 8;
+    // Above the thing it explains, as elsewhere in the portal; below only when there is no room.
+    const middle = at.left + at.width / 2;
+    const left = Math.max(8, Math.min(middle - size.width / 2, window.innerWidth - size.width - 8));
+    const under = at.top - size.height - 8 < 0;
+    bubble.classList.toggle('help-under', under);
     bubble.style.left = `${left}px`;
-    bubble.style.top = `${below + size.height > window.innerHeight ? at.top - size.height - 8 : below}px`;
+    bubble.style.top = `${under ? at.bottom + 8 : at.top - size.height - 8}px`;
+    bubble.style.setProperty('--arrow', `${middle - left}px`);
   }
-  const helpAt = (event) => event.target.closest?.('.help-i');
+  // The (i), and any tab, button, menu item or column heading with help.
+  const helpAt = (event) => event.target.closest?.('[data-help]');
   for (const type of ['mouseover', 'focusin'])
     document.addEventListener(type, (event) => helpAt(event) && show(helpAt(event)));
   for (const type of ['mouseout', 'focusout'])
@@ -388,7 +401,7 @@
   document.addEventListener(
     'click',
     (event) => {
-      const target = helpAt(event);
+      const target = event.target.closest?.('.help-i');
       if (!target) return hide();
       event.preventDefault();
       event.stopPropagation();

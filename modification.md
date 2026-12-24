@@ -8113,3 +8113,15 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 **Files.** packages/db/migrations/136_fleet_weekly_check.sql, packages/db/src/fleet-checks.ts, fleet-drivers.ts, packages/contracts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/api/src/auth/application-auth.ts, apps/api/src/service-types/service.ts, apps/web/src/fleet.js, fleet.css, app.js, index.html, tests/integration/fleet-checks.test.ts.
 - Tooltips on the Operations pages (Fleet, Petty cash, Leave planner, Tasks): (i) beside headings, fields and summary figures, and help on hover for menu items, tabs, buttons and column headings. All wording is in apps/web/src/help-tips.js.
 - Vehicle names: a number model such as HINO 300 is no longer shortened to "300".
+
+## Modification #432 — Operations tooltips use the portal's own tooltip design
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, restart the API and hard-refresh. No migration.
+- **Scope:** Fleet, Petty cash, Leave planner and Tasks tooltips from #431.
+
+**What changed.**
+- The (i) and its bubble now look the same as everywhere else in the portal: navy circle, dark bubble above with a pointer.
+- Menu items, tabs, buttons and column headings show the same bubble instead of the browser's grey hint.
+
+**Files.** apps/web/src/help-tips.js, index.html.
