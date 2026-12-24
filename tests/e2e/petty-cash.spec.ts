@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Petty cash (modification #405): Records > Petty cash cards and table view, the 3-step add
+// Petty cash (modification #405): Operations > Petty cash cards and table view, the 3-step add
 // expense (receipt required), month close, voucher print and the Admin > Masters settings.
 const file = (id: string, name: string) => ({
   id,

@@ -216,7 +216,7 @@
         '<button type="button" class="pc-btn pc-btn-mini" data-pcc-month="1" aria-label="Next month">&#9654;</button>';
       const canAdd = d.can.write;
       return (
-        (table ? '<div class="pc-crumb">Records &gt; Petty cash</div>' : '') +
+        (table ? '<div class="pc-crumb">Operations &gt; Petty cash</div>' : '') +
         '<div class="pc-head"><h3>' +
         esc(title) +
         '</h3>' +
@@ -1860,7 +1860,7 @@
           )
           .join('');
       root.innerHTML =
-        '<div class="pc"><div class="pc-panel pc-narrow"><h3>Petty cash settings</h3><p class="pc-sub">Admin &gt; Masters &gt; Petty cash. Only users given the Petty cash permissions see this and the Records page.</p>' +
+        '<div class="pc"><div class="pc-panel pc-narrow"><h3>Petty cash settings</h3><p class="pc-sub">Admin &gt; Masters &gt; Petty cash. Only users given the Petty cash permissions see this and the Operations page.</p>' +
         '<div class="pc-fields pc-fields-2"><label class="pc-f"><span class="pc-lbl">Float amount (AED)</span><input class="pc-in" data-set="floatAmount" inputmode="decimal" value="' +
         money(s.floatAmount) +
         '"><span class="pc-sub">Management may confirm 2,000 or 3,000. Change here any time.</span></label>' +
