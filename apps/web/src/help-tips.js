@@ -27,6 +27,7 @@
       labels: {
         'Service overdue / due soon':
           'Number of vehicles past a service, then number due within 500 km or 14 days.',
+        'Body type': 'For example Pickup 3 tonne or Single cab.',
         'Main driver': 'Who normally drives it. Add the person on the Drivers page first.',
         'Vehicle is in use':
           'Untick for a sold or parked vehicle. It stays on record but stops giving reminders.',

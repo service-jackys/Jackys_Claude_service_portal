@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 435,
+    "title": "Body type tooltip back on Add vehicle",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Fleet, Add and Edit vehicle.",
+    "changes": [
+      "Body type has its (i) again, with an example."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/help-tips.js."
+  },
+  {
     "id": 434,
     "title": "Fewer tooltips on the Operations pages",
     "area": "General",
