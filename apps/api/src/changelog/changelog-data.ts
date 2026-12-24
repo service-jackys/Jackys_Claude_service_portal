@@ -15,6 +15,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 428,
+    "title": "Petty cash menu icon",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Sidebar only.",
+    "changes": [
+      "Petty cash now has a banknote icon. It had the same calendar icon as Leave planner."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/index.html, tests/e2e/operations-menu.spec.ts."
+  },
+  {
     "id": 427,
     "title": "Fleet, part 1: vehicles and maintenance",
     "area": "General",
