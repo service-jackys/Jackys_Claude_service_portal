@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #425 — Sidebar: new "Operations" group
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull and hard-refresh the browser. No migration, no API change.
+- **Scope:** Sidebar menu.
+
+**What changed.**
+- A new sidebar group, Operations, sits below Records. Petty cash, Leave planner and Tasks moved into it from Records. They are not service operations. Fleet will be added there later.
+- Permissions are unchanged. A user with none of these permissions does not see the group.
+- The Petty cash page path now reads "Operations > Petty cash".
+- Test added: the three items are in Operations and no longer in Records.
+
+**Files.** apps/web/src/index.html, apps/web/src/petty-cash.js, tests/e2e/operations-menu.spec.ts.
+
 ## Modification #424 — Job card page 8: this job's own prices
 
 - **Date:** 2026-12-23

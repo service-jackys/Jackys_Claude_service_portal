@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Leave planner (modification #404): yearly planner under Records, the Add leave dialog with the
+// Leave planner (modification #404): yearly planner under Operations, the Add leave dialog with the
 // over-the-limit warning, and the Service staff list with the role limits (Admin > Masters).
 const leave = (
   id: string,

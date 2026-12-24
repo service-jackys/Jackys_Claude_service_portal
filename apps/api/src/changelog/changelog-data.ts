@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 425,
+    "title": "Sidebar: new \"Operations\" group",
+    "area": "Portal look & feel",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Sidebar menu.",
+    "changes": [
+      "A new sidebar group, Operations, sits below Records. Petty cash, Leave planner and Tasks moved into it from Records. They are not service operations. Fleet will be added there later.",
+      "Permissions are unchanged. A user with none of these permissions does not see the group.",
+      "The Petty cash page path now reads \"Operations > Petty cash\".",
+      "Test added: the three items are in Operations and no longer in Records."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/index.html, apps/web/src/petty-cash.js, tests/e2e/operations-menu.spec.ts."
+  },
+  {
     "id": 424,
     "title": "Job card page 8: this job's own prices",
     "area": "Job cards",
