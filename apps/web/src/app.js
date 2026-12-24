@@ -673,6 +673,8 @@
       setWorkspaceMode('complaints');
     } else if (hasPermission('service_job_card.read')) {
       setWorkspaceMode('job-cards');
+    } else if (['fleet.read', 'fleet.write', 'fleet.check'].some(hasPermission)) {
+      setWorkspaceMode('fleet');
     } else {
       showNoWorkspaceAccess();
     }
@@ -805,7 +807,7 @@
 
   // ---- Notification bell (#383): what needs this person, portal-wide ----------------------------
   let notifyTimer = null;
-  const NOTIFY_PAGES = { 'service-types': 'service-types' };
+  const NOTIFY_PAGES = { 'service-types': 'service-types', fleet: 'fleet' };
   async function refreshNotificationBell() {
     const wrap = $('#notifyWrap');
     if (!wrap || !currentUser) return;
@@ -1527,7 +1529,7 @@
     $('#pricingMastersNav').hidden = !canReadPricingConfig;
     $('#reportsNav').hidden = !hasPermission('reports.read');
     $('#tasksNav').hidden = !hasPermission('tasks.use');
-    $('#fleetNav').hidden = !(hasPermission('fleet.read') || hasPermission('fleet.write'));
+    $('#fleetNav').hidden = !['fleet.read', 'fleet.write', 'fleet.check'].some(hasPermission);
     $('#leaveNav').hidden = !(
       hasPermission('leave_planner.read') ||
       hasPermission('leave_planner.self') ||
@@ -1549,6 +1551,12 @@
     if (canChat && window.JdChat) getChatUi().startBadge();
     else if (chatUi) chatUi.stopBadge();
     document.body.classList.toggle('no-notes', !hasPermission('notes.read'));
+    // A driver login has only the weekly check: no chat, Ask AI or notes buttons.
+    const permissions = currentUser?.permissions || [];
+    document.body.classList.toggle(
+      'fleet-driver',
+      permissions.length > 0 && permissions.every((code) => code === 'fleet.check'),
+    );
     stampNoteTips();
     $('#rateCardNav').hidden = !hasPermission('rate_card.view');
     $('#activityLogNav').hidden = !hasPermission('audit.read');
@@ -26883,6 +26891,9 @@ ${bodyHtml}
         apiUpload: apiUploadRequest,
         escapeHtml,
         canWrite: () => hasPermission('fleet.write'),
+        canSee: () => hasPermission('fleet.read') || hasPermission('fleet.write'),
+        canCheck: () => hasPermission('fleet.check') || hasPermission('fleet.write'),
+        download: async (url, fileName) => rdDownloadBlob(await apiBlobRequest(url), fileName),
       });
     return fleetUi;
   }
@@ -27140,7 +27151,7 @@ ${bodyHtml}
       workspaceId: 'fleetWorkspace',
       heading: 'Fleet',
       description: 'Company vehicles: maintenance, service history, documents and renewal dates.',
-      permission: ['fleet.read', 'fleet.write'],
+      permission: ['fleet.read', 'fleet.write', 'fleet.check'],
       hideCurrencyNote: true,
       domains: [],
       load: (root) => getFleetUi().render(root),

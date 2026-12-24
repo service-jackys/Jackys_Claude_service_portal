@@ -364,3 +364,51 @@ form.fl-card > .fl-btns {
     width: 6.4rem;
   }
 }
+/* Weekly check, drawn for a phone; kept narrow on a computer too. */
+.fl-phone {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.fl-checkform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fl .fl-checkform .button {
+  min-height: 44px;
+  justify-content: center;
+}
+.fl .fl-checkform input,
+.fl .fl-checkform select {
+  min-height: 42px;
+}
+.fl-checkform .fl-msg {
+  margin: 0;
+}
+.fl-ok {
+  margin: 0;
+  color: #146c43;
+  font-weight: 700;
+}
+#fleetSubnav button[hidden] {
+  display: none;
+}
+.fl .fl-checkform .fl-f {
+  flex: none;
+}
+/* A driver login: the weekly check only, without the floating chat, Ask AI and notes buttons. */
+body.fleet-driver :is(.phone-fab, .ch-bubble-btn, .ai-ask-root, #mnTab) {
+  display: none !important;
+}
+#fleetWorkspace.fl-checking {
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+#fleetWorkspace.fl-checking > .card-body {
+  padding: 0;
+}
+.fl form .fl-row {
+  border-bottom: 0;
+}

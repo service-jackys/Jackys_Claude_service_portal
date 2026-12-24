@@ -49,8 +49,57 @@ export function createFleetHandlers(
         next(error);
       }
     };
+  const check = requireAnyPermission(['fleet.check', 'fleet.write']);
   const id = (request: Parameters<RequestHandler>[0]) => String(request.params.id);
   return {
+    checkList: [
+      check,
+      wrap(async (auth, _request, response) => {
+        response.json(await service.checkList(auth));
+      }),
+    ],
+    createCheck: [
+      check,
+      upload.single('file'),
+      wrap(async (auth, request, response) => {
+        const file = (
+          request as typeof request & { file?: Parameters<FleetService['addCheck']>[2] }
+        ).file;
+        response.status(201).json(await service.addCheck(auth, request.body, file));
+      }),
+    ],
+    removeCheck: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.removeCheck(auth, id(request));
+        response.status(204).send();
+      }),
+    ],
+    downloadCheckFile: [
+      wrap(async (_auth, request, response) => {
+        const { document, buffer } = await service.downloadCheckFile(
+          id(request),
+          String(request.query.token ?? ''),
+          String(request.query.expires ?? ''),
+        );
+        response
+          .set('Content-Type', document.contentType)
+          .set(
+            'Content-Disposition',
+            `inline; filename*=UTF-8''${encodeURIComponent(document.fileName)}`,
+          )
+          .send(buffer);
+      }),
+    ],
+    exportFleet: [
+      see,
+      wrap(async (_auth, _request, response) => {
+        response
+          .set('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+          .set('Content-Disposition', 'attachment; filename="fleet.xlsx"')
+          .send(await service.exportWorkbook());
+      }),
+    ],
     overview: [
       see,
       wrap(async (_auth, _request, response) => void response.json(await service.overview())),
@@ -117,7 +166,10 @@ export function createFleetHandlers(
     ],
     drivers: [
       see,
-      wrap(async (_auth, _request, response) => void response.json(await service.drivers())),
+      wrap(async (auth, _request, response) => {
+        const canWrite = auth.permissions.some((p) => p === '*' || p === 'fleet.write');
+        response.json(await service.drivers(canWrite));
+      }),
     ],
     createDriver: [
       write,

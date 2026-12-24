@@ -24,6 +24,7 @@ import {
   updateFleetDriver,
   type FleetDriverChange,
 } from '../../../../packages/db/src/fleet-drivers.js';
+import { listFleetLogins } from '../../../../packages/db/src/fleet-checks.js';
 import { findFleetVehicle, listFleetVehicles } from '../../../../packages/db/src/fleet.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
@@ -85,7 +86,7 @@ export function createDriverFineService(pool: Pool, today: () => string) {
       active: v.active,
     }));
 
-  async function drivers() {
+  async function drivers(withLogins = false) {
     const client = await pool.connect();
     try {
       const now = today();
@@ -93,6 +94,7 @@ export function createDriverFineService(pool: Pool, today: () => string) {
       return {
         today: now,
         vehicles,
+        logins: withLogins ? await listFleetLogins(client) : [],
         changes: await listFleetDriverChanges(client),
         drivers: (await listFleetDrivers(client)).map((driver) => ({
           ...driver,
@@ -125,8 +127,15 @@ export function createDriverFineService(pool: Pool, today: () => string) {
         return findFleetDriver(client, driverId);
       });
     } catch (error) {
-      if ((error as { code?: string }).code === '23505')
-        throw new FleetError('duplicate', 'A driver with this name already exists.');
+      const { code, constraint } = error as { code?: string; constraint?: string };
+      if (code === '23505')
+        throw new FleetError(
+          'duplicate',
+          constraint === 'fleet_drivers_profile_idx'
+            ? 'This login is already linked to another driver.'
+            : 'A driver with this name already exists.',
+        );
+      if (code === '23503') throw new FleetError('invalid', 'Choose the login from the list.');
       throw error;
     }
   }

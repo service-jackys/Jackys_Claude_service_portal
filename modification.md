@@ -8095,3 +8095,21 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - No new permissions: the two fleet permissions cover drivers and fines.
 
 **Files.** packages/db/migrations/135_fleet_drivers_fines.sql, packages/db/src/fleet-drivers.ts, packages/contracts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/web/src/fleet.js, fleet.css, index.html, phone.js, tests/integration/fleet-drivers.test.ts.
+
+## Modification #431 — Fleet weekly check, cost per vehicle, Excel export, screens matched to the mockup
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, run the migration (npm.cmd run db:migrate), restart the API and hard-refresh.
+- **Scope:** Operations > Fleet, plus fleet items in the notification bell.
+
+**What changed.**
+- New Weekly check screen for a phone: odometer, tyres, lights and brakes, oil and coolant, AC, comment and photo. A reported problem shows in Do next.
+- New role "Fleet driver" with one permission, fleet.check. That login sees only the weekly check, for the vehicle the driver has today. Link the login on the Drivers screen.
+- People with fleet write access can enter a check for any vehicle.
+- Overview: cost per vehicle for the year and Export to Excel.
+- Fleet renewals and overdue services show in the notification bell. No emails.
+- Screens matched to the approved mockup: wording of the maintenance and service history tables, next service column, Mulkiya photo box, vehicle names, weekly check title and layout, and a stray line on the driver and fine forms.
+
+**Files.** packages/db/migrations/136_fleet_weekly_check.sql, packages/db/src/fleet-checks.ts, fleet-drivers.ts, packages/contracts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/api/src/auth/application-auth.ts, apps/api/src/service-types/service.ts, apps/web/src/fleet.js, fleet.css, app.js, index.html, tests/integration/fleet-checks.test.ts.
+- Tooltips on the Operations pages (Fleet, Petty cash, Leave planner, Tasks): (i) beside headings, fields and summary figures, and help on hover for menu items, tabs, buttons and column headings. All wording is in apps/web/src/help-tips.js.
+- Vehicle names: a number model such as HINO 300 is no longer shortened to "300".

@@ -7,6 +7,7 @@ export type FleetDriver = {
   licenceNo: string | null;
   licenceExpiry: string | null;
   active: boolean;
+  profileId: string | null;
 };
 export type FleetDriverChange = {
   id: string;
@@ -40,7 +41,7 @@ export type FleetFine = {
 
 const day = (column: string, as: string) => `to_char(${column}, 'YYYY-MM-DD') AS "${as}"`;
 const driverColumns = `id, name, phone, licence_no AS "licenceNo",
-  ${day('licence_expiry', 'licenceExpiry')}, active`;
+  ${day('licence_expiry', 'licenceExpiry')}, active, profile_id AS "profileId"`;
 const changeSelect = `SELECT c.id, c.vehicle_id AS "vehicleId", c.driver_id AS "driverId",
   d.name AS "driverName", v.plate_no AS "plateNo", m.name AS "mainDriver",
   ${day('c.starts_on', 'startsOn')}, ${day('c.ends_on', 'endsOn')}, c.reason,
@@ -75,12 +76,19 @@ export async function findFleetDriver(client: PoolClient, id: string): Promise<F
 }
 
 type DriverInput = Omit<FleetDriver, 'id'>;
-const driverValues = (d: DriverInput) => [d.name, d.phone, d.licenceNo, d.licenceExpiry, d.active];
+const driverValues = (d: DriverInput) => [
+  d.name,
+  d.phone,
+  d.licenceNo,
+  d.licenceExpiry,
+  d.active,
+  d.profileId,
+];
 
 export async function insertFleetDriver(client: PoolClient, input: DriverInput): Promise<string> {
   const result = await client.query<{ id: string }>(
-    `INSERT INTO fleet_drivers (name, phone, licence_no, licence_expiry, active)
-     VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    `INSERT INTO fleet_drivers (name, phone, licence_no, licence_expiry, active, profile_id)
+     VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
     driverValues(input),
   );
   return result.rows[0].id;
@@ -93,7 +101,7 @@ export async function updateFleetDriver(
 ): Promise<void> {
   await client.query(
     `UPDATE fleet_drivers SET name = $1, phone = $2, licence_no = $3, licence_expiry = $4,
-       active = $5, updated_at = now() WHERE id = $6`,
+       active = $5, profile_id = $6, updated_at = now() WHERE id = $7`,
     [...driverValues(input), id],
   );
 }

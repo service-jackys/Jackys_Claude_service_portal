@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { createFleetService } from '../fleet/service.js';
 import type { Pool } from 'pg';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
@@ -213,6 +214,23 @@ export function createServiceTypeService(pool: Pool) {
         }
       } finally {
         client.release();
+      }
+    }
+    if (['*', 'fleet.read', 'fleet.write'].some((code) => permissions.has(code))) {
+      for (const d of (await createFleetService(pool).overview()).doNext) {
+        const on = d.expiresOn
+          ? ` ${new Date(`${d.expiresOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('Sept', 'Sep')}`
+          : '';
+        items.push({
+          id: `fleet:${d.vehicleId}:${d.text}`,
+          kind: 'fleet',
+          // Document badges are a day count, which does not read as a title.
+          title: d.expiresOn ? 'Fleet: renewal' : `Fleet: ${d.badge.toLowerCase()}`,
+          detail: `${d.text}${on}`,
+          at: new Date(0),
+          link: 'fleet',
+          level: 'attention',
+        });
       }
     }
     items.sort((a, b) => +new Date(b.at) - +new Date(a.at));

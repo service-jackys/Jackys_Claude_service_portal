@@ -36,6 +36,9 @@ import { expiryStatus, maintenanceRows, vehicleStatus } from './rules.js';
 
 import { FleetError, idOf, type FleetUpload } from './common.js';
 import { createDriverFineService, driverOn } from './drivers-fines.js';
+import { createCheckService, reportedProblems, withPhotoLink } from './checks.js';
+import { buildFleetWorkbook } from './export.js';
+import { listFleetChecks } from '../../../../packages/db/src/fleet-checks.js';
 import {
   listFleetDriverChanges,
   listFleetDrivers,
@@ -112,7 +115,11 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
       const vehicles = await listFleetVehicles(client);
       const services = await listFleetServices(client);
       const changes = await listFleetDriverChanges(client);
-      const openFines = (await listFleetFines(client)).filter((f) => f.status !== 'paid');
+      const fines = await listFleetFines(client);
+      const openFines = fines.filter((f) => f.status !== 'paid');
+      const checks = await listFleetChecks(client);
+      const thisYear = now.slice(0, 4);
+      const sum = (values: (number | null)[]) => values.reduce<number>((t, v) => t + (v ?? 0), 0);
       const rows = vehicles.map((vehicle) => {
         const own = services.filter((s) => s.vehicleId === vehicle.id);
         const s = summary(vehicle, own, now);
@@ -127,7 +134,21 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
                 (a.nextOn ?? '9999').localeCompare(b.nextOn ?? '9999'),
             )[0] ?? null;
         const todayDriver = driverOn(changes, vehicle.id, now)?.driverName ?? null;
-        return { ...vehicle, ...s, next, todayDriver };
+        const serviceCost = sum(
+          own.filter((x) => x.servicedOn.startsWith(thisYear)).map((x) => x.cost),
+        );
+        const fineCost = sum(
+          fines
+            .filter((f) => f.vehicleId === vehicle.id && f.finedOn.startsWith(thisYear))
+            .map((f) => f.amount),
+        );
+        const costs = {
+          service: serviceCost,
+          fines: fineCost,
+          total: serviceCost + fineCost,
+          lastServiceOn: own[0]?.servicedOn ?? null,
+        };
+        return { ...vehicle, ...s, next, todayDriver, costs };
       });
       const active = rows.filter((v) => v.active);
       const year = now.slice(0, 4);
@@ -154,6 +175,19 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
             expiresOn: d.on,
           })),
       ]);
+      // Faults from the latest weekly check stay here until a later check says Good.
+      for (const v of active) {
+        const last = checks.find((c) => c.vehicleId === v.id);
+        const problems = last ? reportedProblems(last) : [];
+        if (last && problems.length)
+          doNext.push({
+            vehicleId: v.id,
+            level: 'amber',
+            badge: 'Reported',
+            text: `${v.plateNo}: ${problems.join(', ')} (weekly check)`,
+            expiresOn: null,
+          });
+      }
       doNext.sort((a, b) => Number(b.level === 'red') - Number(a.level === 'red'));
       const has = (v: (typeof active)[number], level: string) =>
         v.maintenance.some((m) => m.status.level === level);
@@ -205,6 +239,9 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
         vehicle: { ...record, ...summary(record, services, today()), todayDriver },
         services,
         documents,
+        checks: (await listFleetChecks(client))
+          .filter((c) => c.vehicleId === record.id)
+          .map(withPhotoLink),
       };
     } finally {
       client.release();
@@ -343,8 +380,12 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     }
   }
 
+  const exportWorkbook = async () => buildFleetWorkbook(pool, await overview());
+
   return {
     ...createDriverFineService(pool, today),
+    ...createCheckService(pool, today),
+    exportWorkbook,
     overview,
     vehicle,
     saveVehicle,

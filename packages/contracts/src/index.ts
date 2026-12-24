@@ -2912,6 +2912,20 @@ export const fleetDriverSchema = z.object({
   licenceNo: fleetText(30),
   licenceExpiry: fleetDate,
   active: z.boolean().default(true),
+  // The portal login this driver signs in with, for the weekly check.
+  profileId: z
+    .union([fleetId, z.literal('')])
+    .nullish()
+    .transform((v) => v || null),
+});
+export const fleetCheckSchema = z.object({
+  vehicleId: fleetId,
+  km: z.coerce.number().int().min(0).max(5000000),
+  tyres: z.enum(['good', 'attention']),
+  lightsBrakes: z.enum(['good', 'attention']),
+  fluids: z.enum(['good', 'low']),
+  ac: z.enum(['good', 'not_cooling']),
+  comment: fleetText(300),
 });
 export const fleetDriverChangeSchema = z.object({
   vehicleId: fleetId,

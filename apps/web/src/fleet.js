@@ -24,13 +24,51 @@
   };
   const fmt = (day) =>
     day
-      ? new Date(day.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-GB', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-          timeZone: 'UTC',
-        })
+      ? new Date(day.slice(0, 10) + 'T00:00:00Z')
+          .toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            timeZone: 'UTC',
+          })
+          .replace('Sept', 'Sep')
       : '';
+  const SHORT = {
+    engine_oil: 'Oil',
+    filters: 'filters',
+    fuel_filter: 'fuel filter',
+    brakes: 'brake check',
+    ac: 'AC',
+    battery: 'battery',
+    tyre_rotation: 'tyre rotation',
+    tyre_replacement: 'new tyres',
+  };
+  // "Oil, filters, brake check", plus whatever was typed.
+  const workText = (s) => {
+    const typed = s.workDone || '';
+    const ticked = s.items
+      .map((i) => SHORT[i] || i)
+      .filter((word) => !typed.toLowerCase().includes(word.toLowerCase()))
+      .join(', ');
+    const text = [ticked, typed].filter(Boolean).join(', ');
+    return text.charAt(0).toUpperCase() + text.slice(1);
+  };
+  // What "Last done" and "Next due" say for each maintenance item.
+  const lastText = (m) => {
+    const km = m.lastKm === null ? '' : `${num(m.lastKm)} km`;
+    if (m.key === 'tyres') return km ? `${m.lastWhat} at ${km}` : `${m.lastWhat} ${fmt(m.lastOn)}`;
+    if (m.key === 'fuel_filter') return km || fmt(m.lastOn);
+    if (['brakes', 'ac', 'battery'].includes(m.key)) return fmt(m.lastOn);
+    return [km, fmt(m.lastOn)].filter(Boolean).join(' &middot; ');
+  };
+  const nextText = (m) => {
+    if (m.key === 'brakes') return m.lastOn ? 'Next service' : '';
+    if (m.key === 'ac' && m.nextOn) return `April ${m.nextOn.slice(0, 4)}`;
+    if (m.key === 'tyres' && m.nextKm !== null) return `${num(m.nextKm)} km`;
+    return [m.nextKm === null ? '' : `${num(m.nextKm)} km`, fmt(m.nextOn)]
+      .filter(Boolean)
+      .join(' or ');
+  };
   const num = (value) =>
     value === null || value === undefined ? '' : value.toLocaleString('en-US');
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
@@ -49,10 +87,19 @@
     }
 
     // ------------------------------------------------------------------ overview
-    async function render(root, page = 'overview') {
+    async function render(root, wanted = 'overview') {
       st.root = root;
       st.openId = null;
+      // A driver login has the weekly check only.
+      const page = deps.canSee() ? wanted : 'check';
       setPage(page);
+      // The weekly check stands on its own, as drawn: its own title and no outer card.
+      const checking = page === 'check';
+      document.getElementById('workspace-heading').textContent = checking
+        ? 'Weekly check'
+        : 'Fleet';
+      document.getElementById('fleetWorkspace').classList.toggle('fl-checking', checking);
+      if (checking) return renderCheck();
       if (page === 'drivers') return renderDrivers();
       if (page === 'fines') return renderFines();
       root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
@@ -66,17 +113,21 @@
         `<div class="fl-card fl-kpi"><div class="fl-mu">${label}</div><div class="fl-num">${value}</div>${note ? `<div class="fl-mu">${note}</div>` : ''}</div>`;
       const rows = vehicles
         .map((v) => {
-          const next = v.next
-            ? `${esc(v.next.label)}<div class="fl-mu">${esc(
-                [v.next.nextKm !== null ? `at ${num(v.next.nextKm)} km` : '', fmt(v.next.nextOn)]
-                  .filter(Boolean)
-                  .join(' or '),
-              )}</div>`
-            : dash;
+          let next = dash;
+          if (v.next) {
+            const { key, label, nextKm, nextOn } = v.next;
+            const due =
+              nextKm !== null && v.currentKm !== null && v.currentKm > nextKm
+                ? `was due at ${num(nextKm)} km`
+                : [nextKm === null ? '' : `at ${num(nextKm)} km`, fmt(nextOn)]
+                    .filter(Boolean)
+                    .join(' or ');
+            next = `${key === 'engine_oil' ? 'Engine oil' : esc(label)}<div class="fl-mu">${esc(due)}</div>`;
+          }
           const expiry = (day, label) =>
             day ? `<span class="phone-only">${label}</span>${fmt(day)}` : '';
           return `<tr${v.active ? '' : ' class="fl-off"'}>
-            <td data-card="ref"><button type="button" class="table-link" data-fl-open="${esc(v.id)}">${esc(v.plateNo)}</button><div class="fl-mu">${esc([v.makeModel, v.bodyType].filter(Boolean).join(', '))}</div></td>
+            <td data-card="ref"><button type="button" class="table-link" data-fl-open="${esc(v.id)}">${esc(v.plateNo)}</button><div class="fl-mu">${esc([v.makeModel, v.makeModel ? v.bodyType?.toLowerCase() : v.bodyType].filter(Boolean).join(', '))}</div></td>
             <td data-card="customer">${v.mainDriver ? esc(v.mainDriver) : dash}${v.todayDriver ? `<div class="fl-mu">today: ${esc(v.todayDriver)}</div>` : ''}</td>
             <td data-card="text">${v.currentKm === null ? dash : `${num(v.currentKm)}<span class="phone-only">km</span>`}</td>
             <td data-card="when">${next}</td>
@@ -88,7 +139,7 @@
       const listOnly = page === 'vehicles';
       root.innerHTML = `<div class="fl">
         <div class="fl-hd"><div><h3>${listOnly ? 'Vehicles' : 'Fleet overview'}</h3><div class="fl-mu">${totals.vehicles} ${totals.vehicles === 1 ? 'vehicle' : 'vehicles'} &middot; all registered in Dubai &middot; ${fmt(st.data.today)}</div></div>
-          ${canWrite() ? '<button type="button" class="button button-primary" data-fl-add>Add vehicle</button>' : ''}</div>
+          <div class="fl-btns">${listOnly ? '' : '<button type="button" class="button button-outline" data-fl-export>Export to Excel</button>'}${canWrite() ? '<button type="button" class="button button-primary" data-fl-add>Add vehicle</button>' : ''}</div></div>
         ${
           listOnly
             ? ''
@@ -105,6 +156,7 @@
               ? `<div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards"><thead><tr><th>Vehicle</th><th>Main driver</th><th>Current km</th><th>Next service</th><th>Registration</th><th>Insurance</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
               : '<p class="fl-mu">No vehicles yet. Add each vehicle with its plate number; the other details can be filled in later.</p>'
           }</div>
+        ${listOnly || !vehicles.length ? '' : costCard(vehicles, st.data.today.slice(0, 4))}
         ${
           doNext.length && !listOnly
             ? `<div class="fl-card"><div class="fl-hd"><h4>Do next</h4></div>${doNext
@@ -115,6 +167,9 @@
                 .join('')}</div>`
             : ''
         }</div>`;
+      root.querySelector('[data-fl-export]')?.addEventListener('click', () => {
+        deps.download('/api/fleet/export', `fleet-${st.data.today}.xlsx`).catch(failed);
+      });
       root.querySelector('[data-fl-add]')?.addEventListener('click', async () => {
         try {
           const { drivers } = await deps.apiRequest('/api/fleet/drivers');
@@ -126,6 +181,95 @@
       root
         .querySelectorAll('[data-fl-open]')
         .forEach((b) => b.addEventListener('click', () => openVehicle(b.dataset.flOpen)));
+    }
+
+    function costCard(vehicles, year) {
+      const aed = (value) => num(Math.round(value));
+      const rows = vehicles
+        .map(
+          (v) => `<tr><td data-card="ref">${esc(v.plateNo)}</td>
+            <td data-card="customer">${v.costs.lastServiceOn ? `<span class="phone-only">Last service</span>${fmt(v.costs.lastServiceOn)}` : dash}</td>
+            <td data-card="text"><span class="phone-only">Service</span>${aed(v.costs.service)}</td>
+            <td data-card="when"><span class="phone-only">Fines</span>${aed(v.costs.fines)}</td>
+            <td data-card="final"><span class="phone-only">Total AED</span><b>${aed(v.costs.total)}</b></td></tr>`,
+        )
+        .join('');
+      return `<div class="fl-card"><div class="fl-hd"><h4>Cost per vehicle, ${year}</h4><span class="fl-mu">Service invoices and fines, AED</span></div>
+        <div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards"><thead><tr><th>Vehicle</th><th>Last service</th><th>Service</th><th>Fines</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+    }
+
+    // ------------------------------------------------------------------ weekly check
+    const GOOD = { good: 'Good', attention: 'Needs attention' };
+    const FLUIDS = { good: 'Good', low: 'Low' };
+    const AC = { good: 'Good', not_cooling: 'Not cooling well' };
+
+    async function renderCheck(vehicleId, saved = false) {
+      const root = st.root;
+      let data;
+      try {
+        data = await deps.apiRequest('/api/fleet/check');
+      } catch (error) {
+        return failed(error);
+      }
+      const { vehicles } = data;
+      const v = vehicles.find((x) => x.id === vehicleId) || vehicles[0];
+      if (!v) {
+        root.innerHTML = `<div class="fl fl-phone"><div class="fl-card"><h3>Weekly check</h3><p class="fl-mu">${data.office ? 'Add a vehicle first.' : 'No vehicle is linked to your login today. Ask the service office.'}</p></div></div>`;
+        return;
+      }
+      const lines = [
+        v.driverName || 'No driver on record',
+        v.lastCheckedOn ? `last check ${shortDay(v.lastCheckedOn)}` : 'no check yet',
+      ].join(' · ');
+      root.innerHTML = `<div class="fl fl-phone">
+        ${
+          vehicles.length > 1
+            ? select(
+                'Vehicle',
+                'vehicle',
+                vehicles.map((x) => [x.id, plateText(x)]),
+                v.id,
+              )
+            : ''
+        }
+        <div class="fl-card"><h3>${esc(plateText(v))}</h3><div class="fl-mu">${esc(lines)}</div></div>
+        ${saved ? '<p class="fl-ok" role="status">Check saved. Thank you.</p>' : ''}
+        <form class="fl-card fl-checkform" novalidate>
+          ${field('Odometer (km)', 'km', '', 'text', false, 'inputmode="numeric" autocomplete="off"')}
+          ${select('Tyres', 'tyres', Object.entries(GOOD), 'good')}
+          ${select('Lights and brakes', 'lightsBrakes', Object.entries(GOOD), 'good')}
+          ${select('Oil and coolant level', 'fluids', Object.entries(FLUIDS), 'good')}
+          ${select('AC', 'ac', Object.entries(AC), 'good')}
+          ${field('Fault or comment', 'comment', '', 'text', false, 'maxlength="300"')}
+          <label class="button button-outline fl-file"><span data-fl-filename>Add photo</span><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic" class="visually-hidden" /></label>
+          <p class="fl-msg" role="alert" hidden></p>
+          <button type="submit" class="button button-primary">Submit check</button>
+        </form>
+        <p class="fl-mu">HR or an assigned user can enter this for a driver who has no login.</p></div>`;
+      root
+        .querySelector('[name="vehicle"]')
+        ?.addEventListener('change', (event) => renderCheck(event.target.value));
+      const form = root.querySelector('.fl-checkform');
+      form.elements.file.addEventListener('change', () => {
+        form.querySelector('[data-fl-filename]').textContent =
+          form.elements.file.files[0]?.name || 'Add photo';
+      });
+      // The reading shows with thousands separators, as drawn.
+      form.elements.km.addEventListener('input', () => {
+        const digits = form.elements.km.value.replace(/\D/g, '').slice(0, 7);
+        form.elements.km.value = digits ? num(Number(digits)) : '';
+      });
+      inline(
+        form,
+        async (values) => {
+          values.set('km', values.get('km').replace(/,/g, ''));
+          if (values.get('km') === '') throw new Error('Enter the odometer reading.');
+          if (!values.get('file')?.size) values.delete('file');
+          values.set('vehicleId', v.id);
+          await deps.apiUpload('/api/fleet/check', values);
+        },
+        () => renderCheck(v.id, true),
+      );
     }
 
     // ------------------------------------------------------------------ one vehicle
@@ -144,8 +288,8 @@
         .map(
           (m) => `<tr><td data-card="ref">${esc(m.label)}</td>
             <td data-card="text">${esc(m.interval)}</td>
-            <td data-card="when">${m.lastOn ? `<span class="phone-only">Last done</span>${[m.lastWhat, m.lastKm !== null ? `${num(m.lastKm)} km` : '', fmt(m.lastOn)].filter(Boolean).join(' &middot; ')}` : dash}</td>
-            <td data-card="final">${m.nextKm !== null || m.nextOn ? `<span class="phone-only">Next due</span>${[m.nextKm !== null ? `${num(m.nextKm)} km` : '', fmt(m.nextOn)].filter(Boolean).join(' or ')}` : dash}</td>
+            <td data-card="when">${m.lastOn ? `<span class="phone-only">Last done</span>${lastText(m)}` : dash}</td>
+            <td data-card="final">${nextText(m) ? `<span class="phone-only">Next due</span>${nextText(m)}` : dash}</td>
             <td data-card="status">${pill(m.status)}</td></tr>`,
         )
         .join('');
@@ -153,7 +297,7 @@
         .map(
           (s) => `<tr><td data-card="ref">${fmt(s.servicedOn)}</td>
             <td data-card="status">${s.km === null ? '' : `${num(s.km)}<span class="phone-only">km</span>`}</td>
-            <td data-card="customer">${esc([...s.items.map((i) => ITEMS[i] || i), s.workDone].filter(Boolean).join(', '))}</td>
+            <td data-card="customer">${esc(workText(s))}</td>
             <td data-card="text">${esc(s.garage || '')}</td>
             <td data-card="when">${esc(s.invoiceNo || '')}</td>
             <td data-card="final">${s.cost === null ? '' : `<span class="phone-only">AED</span>${num(s.cost)}`}</td>
@@ -166,7 +310,13 @@
         day
           ? `Expires ${fmt(day)}${status.level === 'green' ? '' : ' ' + pill(status)}`
           : 'Not entered';
+      // The newest Mulkiya photo sits in its own box; the list below holds the other files.
+      const mulkiya = data.documents.find((d) => d.docType === 'mulkiya');
+      const mulkiyaBox = mulkiya
+        ? `${esc(mulkiya.fileName)} · <a href="${esc(mulkiya.url)}" target="_blank" rel="noopener">View</a>${canWrite() ? ` <button type="button" class="fl-link" data-fl-docdel="${esc(mulkiya.id)}">Delete</button>` : ''}`
+        : 'Not uploaded';
       const files = data.documents
+        .filter((d) => d !== mulkiya)
         .map(
           (d) => `<li><span class="fl-mu">${esc(DOC_TYPES[d.docType] || d.docType)}</span>
             <a href="${esc(d.url)}" target="_blank" rel="noopener" data-fl-view="${esc(d.id)}">${esc(d.fileName)}</a>
@@ -179,7 +329,11 @@
         v.modelYear,
         v.mainDriver ? `main driver: ${v.mainDriver}` : '',
         v.todayDriver ? `today: ${v.todayDriver}` : '',
-        v.currentKm === null ? 'km not entered' : `${num(v.currentKm)} km (${fmt(v.currentKmOn)})`,
+        v.currentKm === null
+          ? 'km not entered'
+          : data.checks.some((c) => c.km === v.currentKm && c.checkedOn === v.currentKmOn)
+            ? `${num(v.currentKm)} km (weekly check, ${shortDay(v.currentKmOn)})`
+            : `${num(v.currentKm)} km (${fmt(v.currentKmOn)})`,
         v.active ? '' : 'not in use',
       ]
         .filter(Boolean)
@@ -192,10 +346,11 @@
           <div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards" data-no-sort><thead><tr><th>Item</th><th>Interval</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div>
         <div class="fl-card"><div class="fl-hd"><h4>Service history</h4></div>
           ${history ? `<div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards"><thead><tr><th>Date</th><th>km</th><th>Work done</th><th>Garage</th><th>Invoice</th><th>Cost AED</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${history}</tbody></table></div>` : '<p class="fl-mu">No service entered yet. Start with the last service done on this vehicle.</p>'}</div>
+        <div class="fl-card"><div class="fl-hd"><h4>Weekly checks</h4></div>${checkTable(data.checks)}</div>
         <div class="fl-card"><div class="fl-hd"><h4>Documents</h4>${canWrite() ? '<button type="button" class="button button-outline" data-fl-upload>Upload document</button>' : ''}</div>
           <div class="fl-grid">
             ${box('Mulkiya (registration)', expiry(v.registrationExpiry, v.registration))}
-            ${box('Mulkiya photo', data.documents.some((d) => d.docType === 'mulkiya') ? 'Uploaded' : 'Not uploaded')}
+            ${box('Mulkiya photo', mulkiyaBox)}
             ${box('Insurance', expiry(v.insuranceExpiry, v.insurance))}
             ${box('Last inspection', v.lastInspectionOn ? `${fmt(v.lastInspectionOn)}${v.lastInspectionResult ? ` · ${v.lastInspectionResult}` : ''}` : 'Not entered')}
           </div>
@@ -225,6 +380,38 @@
       };
       on('[data-fl-del]', (el) => twice(el, `/api/fleet/services/${el.dataset.flDel}`));
       on('[data-fl-docdel]', (el) => twice(el, `/api/fleet/documents/${el.dataset.flDocdel}`));
+      on('[data-fl-checkdel]', (el) => twice(el, `/api/fleet/check/${el.dataset.flCheckdel}`));
+    }
+
+    function checkTable(checks) {
+      const word = (names, value) =>
+        value === 'good' ? names[value] : `<span class="fl-st fl-amber">${names[value]}</span>`;
+      const rows = checks
+        .map(
+          (c) => `<tr><td data-card="ref">${fmt(c.checkedOn)}</td>
+            <td data-card="status">${num(c.km)}<span class="phone-only">km</span></td>
+            <td data-card="text"><span class="phone-only">Tyres</span>${word(GOOD, c.tyres)}</td>
+            <td data-card="when"><span class="phone-only">Lights, brakes</span>${word(GOOD, c.lightsBrakes)}</td>
+            <td data-card="final"><span class="phone-only">Oil, coolant</span>${word(FLUIDS, c.fluids)}</td>
+            <td data-card="contacted"><span class="phone-only">AC</span>${word(AC, c.ac)}</td>
+            <td data-card="customer">${esc(c.comment || '')}${c.url ? ` <a href="${esc(c.url)}" target="_blank" rel="noopener">Photo</a>` : ''}</td>
+            <td data-card="actions">${esc([c.driverName, c.enteredByName ? `entered by ${c.enteredByName}` : ''].filter(Boolean).join(', '))} ${canWrite() ? `<button type="button" class="fl-link" data-fl-checkdel="${esc(c.id)}">Delete</button>` : ''}</td></tr>`,
+        )
+        .join('');
+      return table(
+        [
+          'Date',
+          'km',
+          'Tyres',
+          'Lights and brakes',
+          'Oil and coolant',
+          'AC',
+          'Fault or comment',
+          'Driver',
+        ],
+        rows,
+        'No weekly check yet.',
+      );
     }
 
     // ------------------------------------------------------------------ dialogs
@@ -319,7 +506,16 @@
     // ------------------------------------------------------------------ drivers and fines
     const driverOptions = (drivers, keep) =>
       drivers.filter((d) => d.active || d.id === keep).map((d) => [d.id, d.name]);
-    const plateText = (v) => [v.plateNo, v.bodyType || v.makeModel].filter(Boolean).join(' · ');
+    // "Mitsubishi Canter" shows as "Canter"; a number model such as "HINO 300" stays whole.
+    const modelName = (makeModel) => {
+      const last = makeModel?.trim().split(/\s+/).pop();
+      return last && /^[a-z]/i.test(last) ? last : makeModel?.trim();
+    };
+    // "A 10001 · Canter": the model name, else the body type.
+    const plateText = (v) =>
+      [v.plateNo, modelName(v.makeModel) || v.bodyType?.replace(/\s*\d.*$/, '')]
+        .filter(Boolean)
+        .join(' · ');
     const vehicleOptions = (vehicles) =>
       vehicles.filter((v) => v.active).map((v) => [v.id, plateText(v)]);
     const changeOn = (changes, vehicleId, day) =>
@@ -372,7 +568,7 @@
       } catch (error) {
         return failed(error);
       }
-      const { drivers, vehicles, changes, today: now } = data;
+      const { drivers, vehicles, changes, logins, today: now } = data;
       const list = drivers
         .map(
           (d) => `<tr${d.active ? '' : ' class="fl-off"'}>
@@ -414,9 +610,12 @@
         <div class="fl-card"><div class="fl-hd"><h4>Driver changes</h4></div>
           ${table(['Vehicle', 'Main driver', 'Driven by', 'From', 'To', 'Reason', 'Recorded by'], history, 'No driver changes recorded.')}</div></div>`;
 
-      each('[data-fl-newdriver]', () => driverForm(null));
+      each('[data-fl-newdriver]', () => driverForm(null, logins));
       each('[data-fl-driver]', (el) =>
-        driverForm(drivers.find((d) => d.id === el.dataset.flDriver)),
+        driverForm(
+          drivers.find((d) => d.id === el.dataset.flDriver),
+          logins,
+        ),
       );
       each('[data-fl-unchange]', (el) =>
         confirmTwice(el, () =>
@@ -446,7 +645,7 @@
       }
     }
 
-    function driverForm(d) {
+    function driverForm(d, logins) {
       const x = d || { active: true };
       dialog(
         d ? 'Edit driver' : 'Add driver',
@@ -454,6 +653,12 @@
           field('Phone', 'phone', x.phone, 'tel') +
           field('Licence no.', 'licenceNo', x.licenceNo) +
           field('Licence expiry', 'licenceExpiry', x.licenceExpiry, 'date') +
+          select(
+            'Portal login (for the weekly check)',
+            'profileId',
+            [['', 'No login'], ...logins.map((l) => [l.id, `${l.name} (${l.email})`])],
+            x.profileId,
+          ) +
           `<label class="fl-check fl-wide"><input type="checkbox" name="active"${x.active ? ' checked' : ''} /> Driver is working with us</label>`,
         'Save driver',
         async (values) => {
@@ -604,6 +809,7 @@
     function setPage(page) {
       st.page = page;
       document.querySelectorAll('#fleetSubnav [data-fl-page]').forEach((button) => {
+        button.hidden = button.dataset.flPage === 'check' ? !deps.canCheck() : !deps.canSee();
         const on = button.dataset.flPage === page;
         button.setAttribute('aria-current', on ? 'page' : 'false');
       });
