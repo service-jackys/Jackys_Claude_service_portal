@@ -11,3 +11,12 @@ test('Petty cash, Leave planner, Tasks and Fleet are under Operations, not Recor
   }
   await expect(page.locator('[data-nav-group="records"] #quotationsNav')).toHaveCount(1);
 });
+
+// Modification #428: each Operations item has its own icon.
+test('Operations menu items do not share an icon', async ({ page }) => {
+  await page.goto('/portal/');
+  const icons = await page
+    .locator('[data-nav-group="operations"] .nav-icon use')
+    .evaluateAll((uses) => uses.map((use) => use.getAttribute('href')));
+  expect(new Set(icons).size).toBe(icons.length);
+});

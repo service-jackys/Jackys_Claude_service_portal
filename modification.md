@@ -5205,6 +5205,17 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #428 — Petty cash menu icon
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull and hard-refresh. No migration, no API change.
+- **Scope:** Sidebar only.
+
+**What changed.**
+- Petty cash now has a banknote icon. It had the same calendar icon as Leave planner.
+
+**Files.** apps/web/src/index.html, tests/e2e/operations-menu.spec.ts.
+
 ## Modification #427 — Fleet, part 1: vehicles and maintenance
 
 - **Date:** 2026-12-24
