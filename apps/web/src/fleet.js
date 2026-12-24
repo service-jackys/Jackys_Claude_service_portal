@@ -37,7 +37,7 @@
 
   function create(deps) {
     const esc = deps.escapeHtml;
-    const st = { root: null, openId: null, data: null };
+    const st = { root: null, openId: null, data: null, page: 'overview' };
     const canWrite = () => deps.canWrite();
     const dash = '<span class="fl-mu fl-dash">&mdash;</span>';
     const pill = (status) => `<span class="fl-st fl-${status.level}">${esc(status.label)}</span>`;
@@ -49,9 +49,12 @@
     }
 
     // ------------------------------------------------------------------ overview
-    async function render(root) {
+    async function render(root, page = 'overview') {
       st.root = root;
       st.openId = null;
+      setPage(page);
+      if (page === 'drivers') return renderDrivers();
+      if (page === 'fines') return renderFines();
       root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
       try {
         st.data = await deps.apiRequest('/api/fleet');
@@ -59,8 +62,8 @@
         return failed(error);
       }
       const { vehicles, totals, doNext } = st.data;
-      const kpi = (label, value) =>
-        `<div class="fl-card fl-kpi"><div class="fl-mu">${label}</div><div class="fl-num">${value}</div></div>`;
+      const kpi = (label, value, note = '') =>
+        `<div class="fl-card fl-kpi"><div class="fl-mu">${label}</div><div class="fl-num">${value}</div>${note ? `<div class="fl-mu">${note}</div>` : ''}</div>`;
       const rows = vehicles
         .map((v) => {
           const next = v.next
@@ -74,7 +77,7 @@
             day ? `<span class="phone-only">${label}</span>${fmt(day)}` : '';
           return `<tr${v.active ? '' : ' class="fl-off"'}>
             <td data-card="ref"><button type="button" class="table-link" data-fl-open="${esc(v.id)}">${esc(v.plateNo)}</button><div class="fl-mu">${esc([v.makeModel, v.bodyType].filter(Boolean).join(', '))}</div></td>
-            <td data-card="customer">${v.mainDriver ? esc(v.mainDriver) : dash}</td>
+            <td data-card="customer">${v.mainDriver ? esc(v.mainDriver) : dash}${v.todayDriver ? `<div class="fl-mu">today: ${esc(v.todayDriver)}</div>` : ''}</td>
             <td data-card="text">${v.currentKm === null ? dash : `${num(v.currentKm)}<span class="phone-only">km</span>`}</td>
             <td data-card="when">${next}</td>
             <td data-card="final">${expiry(v.registrationExpiry, 'Registration') || dash}</td>
@@ -82,14 +85,20 @@
             <td data-card="status">${v.active ? pill(v.status) : pill({ level: 'none', label: 'Not in use' })}</td></tr>`;
         })
         .join('');
+      const listOnly = page === 'vehicles';
       root.innerHTML = `<div class="fl">
-        <div class="fl-hd"><div><h3>Fleet overview</h3><div class="fl-mu">${totals.vehicles} ${totals.vehicles === 1 ? 'vehicle' : 'vehicles'} &middot; all registered in Dubai &middot; ${fmt(st.data.today)}</div></div>
+        <div class="fl-hd"><div><h3>${listOnly ? 'Vehicles' : 'Fleet overview'}</h3><div class="fl-mu">${totals.vehicles} ${totals.vehicles === 1 ? 'vehicle' : 'vehicles'} &middot; all registered in Dubai &middot; ${fmt(st.data.today)}</div></div>
           ${canWrite() ? '<button type="button" class="button button-primary" data-fl-add>Add vehicle</button>' : ''}</div>
-        <div class="fl-kpis">
+        ${
+          listOnly
+            ? ''
+            : `<div class="fl-kpis">
           ${kpi('Service overdue / due soon', `${totals.overdue} / ${totals.dueSoon}`)}
           ${kpi('Documents expiring in 60 days', totals.documentsExpiring)}
+          ${kpi('Open fines', totals.openFines, totals.openFines ? `AED ${num(totals.openFinesAmount)}` : '')}
           ${kpi('Service cost this year', `AED ${num(Math.round(totals.costThisYear))}`)}
-        </div>
+        </div>`
+        }
         <div class="fl-card"><div class="fl-hd"><h4>Vehicles</h4><span class="fl-mu">Click a vehicle to open its page</span></div>
           ${
             vehicles.length
@@ -97,7 +106,7 @@
               : '<p class="fl-mu">No vehicles yet. Add each vehicle with its plate number; the other details can be filled in later.</p>'
           }</div>
         ${
-          doNext.length
+          doNext.length && !listOnly
             ? `<div class="fl-card"><div class="fl-hd"><h4>Do next</h4></div>${doNext
                 .map(
                   (d) =>
@@ -106,7 +115,14 @@
                 .join('')}</div>`
             : ''
         }</div>`;
-      root.querySelector('[data-fl-add]')?.addEventListener('click', () => vehicleForm(null));
+      root.querySelector('[data-fl-add]')?.addEventListener('click', async () => {
+        try {
+          const { drivers } = await deps.apiRequest('/api/fleet/drivers');
+          vehicleForm(null, drivers);
+        } catch (error) {
+          failed(error);
+        }
+      });
       root
         .querySelectorAll('[data-fl-open]')
         .forEach((b) => b.addEventListener('click', () => openVehicle(b.dataset.flOpen)));
@@ -115,6 +131,7 @@
     // ------------------------------------------------------------------ one vehicle
     async function openVehicle(id) {
       st.openId = id;
+      setPage('vehicles');
       let data;
       try {
         data = await deps.apiRequest(`/api/fleet/vehicles/${id}`);
@@ -161,6 +178,7 @@
         v.bodyType,
         v.modelYear,
         v.mainDriver ? `main driver: ${v.mainDriver}` : '',
+        v.todayDriver ? `today: ${v.todayDriver}` : '',
         v.currentKm === null ? 'km not entered' : `${num(v.currentKm)} km (${fmt(v.currentKmOn)})`,
         v.active ? '' : 'not in use',
       ]
@@ -186,8 +204,8 @@
       const again = () => openVehicle(id);
       const on = (selector, fn) =>
         root.querySelectorAll(selector).forEach((el) => el.addEventListener('click', () => fn(el)));
-      on('[data-fl-back]', () => render(root));
-      on('[data-fl-vehicle]', () => vehicleForm(v));
+      on('[data-fl-back]', () => render(root, 'vehicles'));
+      on('[data-fl-vehicle]', () => vehicleForm(v, data.drivers));
       on('[data-fl-service]', () => serviceForm(v, null));
       on('[data-fl-upload]', () => uploadForm(v));
       on('[data-fl-edit]', (el) =>
@@ -249,11 +267,11 @@
       `<label class="fl-f">${label}<select name="${name}">${options
         .map(
           ([key, text]) =>
-            `<option value="${key}"${key === (value ?? '') ? ' selected' : ''}>${text}</option>`,
+            `<option value="${esc(key)}"${key === (value ?? '') ? ' selected' : ''}>${esc(text)}</option>`,
         )
         .join('')}</select></label>`;
 
-    function vehicleForm(v) {
+    function vehicleForm(v, drivers) {
       const x = v || { active: true };
       dialog(
         v ? 'Edit vehicle' : 'Add vehicle',
@@ -261,7 +279,12 @@
           field('Make and model', 'makeModel', x.makeModel) +
           field('Body type', 'bodyType', x.bodyType) +
           field('Model year', 'modelYear', x.modelYear, 'number') +
-          field('Main driver', 'mainDriver', x.mainDriver) +
+          select(
+            'Main driver',
+            'mainDriverId',
+            [['', 'Not entered'], ...driverOptions(drivers, x.mainDriverId)],
+            x.mainDriverId,
+          ) +
           field('Current km', 'currentKm', x.currentKm, 'number', false, 'min="0"') +
           field('Registration expires', 'registrationExpiry', x.registrationExpiry, 'date') +
           field('Insurance expires', 'insuranceExpiry', x.insuranceExpiry, 'date') +
@@ -291,6 +314,310 @@
           await openVehicle(saved.vehicle.id);
         },
       );
+    }
+
+    // ------------------------------------------------------------------ drivers and fines
+    const driverOptions = (drivers, keep) =>
+      drivers.filter((d) => d.active || d.id === keep).map((d) => [d.id, d.name]);
+    const plateText = (v) => [v.plateNo, v.bodyType || v.makeModel].filter(Boolean).join(' · ');
+    const vehicleOptions = (vehicles) =>
+      vehicles.filter((v) => v.active).map((v) => [v.id, plateText(v)]);
+    const changeOn = (changes, vehicleId, day) =>
+      changes.find((c) => c.vehicleId === vehicleId && c.startsOn <= day && c.endsOn >= day);
+    const shortDay = (day) => fmt(day).replace(/ \d{4}$/, '');
+    const table = (heads, rows, empty) =>
+      rows
+        ? `<div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards"><thead><tr>${heads
+            .map((h) => `<th>${h || '<span class="visually-hidden">Actions</span>'}</th>`)
+            .join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<p class="fl-mu">${empty}</p>`;
+    const head = (title, note, button) =>
+      `<div class="fl-hd"><div><h3>${title}</h3><div class="fl-mu">${note}</div></div>${canWrite() ? button : ''}</div>`;
+    // A second click on the same button confirms a delete.
+    const confirmTwice = (button, run) => {
+      if (!button.dataset.sure) {
+        button.dataset.sure = '1';
+        button.textContent = 'Delete? Click again';
+        return;
+      }
+      run().catch(failed);
+    };
+    const each = (selector, fn) =>
+      st.root
+        .querySelectorAll(selector)
+        .forEach((el) => el.addEventListener('click', () => fn(el)));
+    // Saves an inline form and reloads the page; the message stays beside the button.
+    const inline = (form, save, again) =>
+      form?.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = form.querySelector('[type="submit"]');
+        const message = form.querySelector('.fl-msg');
+        submit.disabled = true;
+        message.hidden = true;
+        try {
+          await save(new FormData(form));
+          await again();
+        } catch (error) {
+          message.textContent = error.message;
+          message.hidden = false;
+          submit.disabled = false;
+        }
+      });
+
+    async function renderDrivers() {
+      const root = st.root;
+      let data;
+      try {
+        data = await deps.apiRequest('/api/fleet/drivers');
+      } catch (error) {
+        return failed(error);
+      }
+      const { drivers, vehicles, changes, today: now } = data;
+      const list = drivers
+        .map(
+          (d) => `<tr${d.active ? '' : ' class="fl-off"'}>
+            <td data-card="ref">${canWrite() ? `<button type="button" class="table-link" data-fl-driver="${esc(d.id)}">${esc(d.name)}</button>` : esc(d.name)}</td>
+            <td data-card="customer">${d.vehicles.length ? esc(d.vehicles.map(plateText).join(', ')) : dash}</td>
+            <td data-card="text">${d.phone ? esc(d.phone) : dash}</td>
+            <td data-card="when">${d.licenceNo ? `<span class="phone-only">Licence</span>${esc(d.licenceNo)}` : dash}</td>
+            <td data-card="final">${d.licenceExpiry ? `<span class="phone-only">Expires</span>${fmt(d.licenceExpiry)}` : dash}</td>
+            <td data-card="status">${pill(d.active ? d.status : { level: 'none', label: 'Not in use' })}</td></tr>`,
+        )
+        .join('');
+      const history = changes
+        .map(
+          (c) => `<tr><td data-card="ref">${esc(c.plateNo)}</td>
+            <td data-card="text">${c.mainDriver ? `<span class="phone-only">Main</span>${esc(c.mainDriver)}` : dash}</td>
+            <td data-card="status">${esc(c.driverName)}</td>
+            <td data-card="when"><span class="phone-only">From</span>${fmt(c.startsOn)}</td>
+            <td data-card="final"><span class="phone-only">To</span>${fmt(c.endsOn)}</td>
+            <td data-card="customer">${c.reason ? esc(c.reason) : dash}</td>
+            <td data-card="contacted">${esc(c.recordedByName || '')}${canWrite() ? ` <button type="button" class="fl-link" data-fl-unchange="${esc(c.id)}">Delete</button>` : ''}</td></tr>`,
+        )
+        .join('');
+      const changeForm = `<form class="fl-card" data-fl-change novalidate><div class="fl-hd"><h4>Change driver for a period</h4></div>
+        <div class="fl-row">
+          ${select('Vehicle', 'vehicleId', vehicleOptions(vehicles))}
+          ${select('Temporary driver', 'driverId', [['', 'Choose'], ...driverOptions(drivers)], '')}
+          ${field('From', 'startsOn', now, 'date')}
+          ${field('To', 'endsOn', now, 'date')}
+          ${field('Reason', 'reason', '', 'text', false, 'maxlength="200"')}
+        </div>
+        <div class="fl-mu" data-fl-back-to></div>
+        <p class="fl-msg" role="alert" hidden></p>
+        <button type="submit" class="button button-primary">Save change</button></form>`;
+      root.innerHTML = `<div class="fl">
+        ${head('Drivers', 'One main driver per vehicle. Temporary changes are recorded with dates.', '<button type="button" class="button button-primary" data-fl-newdriver>Add driver</button>')}
+        <div class="fl-card"><div class="fl-hd"><h4>Driver list</h4></div>
+          ${table(['Driver', 'Main vehicle', 'Phone', 'Licence no.', 'Licence expiry', 'Status'], list, 'No drivers yet. Add each driver, then choose the main driver on the vehicle page.')}</div>
+        ${canWrite() && vehicleOptions(vehicles).length ? changeForm : ''}
+        <div class="fl-card"><div class="fl-hd"><h4>Driver changes</h4></div>
+          ${table(['Vehicle', 'Main driver', 'Driven by', 'From', 'To', 'Reason', 'Recorded by'], history, 'No driver changes recorded.')}</div></div>`;
+
+      each('[data-fl-newdriver]', () => driverForm(null));
+      each('[data-fl-driver]', (el) =>
+        driverForm(drivers.find((d) => d.id === el.dataset.flDriver)),
+      );
+      each('[data-fl-unchange]', (el) =>
+        confirmTwice(el, () =>
+          send(`/api/fleet/driver-changes/${el.dataset.flUnchange}`, 'DELETE').then(renderDrivers),
+        ),
+      );
+      const form = root.querySelector('[data-fl-change]');
+      if (form) {
+        const goesBack = () => {
+          const v = vehicles.find((x) => x.id === form.elements.vehicleId.value);
+          form.querySelector('[data-fl-back-to]').textContent = v?.mainDriver
+            ? `After the end date the vehicle goes back to ${v.mainDriver}.`
+            : 'This vehicle has no main driver yet.';
+        };
+        form.elements.vehicleId.addEventListener('change', goesBack);
+        goesBack();
+        inline(
+          form,
+          async (values) => {
+            if (!values.get('driverId')) throw new Error('Choose the temporary driver.');
+            if (!values.get('startsOn') || !values.get('endsOn'))
+              throw new Error('Enter both dates.');
+            await send('/api/fleet/driver-changes', 'POST', Object.fromEntries(values.entries()));
+          },
+          renderDrivers,
+        );
+      }
+    }
+
+    function driverForm(d) {
+      const x = d || { active: true };
+      dialog(
+        d ? 'Edit driver' : 'Add driver',
+        field('Name (required)', 'name', x.name, 'text', false, 'maxlength="80"') +
+          field('Phone', 'phone', x.phone, 'tel') +
+          field('Licence no.', 'licenceNo', x.licenceNo) +
+          field('Licence expiry', 'licenceExpiry', x.licenceExpiry, 'date') +
+          `<label class="fl-check fl-wide"><input type="checkbox" name="active"${x.active ? ' checked' : ''} /> Driver is working with us</label>`,
+        'Save driver',
+        async (values) => {
+          const body = Object.fromEntries(values.entries());
+          body.active = values.has('active');
+          if (!String(body.name).trim()) throw new Error('Enter the driver name.');
+          await send(
+            d ? `/api/fleet/drivers/${d.id}` : '/api/fleet/drivers',
+            d ? 'PUT' : 'POST',
+            body,
+          );
+          await renderDrivers();
+        },
+      );
+    }
+
+    async function renderFines() {
+      const root = st.root;
+      let data;
+      try {
+        data = await deps.apiRequest('/api/fleet/fines');
+      } catch (error) {
+        return failed(error);
+      }
+      const { fines, vehicles, drivers, changes, today: now } = data;
+      const badge = {
+        open: { level: 'amber', label: 'Open' },
+        confirmed: { level: 'none', label: 'Driver confirmed' },
+        paid: { level: 'green', label: 'Paid' },
+      };
+      const actions = (f) => {
+        if (!canWrite()) return '';
+        if (f.status === 'open')
+          return `<button type="button" class="button button-outline" data-fl-confirm="${esc(f.id)}">Confirm driver</button><button type="button" class="fl-link" data-fl-unfine="${esc(f.id)}">Delete</button>`;
+        if (f.status === 'confirmed')
+          return `<button type="button" class="button button-outline" data-fl-paid="${esc(f.id)}">Mark paid</button>`;
+        return '';
+      };
+      const list = fines
+        .map(
+          (f) => `<tr><td data-card="ref">${fmt(f.finedOn)}</td>
+            <td data-card="customer">${esc(f.plateNo)}</td>
+            <td data-card="text">${esc(f.violation)}${f.url ? ` <a href="${esc(f.url)}" target="_blank" rel="noopener">HR message</a>` : ''}</td>
+            <td data-card="when">${f.driverName ? esc(f.driverName) : dash}</td>
+            <td data-card="final"><span class="phone-only">AED</span>${num(f.amount)}</td>
+            <td data-card="contacted"><span class="phone-only">Points</span>${f.blackPoints}</td>
+            <td data-card="status"><span class="fl-act">${pill(badge[f.status])}${actions(f)}</span></td></tr>`,
+        )
+        .join('');
+      const fineForm = `<form class="fl-card" data-fl-fine novalidate><div class="fl-hd"><h4>Add fine</h4></div>
+        <div class="fl-row">
+          ${select('Vehicle', 'vehicleId', vehicleOptions(vehicles))}
+          <div class="fl-f fl-when"><span id="flWhen">Date and time</span><div>
+            <input type="date" name="finedOn" max="${now}" aria-labelledby="flWhen" />
+            <input type="time" name="finedTime" aria-label="Time of the fine" /></div></div>
+          ${field('Place', 'place', '', 'text', false, 'maxlength="120"')}
+          ${field('Violation', 'violation', '', 'text', false, 'maxlength="120"')}
+          ${field('Amount AED', 'amount', '', 'number', false, 'min="0" step="0.01"')}
+          ${field('Black points', 'blackPoints', '0', 'number', false, 'min="0" step="1"')}
+        </div>
+        <div class="fl-k"><small>Driver on that date</small><span data-fl-who></span></div>
+        <p class="fl-msg" role="alert" hidden></p>
+        <div class="fl-btns"><button type="submit" class="button button-primary">Save fine</button>
+          <label class="button button-outline fl-file"><span data-fl-filename>Attach HR message</span><input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" class="visually-hidden" /></label></div></form>`;
+      const canAdd = canWrite() && vehicleOptions(vehicles).length;
+      root.innerHTML = `<div class="fl">
+        ${head('Fines', 'Entered from the message HR receives.', canAdd ? '<button type="button" class="button button-primary" data-fl-newfine>Add fine</button>' : '')}
+        ${canAdd ? fineForm : ''}
+        <div class="fl-card"><div class="fl-hd"><h4>Fine list</h4><span class="fl-mu">Open &rarr; Driver confirmed &rarr; Paid</span></div>
+          ${table(['Fine date', 'Vehicle', 'Violation', 'Driver', 'Amount AED', 'Points', 'Status'], list, vehicles.length ? 'No fines recorded.' : 'Add a vehicle first.')}</div></div>`;
+
+      const form = root.querySelector('[data-fl-fine]');
+      const who = (vehicleId, day) => {
+        const vehicle = vehicles.find((v) => v.id === vehicleId);
+        const change = changeOn(changes, vehicleId, day);
+        return { vehicle, change, driverId: change?.driverId ?? vehicle?.mainDriverId ?? null };
+      };
+      if (form) {
+        const show = () => {
+          const day = form.elements.finedOn.value;
+          const slot = form.querySelector('[data-fl-who]');
+          if (!day) {
+            slot.innerHTML = '<span class="fl-mu">Choose the date to see the driver.</span>';
+            return;
+          }
+          const { vehicle, change } = who(form.elements.vehicleId.value, day);
+          slot.innerHTML = change
+            ? `<b>${esc(change.driverName)}</b> <span class="fl-mu">temporary change, ${shortDay(change.startsOn)} to ${shortDay(change.endsOn)}${vehicle.mainDriver ? ` (main driver: ${esc(vehicle.mainDriver)})` : ''}</span>`
+            : vehicle?.mainDriver
+              ? `<b>${esc(vehicle.mainDriver)}</b> <span class="fl-mu">main driver</span>`
+              : '<span class="fl-mu">No driver on record. You can choose one when you confirm.</span>';
+        };
+        form.elements.vehicleId.addEventListener('change', show);
+        form.elements.finedOn.addEventListener('input', show);
+        show();
+        form.elements.file.addEventListener('change', () => {
+          form.querySelector('[data-fl-filename]').textContent =
+            form.elements.file.files[0]?.name || 'Attach HR message';
+        });
+        inline(
+          form,
+          async (values) => {
+            if (!values.get('finedOn')) throw new Error('Enter the fine date.');
+            if (!String(values.get('violation')).trim()) throw new Error('Enter the violation.');
+            if (values.get('amount') === '') throw new Error('Enter the amount.');
+            if (!values.get('file')?.size) values.delete('file');
+            await deps.apiUpload('/api/fleet/fines', values);
+          },
+          renderFines,
+        );
+      }
+      each('[data-fl-newfine]', () => {
+        form.scrollIntoView({ block: 'center' });
+        form.elements.finedOn.focus();
+      });
+      each('[data-fl-confirm]', (el) => {
+        const fine = fines.find((f) => f.id === el.dataset.flConfirm);
+        dialog(
+          `Confirm driver: ${fine.plateNo}, ${fmt(fine.finedOn)}`,
+          select(
+            'Who was driving',
+            'driverId',
+            [['', 'Choose'], ...driverOptions(drivers, fine.driverId)],
+            fine.driverId ?? '',
+          ),
+          'Confirm driver',
+          async (values) => {
+            if (!values.get('driverId'))
+              throw new Error('Choose the driver. Add them under Drivers first.');
+            await send(`/api/fleet/fines/${fine.id}/confirm`, 'POST', {
+              driverId: values.get('driverId'),
+            });
+            await renderFines();
+          },
+        );
+      });
+      each('[data-fl-paid]', (el) =>
+        send(`/api/fleet/fines/${el.dataset.flPaid}/paid`, 'POST').then(renderFines).catch(failed),
+      );
+      each('[data-fl-unfine]', (el) =>
+        confirmTwice(el, () =>
+          send(`/api/fleet/fines/${el.dataset.flUnfine}`, 'DELETE').then(renderFines),
+        ),
+      );
+    }
+
+    // The Fleet pages listed under Fleet in the side menu, as drawn in the mockup.
+    function setPage(page) {
+      st.page = page;
+      document.querySelectorAll('#fleetSubnav [data-fl-page]').forEach((button) => {
+        const on = button.dataset.flPage === page;
+        button.setAttribute('aria-current', on ? 'page' : 'false');
+      });
+    }
+    const subnav = document.getElementById('fleetSubnav');
+    const workspace = document.getElementById('fleetWorkspace');
+    if (subnav && workspace) {
+      const follow = () => (subnav.hidden = workspace.hidden);
+      new MutationObserver(follow).observe(workspace, { attributeFilter: ['hidden'] });
+      follow();
+      subnav.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-fl-page]');
+        if (button && st.root) render(st.root, button.dataset.flPage);
+      });
     }
 
     function serviceForm(v, service) {

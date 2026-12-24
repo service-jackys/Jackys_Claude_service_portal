@@ -51,7 +51,7 @@
   menuButton.addEventListener('click', () => setMenu(!root.classList.contains('phone-menu-open')));
   dim.addEventListener('click', () => setMenu(false));
   drawer.addEventListener('click', (event) => {
-    if (event.target.closest('.dashboard-link, #scanLookupButton')) setMenu(false);
+    if (event.target.closest('.dashboard-link, #fleetSubnav button, #scanLookupButton')) setMenu(false);
   });
 
   // The theme, palette and scan buttons are the real header buttons, moved into the drawer.

@@ -15,6 +15,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 430,
+    "title": "Fleet drivers and fines",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Operations > Fleet only.",
+    "changes": [
+      "New Drivers screen: driver list with licence expiry, \"Change driver for a period\" and the history of changes.",
+      "New Fines screen: add a fine from the HR message, with the file attached. The portal shows who was driving on that date. Status goes Open, Driver confirmed, Paid.",
+      "Overview shows open fines, and \"today: name\" when a temporary driver has the vehicle.",
+      "Main driver on a vehicle is now picked from the driver list. Names typed earlier become driver records.",
+      "Fleet in the menu now has Overview, Vehicles, Drivers and Fines.",
+      "No new permissions: the two fleet permissions cover drivers and fines."
+    ],
+    "needsYou": null,
+    "migrations": [
+      "135_fleet_drivers_fines.sql"
+    ],
+    "files": "packages/db/migrations/135_fleet_drivers_fines.sql, packages/db/src/fleet-drivers.ts, packages/contracts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/web/src/fleet.js, fleet.css…"
+  },
+  {
     "id": 429,
     "title": "Fleet screens closer to the mockup",
     "area": "Portal look & feel",

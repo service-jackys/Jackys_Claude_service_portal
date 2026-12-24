@@ -259,3 +259,108 @@
     margin: 0 4px;
   }
 }
+
+/* Fleet pages under "Fleet" in the side menu (modification #430). */
+.fl-subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 4px 2.6rem;
+}
+.fl-subnav[hidden],
+html.sidebar-collapsed .fl-subnav {
+  display: none;
+}
+.fl-subnav button {
+  min-height: 32px;
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: #c9d6e5;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.fl-subnav button:hover {
+  color: #fff;
+}
+.fl-subnav button[aria-current='page'] {
+  border-left-color: var(--blue);
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+.fl-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fl-row .fl-f {
+  flex: 1 1 130px;
+}
+.fl-row .fl-when {
+  flex: 1.9 1 240px;
+}
+.fl-when div {
+  display: flex;
+  gap: 4px;
+}
+.fl-when input[type='date'] {
+  flex: 1;
+  min-width: 0;
+}
+.fl-when input[type='time'] {
+  width: 7rem;
+  flex: none;
+}
+.fl .fl-f,
+.fl-modal .fl-f {
+  font-weight: 400;
+}
+.fl .fl-f input,
+.fl .fl-f select {
+  font-weight: 400;
+}
+form.fl-card > .fl-k,
+form.fl-card > .fl-mu {
+  margin-top: 8px;
+}
+form.fl-card > .button,
+form.fl-card > .fl-btns {
+  margin-top: 8px;
+}
+.fl-file {
+  margin: 0;
+  cursor: pointer;
+}
+.fl-file:focus-within {
+  outline: 3px solid var(--blue);
+}
+.fl-act {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+/* The fine form sits on one line on a wide screen, as drawn. */
+@media (min-width: 1200px) {
+  .fl [data-fl-fine] .fl-row {
+    display: grid;
+    grid-template-columns:
+      minmax(0, 1.35fr) minmax(0, 2.2fr) minmax(0, 1.1fr) minmax(0, 1.1fr)
+      minmax(0, 0.85fr) minmax(0, 0.7fr);
+    column-gap: 2px;
+  }
+  .fl [data-fl-fine] .fl-row :is(input, select) {
+    padding-left: 0.45rem;
+    padding-right: 0.3rem;
+    font-size: 0.8rem;
+  }
+  .fl [data-fl-fine] .fl-when input[type='time'] {
+    width: 6.4rem;
+  }
+}
