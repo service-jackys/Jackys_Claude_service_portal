@@ -28,6 +28,19 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Compact buttons, the size drawn in the mockup. */
+.fl .button,
+.fl-modal .button {
+  min-height: 30px;
+  padding: 0.3rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.fl .button:hover:not(:disabled),
+.fl-modal .button:hover:not(:disabled) {
+  transform: none;
+}
 .fl-mu {
   color: var(--muted);
   font-size: 0.78rem;
@@ -231,6 +244,11 @@
 @media (max-width: 900px) {
   .fl-card {
     padding: 12px;
+  }
+  /* Fingers need a taller target than a mouse. */
+  .fl .button,
+  .fl-modal .button {
+    min-height: 40px;
   }
   /* A card does not list what has not been entered. */
   #staff-workspace .fl-table td:has(> .fl-dash) {

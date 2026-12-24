@@ -5205,6 +5205,20 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #429 — Fleet screens closer to the mockup
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, restart the API and hard-refresh. No migration.
+- **Scope:** Operations > Fleet only.
+
+**What changed.**
+- Buttons are smaller, as drawn in the mockup.
+- Tyre rotation and replacement show as one Tyres row.
+- "Do next" reads as an instruction, for example "book engine oil and filter, 450 km over".
+- The overview subtitle says all vehicles are registered in Dubai.
+
+**Files.** apps/web/src/fleet.js, apps/web/src/fleet.css, apps/api/src/fleet/, tests/unit/fleet-rules.test.ts.
+
 ## Modification #428 — Petty cash menu icon
 
 - **Date:** 2026-12-24

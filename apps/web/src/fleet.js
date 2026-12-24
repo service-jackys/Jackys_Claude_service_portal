@@ -83,7 +83,7 @@
         })
         .join('');
       root.innerHTML = `<div class="fl">
-        <div class="fl-hd"><div><h3>Fleet overview</h3><div class="fl-mu">${totals.vehicles} ${totals.vehicles === 1 ? 'vehicle' : 'vehicles'} &middot; ${fmt(st.data.today)}</div></div>
+        <div class="fl-hd"><div><h3>Fleet overview</h3><div class="fl-mu">${totals.vehicles} ${totals.vehicles === 1 ? 'vehicle' : 'vehicles'} &middot; all registered in Dubai &middot; ${fmt(st.data.today)}</div></div>
           ${canWrite() ? '<button type="button" class="button button-primary" data-fl-add>Add vehicle</button>' : ''}</div>
         <div class="fl-kpis">
           ${kpi('Service overdue / due soon', `${totals.overdue} / ${totals.dueSoon}`)}
@@ -101,7 +101,7 @@
             ? `<div class="fl-card"><div class="fl-hd"><h4>Do next</h4></div>${doNext
                 .map(
                   (d) =>
-                    `<div class="fl-next"><span class="fl-st fl-${d.level}">${esc(d.badge)}</span> <button type="button" class="fl-link" data-fl-open="${esc(d.vehicleId)}">${esc(d.text)}${d.expiresOn ? ` ${fmt(d.expiresOn)}` : ''}</button></div>`,
+                    `<div class="fl-next"><span class="fl-st fl-${d.level}">${esc(d.badge)}</span> <button type="button" class="fl-link" data-fl-open="${esc(d.vehicleId)}">${esc(d.text)}${d.expiresOn ? ` ${fmt(d.expiresOn)}` : ''}.</button></div>`,
                 )
                 .join('')}</div>`
             : ''
@@ -127,7 +127,7 @@
         .map(
           (m) => `<tr><td data-card="ref">${esc(m.label)}</td>
             <td data-card="text">${esc(m.interval)}</td>
-            <td data-card="when">${m.lastOn ? `<span class="phone-only">Last done</span>${[m.lastKm !== null ? `${num(m.lastKm)} km` : '', fmt(m.lastOn)].filter(Boolean).join(' &middot; ')}` : dash}</td>
+            <td data-card="when">${m.lastOn ? `<span class="phone-only">Last done</span>${[m.lastWhat, m.lastKm !== null ? `${num(m.lastKm)} km` : '', fmt(m.lastOn)].filter(Boolean).join(' &middot; ')}` : dash}</td>
             <td data-card="final">${m.nextKm !== null || m.nextOn ? `<span class="phone-only">Next due</span>${[m.nextKm !== null ? `${num(m.nextKm)} km` : '', fmt(m.nextOn)].filter(Boolean).join(' or ')}` : dash}</td>
             <td data-card="status">${pill(m.status)}</td></tr>`,
         )
