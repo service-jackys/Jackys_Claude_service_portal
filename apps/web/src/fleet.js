@@ -506,9 +506,14 @@
     // ------------------------------------------------------------------ drivers and fines
     const driverOptions = (drivers, keep) =>
       drivers.filter((d) => d.active || d.id === keep).map((d) => [d.id, d.name]);
+    // "Mitsubishi Canter" shows as "Canter"; a number model such as "HINO 300" stays whole.
+    const modelName = (makeModel) => {
+      const last = makeModel?.trim().split(/\s+/).pop();
+      return last && /^[a-z]/i.test(last) ? last : makeModel?.trim();
+    };
     // "A 10001 · Canter": the model name, else the body type.
     const plateText = (v) =>
-      [v.plateNo, v.makeModel?.trim().split(/\s+/).pop() || v.bodyType?.replace(/\s*\d.*$/, '')]
+      [v.plateNo, modelName(v.makeModel) || v.bodyType?.replace(/\s*\d.*$/, '')]
         .filter(Boolean)
         .join(' · ');
     const vehicleOptions = (vehicles) =>

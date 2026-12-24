@@ -510,6 +510,43 @@
          complaint form (apps/web/src/assets/landing/brand.css), which this
          page doesn't otherwise load, so the same tooltip look is used
          everywhere in the app rather than two different patterns. */
+      .help-i {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 1rem;
+        height: 1rem;
+        margin-left: 0.35rem;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        font: italic 600 0.68rem/1 Georgia, serif;
+        letter-spacing: 0;
+        text-transform: none;
+        vertical-align: middle;
+        opacity: 0.65;
+        cursor: help;
+      }
+      .help-i::before {
+        content: 'i';
+      }
+      .help-i:hover,
+      .help-i:focus {
+        opacity: 1;
+      }
+      .help-pop {
+        position: fixed;
+        z-index: 3000;
+        max-width: min(18rem, calc(100vw - 16px));
+        padding: 0.55rem 0.7rem;
+        border-radius: 8px;
+        background: #0f2747;
+        color: #fff;
+        font-size: 0.8rem;
+        line-height: 1.45;
+        box-shadow: 0 6px 20px rgb(8 26 48 / 30%);
+        pointer-events: none;
+      }
       .tooltip {
         position: relative;
         display: inline-flex;
@@ -26384,6 +26421,7 @@
     <script src="/portal/chat.js" defer></script>
     <script src="/portal/app.js" defer></script>
     <script src="/portal/phone.js" defer></script>
+    <script src="/portal/help-tips.js" defer></script>
     <dialog class="pw-dialog" id="passwordDialog" aria-labelledby="passwordDialogTitle">
       <form id="passwordForm" novalidate>
         <h3>
