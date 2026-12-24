@@ -63,6 +63,23 @@ function summary(vehicle: FleetVehicle, services: FleetServiceRecord[], today: s
   };
 }
 
+// "book engine oil and filter, 450 km over"
+function todo(item: string, status: string) {
+  const name =
+    item === 'AC and cooling'
+      ? item
+      : item === 'Tyres'
+        ? status.startsWith('Replacement')
+          ? 'new tyres'
+          : 'tyre rotation'
+        : item.toLowerCase();
+  const detail = status
+    .replace(/^(Rotation|Replacement) /, '')
+    .replace(/^overdue (.*)$/i, '$1 over')
+    .toLowerCase();
+  return `book ${name}, ${detail}`;
+}
+
 export function createFleetService(pool: Pool, today: () => string = dubaiToday) {
   const requireVehicle = async (client: PoolClient, id: string) => {
     const vehicle = await findFleetVehicle(client, idOf(id));
@@ -122,8 +139,8 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
           .map((m) => ({
             vehicleId: v.id,
             level: m.status.level,
-            badge: m.status.label,
-            text: `${v.plateNo}: ${m.label.toLowerCase()}`,
+            badge: m.status.level === 'red' ? 'Overdue' : 'Due soon',
+            text: `${v.plateNo}: ${todo(m.label, m.status.label)}`,
             expiresOn: null as string | null,
           })),
         ...[
@@ -134,8 +151,8 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
           .map((d) => ({
             vehicleId: v.id,
             level: d.status.level,
-            badge: d.status.label,
-            text: `${v.plateNo}: ${d.name} expiry date`,
+            badge: d.status.label.replace('Renewal in ', ''),
+            text: `${v.plateNo}: ${d.name} ${d.status.level === 'red' ? 'expired on' : 'expires'}`,
             expiresOn: d.on,
           })),
       ]);

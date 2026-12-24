@@ -19,7 +19,7 @@ const row = (rows: ReturnType<typeof maintenanceRows>, key: string) =>
 
 test('nothing entered shows as not entered, never as OK', () => {
   const rows = maintenanceRows([], null, today);
-  assert.equal(rows.length, 8);
+  assert.equal(rows.length, 7);
   assert.ok(rows.every((r) => r.status.label === 'Not entered'));
   assert.equal(vehicleStatus(rows, [expiryStatus(null, today)]).label, 'Details missing');
 });
@@ -48,4 +48,14 @@ test('dates, AC every April, brakes and expiries', () => {
   assert.equal(expiryStatus('2027-02-22', today).label, 'Renewal in 60 days');
   assert.equal(expiryStatus('2027-02-23', today).label, 'OK');
   assert.equal(vehicleStatus(older, [expiryStatus('2026-12-01', today)]).label, 'Document expired');
+});
+
+test('tyres are one row showing the more urgent of rotation and replacement', () => {
+  const tyres = (rows: ReturnType<typeof maintenanceRows>) => row(rows, 'tyres');
+  const rotated = maintenanceRows([service('2026-10-01', 50000, 'tyre_rotation')], 60450, today);
+  assert.equal(tyres(rotated).status.label, 'Rotation overdue 450 km');
+  assert.equal(tyres(rotated).lastWhat, 'Rotated');
+  const old = maintenanceRows([service('2021-12-01', 50000, 'tyre_replacement')], 51000, today);
+  assert.equal(tyres(old).status.label, 'Replacement overdue 23 days');
+  assert.equal(tyres(old).lastWhat, 'Replaced');
 });

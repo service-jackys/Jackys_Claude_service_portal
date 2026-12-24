@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 429,
+    "title": "Fleet screens closer to the mockup",
+    "area": "Portal look & feel",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Operations > Fleet only.",
+    "changes": [
+      "Buttons are smaller, as drawn in the mockup.",
+      "Tyre rotation and replacement show as one Tyres row.",
+      "\"Do next\" reads as an instruction, for example \"book engine oil and filter, 450 km over\".",
+      "The overview subtitle says all vehicles are registered in Dubai."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/fleet.js, apps/web/src/fleet.css, apps/api/src/fleet/, tests/unit/fleet-rules.test.ts."
+  },
+  {
     "id": 428,
     "title": "Petty cash menu icon",
     "area": "General",

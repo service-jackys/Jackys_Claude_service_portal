@@ -53,6 +53,8 @@ export type MaintenanceRow = {
   nextOn: string | null;
   nextKm: number | null;
   status: Status;
+  /** For the combined tyre row: whether the last work was a rotation or new tyres. */
+  lastWhat?: string;
 };
 
 const DAY = 86_400_000;
@@ -99,7 +101,7 @@ export function maintenanceRows(
   currentKm: number | null,
   today: string,
 ): MaintenanceRow[] {
-  return RULES.map((rule) => {
+  const rows: MaintenanceRow[] = RULES.map((rule) => {
     const last = services.find((service) => service.items.includes(rule.key));
     const row: MaintenanceRow = {
       key: rule.key,
@@ -125,6 +127,38 @@ export function maintenanceRows(
     row.status = dueStatus(row.nextOn, row.nextKm, currentKm, today);
     return row;
   });
+  const rotation = rows.find((r) => r.key === 'tyre_rotation')!;
+  const replacement = rows.find((r) => r.key === 'tyre_replacement')!;
+  return [
+    ...rows.filter((r) => r !== rotation && r !== replacement),
+    tyreRow(rotation, replacement),
+  ];
+}
+
+/** Rotation and replacement show as one "Tyres" row, carrying the more urgent of the two. */
+function tyreRow(rotation: MaintenanceRow, replacement: MaintenanceRow): MaintenanceRow {
+  const rank = { red: 0, amber: 1, green: 2, none: 3 };
+  const urgent =
+    rank[replacement.status.level] < rank[rotation.status.level] ? replacement : rotation;
+  const what = urgent === rotation ? 'Rotation' : 'Replacement';
+  // New tyres also count as a rotation when they are the later of the two.
+  const last =
+    replacement.lastOn && replacement.lastOn >= (rotation.lastOn ?? '') ? replacement : rotation;
+  const status =
+    urgent.status.level === 'red' || urgent.status.level === 'amber'
+      ? { level: urgent.status.level, label: `${what} ${urgent.status.label.toLowerCase()}` }
+      : urgent.status;
+  return {
+    key: 'tyres',
+    label: 'Tyres',
+    interval: 'Rotate 10,000 km · 1.6 mm or 5 years',
+    lastOn: last.lastOn,
+    lastKm: last.lastKm,
+    lastWhat: last.lastOn ? (last === rotation ? 'Rotated' : 'Replaced') : undefined,
+    nextKm: rotation.nextKm,
+    nextOn: replacement.nextOn,
+    status,
+  };
 }
 
 export function expiryStatus(expiry: string | null, today: string): Status {
