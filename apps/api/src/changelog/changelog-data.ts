@@ -15,6 +15,22 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 432,
+    "title": "Operations tooltips use the portal's own tooltip design",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Fleet, Petty cash, Leave planner and Tasks tooltips from #431.",
+    "changes": [
+      "The (i) and its bubble now look the same as everywhere else in the portal: navy circle, dark bubble above with a pointer.",
+      "Menu items, tabs, buttons and column headings show the same bubble instead of the browser's grey hint."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/help-tips.js, index.html."
+  },
+  {
     "id": 431,
     "title": "Fleet weekly check, cost per vehicle, Excel export, screens matched to the mockup",
     "area": "Portal look & feel",
