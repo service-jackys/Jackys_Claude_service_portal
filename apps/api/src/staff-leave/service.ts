@@ -30,6 +30,7 @@ import {
 } from '../../../../packages/db/src/staff-leave.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
+import { dayFirst } from '../day-first.js';
 
 export class LeaveServiceError extends Error {
   constructor(
@@ -422,7 +423,7 @@ export function createLeaveService(pool: Pool) {
     }
     return {
       fileName: `Leave_planner_${year}.xlsx`,
-      buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+      buffer: Buffer.from(await dayFirst(workbook).xlsx.writeBuffer()),
     };
   }
 

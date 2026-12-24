@@ -755,7 +755,7 @@
       draftBanner.hidden = false;
       draftBanner.innerHTML =
         '<span>A draft saved on this device at <b>' +
-        esc(new Date(d.savedAt).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })) +
+        esc(PortalDate.dateTime(d.savedAt)) +
         '</b> is available.</span><button type="button" class="wf-btn" data-act="restore">Restore draft</button><button type="button" class="wf-link" data-act="discard">Discard</button>';
     }
     function notice(text) {

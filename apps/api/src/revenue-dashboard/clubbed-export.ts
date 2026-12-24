@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { ClubbedJobs } from './clubbed-jobs.js';
+import { dayFirst } from '../day-first.js';
 
 // "Download this view" of the Clubbed jobs report: one row per salesman per clubbed invoice, so
 // finance can filter or pivot by salesman, month or invoice. Invoice columns repeat on each row.
@@ -71,5 +72,5 @@ export async function buildClubbedJobsWorkbook(
     if (n >= 6) c.numFmt = MONEY;
   });
   ws.autoFilter = { from: 'A4', to: `J${Math.max(5, r - 1)}` };
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

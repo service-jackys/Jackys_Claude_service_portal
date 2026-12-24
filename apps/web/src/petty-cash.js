@@ -40,27 +40,12 @@
     return d.toISOString().slice(0, 7);
   };
   const shortDate = (day) =>
-    new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      timeZone: 'UTC',
-    });
+    PortalDate.date(day).slice(0, 5);
   const longDate = (day) =>
-    new Date(day + 'T00:00:00Z').toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC',
-    });
+    PortalDate.date(day);
   const stamp = (value) =>
     value
-      ? new Date(value).toLocaleString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: 'Asia/Dubai',
-        })
+      ? PortalDate.dateTime(value)
       : '';
 
   const ONES = [

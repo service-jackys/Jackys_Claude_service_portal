@@ -9,6 +9,7 @@ import {
 } from '../../../../packages/db/src/fleet-drivers.js';
 import { listFleetServices } from '../../../../packages/db/src/fleet.js';
 import type { FleetService } from './service.js';
+import { dayFirst } from '../day-first.js';
 
 type Cell = string | number | Date | null;
 const day = (value: string | null) => (value ? new Date(`${value}T00:00:00Z`) : null);
@@ -152,7 +153,7 @@ export async function buildFleetWorkbook(
         c.comment,
       ]),
     );
-    return Buffer.from(await book.xlsx.writeBuffer());
+    return Buffer.from(await dayFirst(book).xlsx.writeBuffer());
   } finally {
     client.release();
   }

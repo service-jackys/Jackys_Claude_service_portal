@@ -110,7 +110,7 @@ test.describe('scan a unit', () => {
     await page.locator('#scanInput').press('Enter');
     await expect(result).toContainText('DELIVERED + INSTALLED');
     await expect(result).toContainText('Warranty starts');
-    await expect(result).toContainText('2026-03-18');
+    await expect(result).toContainText('18/03/2026');
     await page.locator('#scanInput').fill('16101023-9');
     await page.locator('#scanInput').press('Enter');
     await expect(result).toContainText('Nothing found');

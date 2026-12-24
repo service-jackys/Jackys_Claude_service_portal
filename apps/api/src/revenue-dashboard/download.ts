@@ -3,6 +3,7 @@ import type {
   BudgetLineInput,
   RevenueLineInput,
 } from '../../../../packages/db/src/revenue-dashboard.js';
+import { dayFirst } from '../day-first.js';
 
 /** Header text of the "Revenue Source" sheet, the same labels the upload reads. */
 const REVENUE_SOURCE_COLUMNS: { header: string; key: keyof RevenueLineInput; width: number }[] = [
@@ -48,7 +49,7 @@ export async function buildRevenueSourceWorkbook(lines: RevenueLineInput[]): Pro
   }));
   for (const line of lines) sheet.addRow(line);
   styleHeader(sheet);
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }
 
 const SECTION_LABELS: Record<string, string> = {
@@ -100,5 +101,5 @@ export async function buildBudgetWorkbook(lines: BudgetLineInput[]): Promise<Buf
     sheet.addRow(row);
   }
   styleHeader(sheet);
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }

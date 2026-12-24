@@ -12,6 +12,7 @@ import {
   type ReportColumn,
   type ReportDefinition,
 } from './definitions.js';
+import { dayFirst } from '../day-first.js';
 
 export class ReportServiceError extends Error {
   constructor(
@@ -284,7 +285,11 @@ export function createReportService(pool: Pool) {
       });
     });
 
-    return { buffer: Buffer.from(await workbook.xlsx.writeBuffer()), fileName, rows: rows.length };
+    return {
+      buffer: Buffer.from(await dayFirst(workbook).xlsx.writeBuffer()),
+      fileName,
+      rows: rows.length,
+    };
   }
 
   return { listTypes, preview, exportWorkbook };

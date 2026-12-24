@@ -66,13 +66,8 @@ export function toWhatsAppNumber(value: string | null | undefined): string | nul
 export function formatMessageDate(date: string): string {
   const value = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(value.valueOf())) return date;
-  return value.toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  const weekday = value.toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' });
+  return `${weekday}, ${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}`;
 }
 
 function productLine(a: AppointmentRecord): string {

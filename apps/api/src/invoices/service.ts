@@ -28,6 +28,7 @@ import {
   queryBillingLedger,
   type BillingLedgerQuery,
 } from '../../../../packages/db/src/billing-ledger.js';
+import { dayFirst } from '../day-first.js';
 
 export class InvoiceServiceError extends Error {
   constructor(
@@ -319,7 +320,7 @@ export function createInvoiceService(pool: Pool) {
       });
     });
     return {
-      buffer: Buffer.from(await workbook.xlsx.writeBuffer()),
+      buffer: Buffer.from(await dayFirst(workbook).xlsx.writeBuffer()),
       fileName,
       rows: data.rows.length,
     };

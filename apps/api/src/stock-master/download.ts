@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { CapacityRow, StockMasterRow } from '../../../../packages/db/src/stock-master.js';
+import { dayFirst } from '../day-first.js';
 
 /** The ERP Item Listing columns, in file order. The header text is what the
  *  upload reads, so a rebuilt file can be uploaded again as it is. */
@@ -35,7 +36,7 @@ export async function buildStockMasterWorkbook(rows: StockMasterRow[]): Promise<
   header.font = { bold: true, color: { argb: 'FFFFFFFF' } };
   header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF10233F' } };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }
 
 const CAPACITY_SOURCE_TEXT: Record<string, string> = {
@@ -88,5 +89,5 @@ export async function buildCapacityWorkbook(
   header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF10233F' } };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
   sheet.autoFilter = { from: 'A1', to: 'H1' };
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }

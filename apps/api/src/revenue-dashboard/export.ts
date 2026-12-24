@@ -1,3 +1,4 @@
+import { looseDate } from './parser.js';
 import ExcelJS from 'exceljs';
 import type { ImportBatch } from '../../../../packages/db/src/revenue-dashboard.js';
 import { buildLogicSheet, type LogicLine } from './logic-sheet.js';
@@ -10,6 +11,7 @@ import {
   type PricingRules,
   type SheetPricing,
 } from './pricing-logic.js';
+import { dayFirst } from '../day-first.js';
 
 type Group = {
   totals: { revenue: number; jobs: number; qty: number };
@@ -405,8 +407,8 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
                 .join('; ') +
               '.'
             : trip.charged
-            ? `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} charged.`
-            : `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} not charged (only the ${maxTrips} highest charges a day are charged).`,
+              ? `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} charged.`
+              : `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} not charged (only the ${maxTrips} highest charges a day are charged).`,
         });
     }
   }
@@ -440,8 +442,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     for (const r of [first + 1, first + 2, first + 3]) summary.getCell('B' + r).numFmt = MONEY;
   }
 
-  if (data.salesPerson.credited)
-    summary.addRow(['Clubbed invoices', CLUBBED_NOTE]);
+  if (data.salesPerson.credited) summary.addRow(['Clubbed invoices', CLUBBED_NOTE]);
   if (data.transportRules) {
     const total = [...unchargedByRow.values()].reduce((a, b) => a + b, 0);
     summary.addRow(['Transport rules', data.transportRules.label]);
@@ -781,8 +782,8 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     { h: 'Invoice status', w: 22, group: 'Source', get: P((p) => p.invoiceStatus) },
     { h: 'Salesman', w: 18, group: 'Source', get: P((p) => p.salesman) },
     { h: 'Ref doc no', w: 18, group: 'Source', get: P((p) => p.refDocNo) },
-    { h: 'Ref doc date', w: 12, group: 'Source', get: P((p) => p.refDocDt) },
-    { h: 'Del. date', w: 12, group: 'Source', get: P((p) => p.delDate) },
+    { h: 'Ref doc date', w: 12, group: 'Source', get: P((p) => looseDate(p.refDocDt)) },
+    { h: 'Del. date', w: 12, group: 'Source', get: P((p) => looseDate(p.delDate)) },
     { h: 'LPO no / status', w: 16, group: 'Source', get: P((p) => p.lpoNo) },
     { h: 'Derived type', w: 11, group: 'Source', get: P((p) => p.derivedType) },
     { h: 'Calc qty (derived trips)', w: 13, group: 'Source', get: P((p) => p.calcQty) },
@@ -949,5 +950,5 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     },
   );
 
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

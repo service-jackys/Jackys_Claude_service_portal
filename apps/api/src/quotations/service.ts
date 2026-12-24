@@ -20,6 +20,7 @@ import {
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import { allocateQuotationReference } from '../../../../packages/db/src/references.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { dayFirst } from '../day-first.js';
 
 export class QuotationServiceError extends Error {
   constructor(
@@ -424,7 +425,7 @@ export function createQuotationService(pool: Pool) {
     summary.getRow(r - 1).border = { top: { style: 'thin' } };
     summary.pageSetup = { orientation: 'portrait', fitToPage: true, fitToWidth: 1 };
 
-    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+    const buffer = Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
     const fileName = `quotations-report-${data.month ?? 'all-months'}.xlsx`;
     return { buffer, fileName, rows: rows.length };
   }

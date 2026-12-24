@@ -56,7 +56,7 @@ test('warranty days pill never pushes the Purchase date box lower than Serial nu
       grid.append(serial, purchase);
       box.append(grid);
       document.body.appendChild(box);
-      return [...grid.querySelectorAll('input')].map((i) =>
+      return [...grid.querySelectorAll('input:not(.dbox-native)')].map((i) =>
         Math.round(i.getBoundingClientRect().top),
       );
     }, width);

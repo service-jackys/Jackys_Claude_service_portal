@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { ImportBatch, RevenueFilters } from '../../../../packages/db/src/revenue-dashboard.js';
+import { dayFirst } from '../day-first.js';
 
 // "Download this view" workbook (Reports > Drill-down > Where you are).
 //
@@ -83,7 +84,7 @@ function dubaiStamp(date = new Date()): string {
     new Intl.DateTimeFormat('en-GB', {
       timeZone: 'Asia/Dubai',
       day: '2-digit',
-      month: 'short',
+      month: '2-digit',
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
@@ -587,5 +588,5 @@ export async function buildRevenueViewWorkbook(data: RevenueViewData): Promise<B
   addSummary(wb, data, names);
   addBreakdown(wb, data, names);
   addJobs(wb, data);
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

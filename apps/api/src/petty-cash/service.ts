@@ -44,6 +44,7 @@ import {
   saveAttachmentFile,
   validateAttachment,
 } from '../attachments/storage.js';
+import { dayFirst } from '../day-first.js';
 
 export class PettyCashError extends Error {
   constructor(
@@ -888,7 +889,7 @@ export function createPettyCashService(pool: Pool) {
     sum.font = { bold: true };
     sheet.getColumn('total').numFmt = '#,##0.00';
     sheet.getColumn('vat').numFmt = '#,##0.00';
-    const buffer = Buffer.from(await workbook.xlsx.writeBuffer());
+    const buffer = Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
     return { buffer, fileName: `Petty_cash_${data.month}.xlsx` };
   }
 
