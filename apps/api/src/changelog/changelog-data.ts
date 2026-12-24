@@ -15,6 +15,23 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 437,
+    "title": "Fleet status labels and boxes",
+    "area": "Portal look & feel",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "The Service Head asked for light, professional highlighting on the Fleet pages, approved as a mockup with the labels on one level.",
+    "changes": [
+      "Fleet status labels have a dot and a fine border.",
+      "Overview totals and a vehicle's Documents boxes have a fine coloured border and a status label at the foot, level across the row.",
+      "No coloured side bars or filled rows."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/fleet.js and fleet.css. No migration."
+  },
+  {
     "id": 436,
     "title": "Service intervals by vehicle and fuel type",
     "area": "General",

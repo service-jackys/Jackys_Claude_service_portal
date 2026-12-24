@@ -8176,3 +8176,19 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Only roles with the new permission fleet.admin (given to admin) can change plans or a vehicle's intervals.
 
 **Files.** migration 137, apps/api/src/fleet/, packages/db/src/fleet.ts, packages/contracts, apps/web/src/fleet.js and fleet.css.
+
+## Modification #437 — Fleet status labels and boxes
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull and hard-refresh.
+- **Scope:** Fleet.
+
+**Why.** The Service Head asked for light, professional highlighting on the Fleet pages, approved as a mockup with the labels on one level.
+
+**What changed.**
+
+- Fleet status labels have a dot and a fine border.
+- Overview totals and a vehicle's Documents boxes have a fine coloured border and a status label at the foot, level across the row.
+- No coloured side bars or filled rows.
+
+**Files.** apps/web/src/fleet.js and fleet.css. No migration.

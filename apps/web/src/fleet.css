@@ -75,12 +75,23 @@
   opacity: 0.6;
 }
 .fl-st {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid currentColor;
+  border-color: color-mix(in srgb, currentColor 30%, transparent);
   border-radius: 999px;
   padding: 2px 9px;
   font-size: 0.7rem;
   font-weight: 800;
   white-space: nowrap;
+}
+.fl-st::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .fl-red {
   background: #fdecec;
@@ -439,4 +450,52 @@ body.fleet-driver :is(.phone-fab, .ch-bubble-btn, .ai-ask-root, #mnTab) {
 }
 .fl-card > .fl-hd > .fl-btns {
   align-items: center;
+}
+
+/* Status boxes: white, a fine coloured border, and the label level across each row. */
+.fl .fl-kpi,
+.fl .fl-k {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.fl .fl-kpi > .fl-st,
+.fl .fl-k > .fl-st {
+  margin-top: auto;
+}
+.fl .fl-kpi > div:has(+ .fl-st),
+.fl .fl-k > b {
+  margin-bottom: 8px;
+}
+.fl .fl-k[class*='fl-tone-'] {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  padding: 10px 12px;
+}
+.fl .fl-kpi.fl-tone-red,
+.fl .fl-k.fl-tone-red {
+  border-color: #ecb9b5;
+}
+.fl .fl-kpi.fl-tone-amber,
+.fl .fl-k.fl-tone-amber {
+  border-color: #ecd392;
+}
+.fl .fl-kpi.fl-tone-green,
+.fl .fl-k.fl-tone-green {
+  border-color: #b9dcc8;
+}
+.fl .fl-kpi.fl-tone-blue {
+  border-color: #bdd3ee;
+}
+.fl .fl-kpi.fl-tone-red .fl-num {
+  color: #a8322b;
+}
+.fl .fl-kpi.fl-tone-amber .fl-num {
+  color: #8a5f00;
+}
+:root[data-theme='dark'] .fl .fl-kpi.fl-tone-red .fl-num {
+  color: #ff9d94;
+}
+:root[data-theme='dark'] .fl .fl-kpi.fl-tone-amber .fl-num {
+  color: #f2c566;
 }

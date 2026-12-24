@@ -118,8 +118,9 @@
         return failed(error);
       }
       const { vehicles, totals, doNext } = st.data;
-      const kpi = (label, value, note = '') =>
-        `<div class="fl-card fl-kpi"><div class="fl-mu">${label}</div><div class="fl-num">${value}</div>${note ? `<div class="fl-mu">${note}</div>` : ''}</div>`;
+      // tag: [level, word] for the coloured border and the label at the foot of the box.
+      const kpi = (label, value, note = '', tag = null, tone = tag?.[0]) =>
+        `<div class="fl-card fl-kpi${tone ? ` fl-tone-${tone}` : ''}"><div class="fl-mu">${label}</div><div class="fl-num">${value}</div>${note ? `<div class="fl-mu">${note}</div>` : ''}${tag ? pill({ level: tag[0], label: tag[1] }) : ''}</div>`;
       const rows = vehicles
         .map((v) => {
           let next = dash;
@@ -153,10 +154,10 @@
           listOnly
             ? ''
             : `<div class="fl-kpis">
-          ${kpi('Service overdue / due soon', `${totals.overdue} / ${totals.dueSoon}`)}
-          ${kpi('Documents expiring in 60 days', totals.documentsExpiring)}
-          ${kpi('Open fines', totals.openFines, totals.openFines ? `AED ${num(totals.openFinesAmount)}` : '')}
-          ${kpi('Service cost this year', `AED ${num(Math.round(totals.costThisYear))}`)}
+          ${kpi('Service overdue / due soon', `${totals.overdue} / ${totals.dueSoon}`, '', totals.overdue ? ['red', 'Action'] : totals.dueSoon ? ['amber', 'Plan'] : ['green', 'OK'])}
+          ${kpi('Documents expiring in 60 days', totals.documentsExpiring, '', totals.documentsExpiring ? ['amber', 'Renew'] : ['green', 'OK'])}
+          ${kpi('Open fines', totals.openFines, totals.openFines ? `AED ${num(totals.openFinesAmount)}` : '', totals.openFines ? ['amber', 'Unpaid'] : ['green', 'None'])}
+          ${kpi('Service cost this year', `AED ${num(Math.round(totals.costThisYear))}`, '', null, 'blue')}
         </div>`
         }
         <div class="fl-card"><div class="fl-hd"><h4>Vehicles</h4><span class="fl-mu">Click a vehicle to open its page</span></div>
@@ -313,12 +314,23 @@
             <td data-card="actions">${canWrite() ? `<button type="button" class="fl-link" data-fl-edit="${esc(s.id)}">Edit</button><button type="button" class="fl-link" data-fl-del="${esc(s.id)}">Delete</button>` : ''}</td></tr>`,
         )
         .join('');
-      const box = (label, value) =>
-        `<div class="fl-k"><small>${label}</small><b>${value}</b></div>`;
-      const expiry = (day, status) =>
+      const box = (label, value, level, word) =>
+        `<div class="fl-k fl-tone-${level}"><small>${label}</small><b>${value}</b>${pill({ level, label: word })}</div>`;
+      const expiryBox = (label, day, status) =>
         day
-          ? `Expires ${fmt(day)}${status.level === 'green' ? '' : ' ' + pill(status)}`
-          : 'Not entered';
+          ? box(
+              label,
+              `Expires ${fmt(day)}`,
+              status.level,
+              status.level === 'green' ? 'Valid' : status.label,
+            )
+          : box(label, 'Not entered', 'none', 'Missing');
+      const inspected = v.lastInspectionOn
+        ? {
+            passed: ['green', 'Passed'],
+            failed: ['red', 'Failed'],
+          }[v.lastInspectionResult] || ['none', 'No result']
+        : ['none', 'Missing'];
       // The newest Mulkiya photo sits in its own box; the list below holds the other files.
       const mulkiya = data.documents.find((d) => d.docType === 'mulkiya');
       const mulkiyaBox = mulkiya
@@ -361,10 +373,10 @@
         <div class="fl-card"><div class="fl-hd"><h4>Weekly checks</h4></div>${checkTable(data.checks)}</div>
         <div class="fl-card"><div class="fl-hd"><h4>Documents</h4>${canWrite() ? '<button type="button" class="button button-outline" data-fl-upload>Upload document</button>' : ''}</div>
           <div class="fl-grid">
-            ${box('Mulkiya (registration)', expiry(v.registrationExpiry, v.registration))}
-            ${box('Mulkiya photo', mulkiyaBox)}
-            ${box('Insurance', expiry(v.insuranceExpiry, v.insurance))}
-            ${box('Last inspection', v.lastInspectionOn ? `${fmt(v.lastInspectionOn)}${v.lastInspectionResult ? ` · ${v.lastInspectionResult}` : ''}` : 'Not entered')}
+            ${expiryBox('Mulkiya (registration)', v.registrationExpiry, v.registration)}
+            ${box('Mulkiya photo', mulkiyaBox, mulkiya ? 'green' : 'none', mulkiya ? 'Uploaded' : 'Missing')}
+            ${expiryBox('Insurance', v.insuranceExpiry, v.insurance)}
+            ${box('Last inspection', v.lastInspectionOn ? `${fmt(v.lastInspectionOn)}${v.lastInspectionResult ? ` · ${v.lastInspectionResult}` : ''}` : 'Not entered', ...inspected)}
           </div>
           ${files ? `<ul class="fl-files">${files}</ul>` : ''}</div></div>`;
 
