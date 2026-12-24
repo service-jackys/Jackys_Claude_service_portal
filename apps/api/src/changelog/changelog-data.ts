@@ -15,6 +15,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 426,
+    "title": "Phone layout",
+    "area": "Portal look & feel",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Portal on screens 900px wide or less. Desktop is unchanged.",
+    "changes": [
+      "Header: menu button, logo, notifications and account. The menu slides out from the left; theme, colours and barcode scan are at its bottom.",
+      "Live chat, Ask AI and My notes are behind one floating button.",
+      "Service job cards, service requests, complaints and schedules show as cards. Column sorting and bulk sticker selection stay desktop-only.",
+      "Dashboard figures show in two columns. Page headings are shorter.",
+      "\"Add to Home screen\" uses the Jacky's crest as the icon. Opening full screen without the address bar needs the portal on HTTPS (the server)."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/phone.js, apps/web/src/phone.css, apps/web/src/manifest.webmanifest, apps/web/src/assets/app/, apps/web/src/index.html, apps/web/src/app.js, tests/e2e/phone-layout.spec.ts."
+  },
+  {
     "id": 425,
     "title": "Sidebar: new \"Operations\" group",
     "area": "Portal look & feel",

@@ -1,0 +1,396 @@
+/* Phone layout (modification #426). Desktop (wider than 900px) is unchanged. */
+.phone-menu-button,
+.phone-dim,
+.phone-tools,
+.phone-fab,
+.phone-sheet,
+.phone-only {
+  display: none;
+}
+
+@media screen and (max-width: 900px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+  .phone-only {
+    display: block;
+    color: var(--muted);
+  }
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    font-size: 16px !important; /* stops the phone zooming in on tap */
+  }
+
+  /* header */
+  body.is-authenticated .nav {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+  }
+  body.is-authenticated .nav-inner {
+    display: flex;
+    gap: 8px;
+    min-height: 64px;
+    height: 64px;
+    padding: 0 10px;
+    box-sizing: border-box;
+  }
+  body.is-authenticated .phone-menu-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgb(255 255 255 / 25%);
+    border-radius: 10px;
+    background: rgb(255 255 255 / 8%);
+    color: #fff;
+  }
+  body.is-authenticated .brand {
+    min-width: 0;
+    margin: 0;
+    padding: 4px 8px;
+  }
+  body.is-authenticated .brand img.brand-logo {
+    width: auto;
+    max-width: 100%;
+    height: 34px;
+    object-fit: contain;
+  }
+  body.is-authenticated .nav-controls {
+    margin-left: auto;
+    padding: 0;
+    gap: 8px;
+    flex: none;
+  }
+
+  /* menu drawer */
+  body.is-authenticated .dashboard-nav {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 80;
+    width: min(310px, 86vw);
+    height: auto;
+    padding: 12px 10px;
+    border: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: linear-gradient(180deg, var(--navy), var(--navy-deep));
+    visibility: hidden;
+    transform: translateX(-102%);
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+  html.phone-menu-open body.is-authenticated .dashboard-nav {
+    visibility: visible;
+    transform: none;
+  }
+  body.is-authenticated .dashboard-links {
+    display: grid;
+    grid-template-columns: 1fr;
+    align-content: start;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  body.is-authenticated .dashboard-link,
+  body.is-authenticated .nav-group-toggle {
+    min-height: 44px;
+  }
+  body.is-authenticated .phone-tools {
+    display: grid;
+    gap: 4px;
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid rgb(255 255 255 / 16%);
+    color: #fff;
+  }
+  .phone-tool-row,
+  .phone-tools #scanLookupButton {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+  }
+  .phone-tools #scanLookupButton[hidden] {
+    display: none;
+  }
+  .phone-tools #scanLookupButton::after {
+    content: 'Scan barcode';
+  }
+  .phone-theme-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 14px;
+  }
+  .phone-theme-box[hidden] {
+    display: none;
+  }
+  .phone-theme-box .palette-popover {
+    position: static;
+  }
+  .phone-dim {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    background: rgb(8 26 48 / 55%);
+  }
+  html.phone-menu-open .phone-dim,
+  html.phone-sheet-open .phone-dim {
+    display: block;
+  }
+  html.phone-menu-open body,
+  html.phone-sheet-open body {
+    overflow: hidden;
+  }
+
+  /* one floating button */
+  .ch-bubble-btn,
+  .tq-chat-launch,
+  .mn-tab {
+    display: none !important;
+  }
+  .phone-fab {
+    display: inline-flex;
+    position: fixed;
+    right: 16px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    z-index: 55;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    box-shadow: 0 10px 28px rgb(16 43 78 / 32%);
+  }
+  .phone-fab[hidden],
+  .phone-sheet[hidden],
+  .phone-fab-badge[hidden] {
+    display: none;
+  }
+  .phone-fab-badge {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    min-width: 20px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: #c53030;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 20px;
+  }
+  .phone-sheet {
+    display: grid;
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 75;
+    gap: 10px;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 18px 18px 0 0;
+    background: var(--surface);
+  }
+  .phone-sheet-row,
+  .phone-sheet-close {
+    display: grid;
+    min-height: 56px;
+    margin: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    align-content: center;
+  }
+  .phone-sheet-row small {
+    color: var(--muted);
+  }
+  .phone-sheet-close {
+    min-height: 44px;
+    border-color: var(--blue);
+    background: var(--blue);
+    color: #fff;
+    font-weight: 700;
+    text-align: center;
+  }
+  .mn-panel {
+    right: 8px !important;
+    bottom: 8px !important;
+    width: calc(100vw - 16px) !important;
+    max-height: calc(100vh - 80px);
+  }
+
+  /* page content fits the width; wide tables scroll inside their own box */
+  body.is-authenticated .dashboard-content {
+    min-width: 0;
+    padding: 14px 12px 96px;
+  }
+  body.is-authenticated .table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  /* main lists as cards */
+  .table-wrap.phone-cards-wrap,
+  .table-wrap.phone-cards-wrap.jc-scroll {
+    max-height: none;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  table.phone-cards,
+  table.phone-cards tbody,
+  table.phone-cards td {
+    display: block;
+    width: auto;
+    min-width: 0;
+  }
+  table.phone-cards {
+    background: transparent;
+  }
+  table.phone-cards thead,
+  table.phone-cards caption {
+    display: none;
+  }
+  table.phone-cards tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 12px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  table.phone-cards tbody tr[hidden] {
+    display: none;
+  }
+  table.phone-cards tbody td {
+    position: static;
+    order: 6;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    white-space: normal;
+  }
+  table.phone-cards tbody td:not([data-card]),
+  table.phone-cards tbody td:empty {
+    display: none;
+  }
+  table.phone-cards td[data-card='ref'] {
+    order: 1;
+    flex: 1 1 0;
+    font-weight: 800;
+  }
+  table.phone-cards td[data-card='status'] {
+    order: 2;
+    margin-left: auto;
+  }
+  table.phone-cards td[data-card='customer'],
+  table.phone-cards td[data-card='text'],
+  table.phone-cards td[data-card='when'] {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+  }
+  table.phone-cards td[data-card='customer'] {
+    order: 3;
+  }
+  table.phone-cards td[data-card='text'] {
+    order: 4;
+  }
+  table.phone-cards td[data-card='when'] {
+    order: 5;
+    color: var(--muted);
+  }
+  table.phone-cards td[data-card='actions'] {
+    order: 7;
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* page heading: title and actions only, to leave room for the content */
+  body.is-authenticated .dashboard-content > .dashboard-header {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  body.is-authenticated .dashboard-content > .dashboard-header .eyebrow,
+  body.is-authenticated #workspaceDescription,
+  body.is-authenticated #pricingCurrencyNote {
+    display: none;
+  }
+  body.is-authenticated .dashboard-content > .dashboard-header h2 {
+    margin: 0;
+  }
+
+  /* dashboard figures in two columns */
+  body.is-authenticated .dash-hero,
+  body.is-authenticated .dash-tiles {
+    grid-template-columns: 1fr 1fr;
+  }
+  body.is-authenticated .dash-hero .dash-kpi {
+    min-width: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* the list tables keep desktop column widths and pinned columns: undo both */
+  #staff-workspace table.phone-cards,
+  #staff-workspace table.phone-cards tbody,
+  #staff-workspace table.phone-cards tbody tr {
+    min-width: 0 !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  #staff-workspace table.phone-cards tbody td {
+    position: static !important;
+    left: auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto;
+    padding: 0 !important;
+    border: 0;
+    background: transparent !important;
+    box-shadow: none !important;
+    white-space: normal !important;
+    text-align: left;
+  }
+}

@@ -8,6 +8,11 @@
       content="Jacky's Service Portal for customer support and service operations."
     />
     <title>Jacky's Service Portal</title>
+    <link rel="manifest" href="/portal/manifest.webmanifest" />
+    <meta name="theme-color" content="#102b4e" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <link rel="apple-touch-icon" href="/portal/assets/app/apple-touch-icon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -20795,6 +20800,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="/portal/phone.css" />
   </head>
   <body>
     <!-- Sidebar section icons, kept as one reusable SVG sprite (Modification #25
@@ -22460,8 +22466,8 @@
                     <option>Cancelled</option>
                   </select>
                 </div>
-                <div class="table-wrap">
-                  <table>
+                <div class="phone-cards-wrap table-wrap">
+                  <table class="phone-cards">
                     <caption class="visually-hidden">
                       Service complaints
                     </caption>
@@ -23189,8 +23195,8 @@
                     </button>
                   </span>
                 </div>
-                <div class="table-wrap jc-scroll" tabindex="0" aria-label="Service job cards list">
-                  <table class="job-card-table">
+                <div class="phone-cards-wrap table-wrap jc-scroll" tabindex="0" aria-label="Service job cards list">
+                  <table class="phone-cards job-card-table">
                     <caption class="visually-hidden">
                       Service job cards
                     </caption>
@@ -26015,8 +26021,8 @@
                     Show all dates
                   </button>
                 </div>
-                <div class="table-wrap ap-list">
-                  <table>
+                <div class="phone-cards-wrap table-wrap ap-list">
+                  <table class="phone-cards">
                     <caption class="visually-hidden">
                       Appointments
                     </caption>
@@ -26346,6 +26352,7 @@
     <script src="/portal/quotation-links.js" defer></script>
     <script src="/portal/chat.js" defer></script>
     <script src="/portal/app.js" defer></script>
+    <script src="/portal/phone.js" defer></script>
     <dialog class="pw-dialog" id="passwordDialog" aria-labelledby="passwordDialogTitle">
       <form id="passwordForm" novalidate>
         <h3>
