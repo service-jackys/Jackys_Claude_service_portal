@@ -8139,3 +8139,15 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Delivery and reference dates on workbook upload were read as Excel numbers (46312); now read as dates. The download also corrects ones already stored.
 
 **Files.** apps/web/src/date-box.js and the other web pages, apps/api/src/day-first.ts, the export files, revenue-dashboard/parser.ts, appointments/messages.ts.
+
+## Modification #434 — Fewer tooltips on the Operations pages
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull and hard-refresh. No migration.
+- **Scope:** Fleet, Petty cash, Leave planner, Tasks and their menu items.
+
+**What changed.**
+- The (i) stays only where someone could be unsure, as on the quotation form.
+- Hover help on menu items, tabs, buttons and column headings is removed.
+
+**Files.** apps/web/src/help-tips.js.
