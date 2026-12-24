@@ -71,6 +71,16 @@ export function createApplicationAuth(pool: Pool, localAuth: LocalAuth | null) {
     }
 
     const permissions = source.user.permissions.includes('*') ? ['*'] : profile.permissions;
+    // A driver login (only the weekly-check permission) opens nothing but the weekly check,
+    // including the pages any other signed-in person can use (notes, the bell).
+    if (
+      permissions.length > 0 &&
+      permissions.every((permission) => permission === 'fleet.check') &&
+      !/^\/api\/fleet\/check(\/|\?|$)/.test(request.originalUrl)
+    ) {
+      forbidden(response);
+      return null;
+    }
     return {
       provider: 'local',
       subject: source.user.id,
