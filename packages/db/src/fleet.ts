@@ -1,10 +1,17 @@
 import type { PoolClient } from 'pg';
 
+export type FleetPlanItems = Record<
+  string,
+  { use: boolean; km: number | null; months: number | null }
+>;
 export type FleetVehicle = {
   id: string;
   plateNo: string;
   makeModel: string | null;
   bodyType: string | null;
+  vehicleType: 'pickup' | 'truck' | 'van' | 'car' | null;
+  fuelType: 'diesel' | 'petrol' | null;
+  intervalOverrides: FleetPlanItems;
   modelYear: number | null;
   mainDriverId: string | null;
   mainDriver: string | null;
@@ -17,7 +24,10 @@ export type FleetVehicle = {
   notes: string | null;
   active: boolean;
 };
-export type FleetVehicleInput = Omit<FleetVehicle, 'id' | 'currentKmOn' | 'mainDriver'>;
+export type FleetVehicleInput = Omit<
+  FleetVehicle,
+  'id' | 'currentKmOn' | 'mainDriver' | 'intervalOverrides'
+>;
 export type FleetServiceRecord = {
   id: string;
   vehicleId: string;
@@ -49,7 +59,8 @@ const vehicleColumns = `id, plate_no AS "plateNo", make_model AS "makeModel", bo
   (SELECT name FROM fleet_drivers d WHERE d.id = fleet_vehicles.main_driver_id) AS "mainDriver", current_km AS "currentKm",
   ${day('current_km_on', 'currentKmOn')}, ${day('registration_expiry', 'registrationExpiry')},
   ${day('insurance_expiry', 'insuranceExpiry')}, ${day('last_inspection_on', 'lastInspectionOn')},
-  last_inspection_result AS "lastInspectionResult", notes, active`;
+  last_inspection_result AS "lastInspectionResult", notes, active,
+  vehicle_type AS "vehicleType", fuel_type AS "fuelType", interval_overrides AS "intervalOverrides"`;
 const serviceSelect = `SELECT s.id, s.vehicle_id AS "vehicleId", ${day('s.serviced_on', 'servicedOn')},
   s.km, s.items, s.work_done AS "workDone", s.garage, s.invoice_no AS "invoiceNo",
   s.cost::float8 AS cost, p.display_name AS "enteredByName"
@@ -91,6 +102,8 @@ const vehicleValues = (v: FleetVehicleInput, kmOn: string | null) => [
   v.lastInspectionResult,
   v.notes,
   v.active,
+  v.vehicleType,
+  v.fuelType,
 ];
 
 export async function insertFleetVehicle(
@@ -101,8 +114,8 @@ export async function insertFleetVehicle(
   const result = await client.query<{ id: string }>(
     `INSERT INTO fleet_vehicles (plate_no, make_model, body_type, model_year, main_driver_id, current_km,
        current_km_on, registration_expiry, insurance_expiry, last_inspection_on,
-       last_inspection_result, notes, active)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
+       last_inspection_result, notes, active, vehicle_type, fuel_type)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
     vehicleValues(input, kmOn),
   );
   return result.rows[0].id;
@@ -118,7 +131,7 @@ export async function updateFleetVehicle(
     `UPDATE fleet_vehicles SET plate_no = $1, make_model = $2, body_type = $3, model_year = $4,
        main_driver_id = $5, current_km = $6, current_km_on = $7, registration_expiry = $8,
        insurance_expiry = $9, last_inspection_on = $10, last_inspection_result = $11, notes = $12,
-       active = $13, updated_at = now() WHERE id = $14`,
+       active = $13, vehicle_type = $14, fuel_type = $15, updated_at = now() WHERE id = $16`,
     [...vehicleValues(input, kmOn), id],
   );
   return id;
@@ -232,4 +245,40 @@ export async function insertFleetDocument(
 
 export async function deleteFleetDocument(client: PoolClient, id: string): Promise<void> {
   await client.query('DELETE FROM fleet_documents WHERE id = $1', [id]);
+}
+
+export async function listFleetPlans(
+  client: PoolClient,
+): Promise<{ vehicleType: string; fuelType: string; items: FleetPlanItems }[]> {
+  const result = await client.query(
+    `SELECT vehicle_type AS "vehicleType", fuel_type AS "fuelType", items FROM fleet_service_plans`,
+  );
+  return result.rows;
+}
+
+export async function saveFleetPlan(
+  client: PoolClient,
+  vehicleType: string,
+  fuelType: string,
+  items: FleetPlanItems,
+  updatedBy: string | null,
+): Promise<void> {
+  await client.query(
+    `INSERT INTO fleet_service_plans (vehicle_type, fuel_type, items, updated_by)
+     VALUES ($1, $2, $3::jsonb, $4)
+     ON CONFLICT (vehicle_type, fuel_type)
+     DO UPDATE SET items = $3::jsonb, updated_by = $4, updated_at = now()`,
+    [vehicleType, fuelType, JSON.stringify(items), updatedBy],
+  );
+}
+
+export async function setFleetOverrides(
+  client: PoolClient,
+  vehicleId: string,
+  items: FleetPlanItems,
+): Promise<void> {
+  await client.query(
+    `UPDATE fleet_vehicles SET interval_overrides = $2::jsonb, updated_at = now() WHERE id = $1`,
+    [vehicleId, JSON.stringify(items)],
+  );
 }

@@ -26860,6 +26860,7 @@ ${bodyHtml}
         apiUpload: apiUploadRequest,
         escapeHtml,
         canWrite: () => hasPermission('fleet.write'),
+        canAdmin: () => hasPermission('fleet.admin'),
         canSee: () => hasPermission('fleet.read') || hasPermission('fleet.write'),
         canCheck: () => hasPermission('fleet.check') || hasPermission('fleet.write'),
         download: async (url, fileName) => rdDownloadBlob(await apiBlobRequest(url), fileName),

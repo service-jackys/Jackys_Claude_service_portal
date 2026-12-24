@@ -1,8 +1,10 @@
 import type { Pool, PoolClient } from 'pg';
 import {
+  fleetPlanSchema,
   fleetServiceSchema,
   fleetVehicleSchema,
 } from '../../../../packages/contracts/src/index.js';
+import { FLEET_FUEL_TYPES, FLEET_VEHICLE_TYPES } from '../../../../packages/contracts/src/index.js';
 import { FLEET_DOCUMENT_TYPES } from '../../../../packages/contracts/src/index.js';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
@@ -15,6 +17,9 @@ import {
   insertFleetService,
   insertFleetVehicle,
   listFleetDocuments,
+  listFleetPlans,
+  saveFleetPlan,
+  setFleetOverrides,
   listFleetServices,
   listFleetVehicles,
   raiseFleetKm,
@@ -32,7 +37,17 @@ import {
   saveAttachmentFile,
   validateAttachment,
 } from '../attachments/storage.js';
-import { expiryStatus, maintenanceRows, vehicleStatus } from './rules.js';
+import {
+  expiryStatus,
+  itemKeys,
+  itemLabel,
+  maintenanceRows,
+  mergePlan,
+  NO_NUMBER_NEEDED,
+  vehicleStatus,
+  type FuelType,
+  type Plan,
+} from './rules.js';
 
 import { FleetError, idOf, type FleetUpload } from './common.js';
 import { createDriverFineService, driverOn } from './drivers-fines.js';
@@ -49,8 +64,27 @@ import {
 export { FleetError, type FleetUpload };
 
 const dubaiToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
-function summary(vehicle: FleetVehicle, services: FleetServiceRecord[], today: string) {
-  const maintenance = maintenanceRows(services, vehicle.currentKm, today);
+type SavedPlans = Awaited<ReturnType<typeof listFleetPlans>>;
+const savedPlan = (plans: SavedPlans, type: string | null, fuel: string | null) =>
+  plans.find((p) => p.vehicleType === type && p.fuelType === fuel)?.items;
+
+function summary(
+  vehicle: FleetVehicle,
+  services: FleetServiceRecord[],
+  today: string,
+  plans: SavedPlans,
+) {
+  // Type and fuel not chosen yet: the diesel starting values, so reminders do not disappear.
+  const saved = savedPlan(plans, vehicle.vehicleType, vehicle.fuelType);
+  const plan = mergePlan(vehicle.fuelType, saved, vehicle.intervalOverrides);
+  const changed = (key: string) => vehicle.intervalOverrides[key] !== undefined;
+  const maintenance = maintenanceRows(services, vehicle.currentKm, today, plan).map((row) => ({
+    ...row,
+    changed:
+      row.key === 'tyres'
+        ? changed('tyre_rotation') || changed('tyre_replacement')
+        : changed(row.key),
+  }));
   const registration = expiryStatus(vehicle.registrationExpiry, today);
   const insurance = expiryStatus(vehicle.insuranceExpiry, today);
   return {
@@ -116,13 +150,14 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
       const services = await listFleetServices(client);
       const changes = await listFleetDriverChanges(client);
       const fines = await listFleetFines(client);
+      const plans = await listFleetPlans(client);
       const openFines = fines.filter((f) => f.status !== 'paid');
       const checks = await listFleetChecks(client);
       const thisYear = now.slice(0, 4);
       const sum = (values: (number | null)[]) => values.reduce<number>((t, v) => t + (v ?? 0), 0);
       const rows = vehicles.map((vehicle) => {
         const own = services.filter((s) => s.vehicleId === vehicle.id);
-        const s = summary(vehicle, own, now);
+        const s = summary(vehicle, own, now, plans);
         const order = { red: 0, amber: 1, green: 2, none: 3 };
         const next =
           s.maintenance
@@ -230,13 +265,20 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
       );
       const todayDriver =
         driverOn(await listFleetDriverChanges(client), record.id, today())?.driverName ?? null;
+      const plans = await listFleetPlans(client);
+      const saved = savedPlan(plans, record.vehicleType, record.fuelType);
       return {
+        plan: {
+          items: itemKeys(record.fuelType),
+          base: mergePlan(record.fuelType, saved),
+          effective: mergePlan(record.fuelType, saved, record.intervalOverrides),
+        },
         drivers: (await listFleetDrivers(client)).map((d) => ({
           id: d.id,
           name: d.name,
           active: d.active,
         })),
-        vehicle: { ...record, ...summary(record, services, today()), todayDriver },
+        vehicle: { ...record, ...summary(record, services, today(), plans), todayDriver },
         services,
         documents,
         checks: (await listFleetChecks(client))
@@ -276,6 +318,76 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
         return findFleetVehicle(client, vehicleId);
       }),
     );
+  }
+
+  const parsePlan = (body: unknown, fuel: FuelType | null): Plan => {
+    const { items } = fleetPlanSchema.parse(body);
+    const plan: Plan = {};
+    for (const key of itemKeys(fuel)) {
+      const item = items[key];
+      if (!item) continue;
+      if (item.use && !item.km && !item.months && !NO_NUMBER_NEEDED.includes(key))
+        throw new FleetError('invalid', `Enter km or months for ${itemLabel(key).toLowerCase()}.`);
+      plan[key] = { use: item.use, km: item.km, months: item.months };
+    }
+    return plan;
+  };
+
+  /** Every plan as it applies now: the saved one, else the starting values. */
+  async function servicePlans() {
+    const client = await pool.connect();
+    try {
+      const saved = await listFleetPlans(client);
+      return {
+        plans: FLEET_VEHICLE_TYPES.flatMap((vehicleType) =>
+          FLEET_FUEL_TYPES.map((fuelType) => ({
+            vehicleType,
+            fuelType,
+            saved: savedPlan(saved, vehicleType, fuelType) !== undefined,
+            items: mergePlan(fuelType, savedPlan(saved, vehicleType, fuelType)),
+          })),
+        ),
+      };
+    } finally {
+      client.release();
+    }
+  }
+
+  async function savePlan(auth: ApplicationAuth, type: string, fuel: string, body: unknown) {
+    const vehicleType = FLEET_VEHICLE_TYPES.find((t) => t === type);
+    const fuelType = FLEET_FUEL_TYPES.find((f) => f === fuel);
+    if (!vehicleType || !fuelType) throw new FleetError('not-found', 'Service plan not found.');
+    const items = parsePlan(body, fuelType);
+    await withTransaction(pool, async (client) => {
+      const before = savedPlan(await listFleetPlans(client), vehicleType, fuelType) ?? null;
+      await saveFleetPlan(client, vehicleType, fuelType, items, auth.profileId);
+      await insertAuditEvent(client, {
+        actorProfileId: auth.profileId,
+        action: 'fleet.plan.saved',
+        targetType: 'fleet_service_plan',
+        metadata: { vehicleType, fuelType, items, before },
+      });
+    });
+  }
+
+  /** Keeps only what differs from the plan, so later plan changes still reach the other items. */
+  async function saveIntervals(auth: ApplicationAuth, id: string, body: unknown) {
+    await withTransaction(pool, async (client) => {
+      const record = await requireVehicle(client, id);
+      const saved = savedPlan(await listFleetPlans(client), record.vehicleType, record.fuelType);
+      const base = mergePlan(record.fuelType, saved);
+      const changes = Object.fromEntries(
+        Object.entries(parsePlan(body, record.fuelType)).filter(([key, item]) => {
+          const was = base[key];
+          return item.use !== was.use || item.km !== was.km || item.months !== was.months;
+        }),
+      );
+      await setFleetOverrides(client, record.id, changes);
+      await audit(client, auth, 'fleet.intervals.changed', record.id, {
+        changes,
+        before: record.intervalOverrides,
+      });
+    });
   }
 
   const parseService = (body: unknown) => {
@@ -389,6 +501,9 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     overview,
     vehicle,
     saveVehicle,
+    servicePlans,
+    savePlan,
+    saveIntervals,
     addService,
     changeService,
     removeService,

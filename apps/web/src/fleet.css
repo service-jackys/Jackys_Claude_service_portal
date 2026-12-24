@@ -412,3 +412,31 @@ body.fleet-driver :is(.phone-fab, .ch-bubble-btn, .ai-ask-root, #mnTab) {
 .fl form .fl-row {
   border-bottom: 0;
 }
+
+/* Service plans (modification #436). */
+.fl-notice {
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff3d6;
+  color: #7a5000;
+  font-size: 0.82rem;
+}
+.fl-plan input[type='number'] {
+  width: 7rem;
+  max-width: 100%;
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.fl .ws-tabs {
+  flex-wrap: wrap;
+}
+.fl-card > .fl-hd > .fl-btns {
+  align-items: center;
+}

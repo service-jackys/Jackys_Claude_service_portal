@@ -1045,6 +1045,9 @@ export function createRouteCatalog(
         'removeCheck',
         'downloadCheckFile',
         'exportFleet',
+        'servicePlans',
+        'savePlan',
+        'saveIntervals',
       ]);
   const quotationLinkHandlers = pool
     ? createQuotationLinkHandlers(
@@ -5598,6 +5601,43 @@ export function createRouteCatalog(
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: [204, 400, 401, 403, 404, 500],
         handlers: fleetHandlers.removeChange,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/fleet/plans',
+        operationId: 'listFleetServicePlans',
+        tags: ['Fleet'],
+        summary: 'Service plans by vehicle and fuel type',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: fleetHandlers.servicePlans,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/fleet/plans/{vehicleType}/{fuelType}',
+        operationId: 'saveFleetServicePlan',
+        tags: ['Fleet'],
+        summary: 'Save one service plan',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        parameters: [
+          { name: 'vehicleType', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'fuelType', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: [204, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.savePlan,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/fleet/vehicles/{id}/intervals',
+        operationId: 'saveFleetVehicleIntervals',
+        tags: ['Fleet'],
+        summary: 'Change the intervals of one vehicle',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [204, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.saveIntervals,
       },
       {
         method: 'get' as const,

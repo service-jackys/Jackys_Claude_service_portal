@@ -1,5 +1,5 @@
 // Maintenance and document status for a vehicle. Pure functions: dates are 'YYYY-MM-DD' strings.
-// Intervals as set by the Service Head on 24 Dec 2026.
+// Intervals come from the plan for the vehicle and fuel type; an admin can change them.
 
 export const DUE_SOON_KM = 500;
 export const DUE_SOON_DAYS = 14;
@@ -9,40 +9,71 @@ export type Level = 'red' | 'amber' | 'green' | 'none';
 export type Status = { level: Level; label: string };
 export type ServiceLike = { servicedOn: string; km: number | null; items: string[] };
 
-type Rule = { key: string; label: string; interval: string; km?: number; months?: number };
+export type FuelType = 'diesel' | 'petrol';
+export type PlanItem = { use: boolean; km: number | null; months: number | null };
+export type Plan = Record<string, PlanItem>;
 
-const RULES: Rule[] = [
-  {
-    key: 'engine_oil',
-    label: 'Engine oil and filter',
-    interval: '10,000 km or 6 months',
-    km: 10000,
-    months: 6,
-  },
-  {
-    key: 'filters',
-    label: 'Air and cabin filters',
-    interval: '10,000 km or 1 year',
-    km: 10000,
-    months: 12,
-  },
-  { key: 'fuel_filter', label: 'Diesel fuel filter', interval: '30,000 km', km: 30000 },
-  { key: 'brakes', label: 'Brakes', interval: 'Check at every service' },
-  { key: 'ac', label: 'AC and cooling', interval: 'Every April' },
-  { key: 'battery', label: 'Battery', interval: 'Test every year', months: 12 },
-  {
-    key: 'tyre_rotation',
-    label: 'Tyre rotation',
-    interval: 'Every 10,000 km',
-    km: 10000,
-  },
-  {
-    key: 'tyre_replacement',
-    label: 'Tyre replacement',
-    interval: 'At 1.6 mm tread or 5 years',
-    months: 60,
-  },
-];
+const LABELS: Record<string, string> = {
+  engine_oil: 'Engine oil and filter',
+  filters: 'Air and cabin filters',
+  fuel_filter: 'Diesel fuel filter',
+  spark_plugs: 'Spark plugs',
+  brakes: 'Brakes',
+  ac: 'AC and cooling',
+  battery: 'Battery',
+  tyre_rotation: 'Tyre rotation',
+  tyre_replacement: 'Tyre replacement',
+};
+export const itemLabel = (key: string) => LABELS[key] ?? key;
+/** These two work without a number: brakes at every service, AC every April. */
+export const NO_NUMBER_NEEDED = ['brakes', 'ac'];
+
+/** A petrol vehicle has spark plugs where a diesel has its fuel filter. Unknown fuel reads as diesel. */
+export const itemKeys = (fuel: FuelType | null) =>
+  Object.keys(LABELS).filter((k) => k !== (fuel === 'petrol' ? 'fuel_filter' : 'spark_plugs'));
+
+/** Starting values. Diesel as set by the Service Head; spark plugs are a suggestion to check. */
+export function defaultPlan(fuel: FuelType | null): Plan {
+  const set = (km: number | null, months: number | null): PlanItem => ({ use: true, km, months });
+  const all: Plan = {
+    engine_oil: set(10000, 6),
+    filters: set(10000, 12),
+    fuel_filter: set(30000, null),
+    spark_plugs: set(40000, null),
+    brakes: set(null, null),
+    ac: set(null, null),
+    battery: set(null, 12),
+    tyre_rotation: set(10000, null),
+    tyre_replacement: set(null, 60),
+  };
+  return Object.fromEntries(itemKeys(fuel).map((k) => [k, all[k]]));
+}
+
+/** Later layers win: starting value, then the saved plan, then one vehicle's change. */
+export function mergePlan(fuel: FuelType | null, ...layers: (Plan | null | undefined)[]): Plan {
+  const base = defaultPlan(fuel);
+  for (const layer of layers)
+    for (const key of Object.keys(base)) if (layer?.[key]) base[key] = layer[key];
+  return base;
+}
+
+const period = (months: number) =>
+  months % 12 === 0
+    ? `${months / 12} ${months === 12 ? 'year' : 'years'}`
+    : `${months} ${months === 1 ? 'month' : 'months'}`;
+const amounts = ({ km, months }: PlanItem) =>
+  [km ? `${km.toLocaleString('en-US')} km` : '', months ? period(months) : '']
+    .filter(Boolean)
+    .join(' or ');
+
+function intervalText(key: string, item: PlanItem): string {
+  const text = amounts(item);
+  if (key === 'brakes') return text || 'Check at every service';
+  if (key === 'ac') return text || 'Every April';
+  if (key === 'battery' && !item.km && item.months)
+    return item.months === 12 ? 'Test every year' : `Test every ${period(item.months)}`;
+  return text;
+}
 
 export type MaintenanceRow = {
   key: string;
@@ -53,6 +84,8 @@ export type MaintenanceRow = {
   nextOn: string | null;
   nextKm: number | null;
   status: Status;
+  /** True when this vehicle has its own interval for the item. */
+  changed?: boolean;
   /** For the combined tyre row: whether the last work was a rotation or new tyres. */
   lastWhat?: string;
 };
@@ -95,68 +128,85 @@ function dueStatus(
   return { level: 'green', label: 'OK' };
 }
 
-/** One row per maintenance item. `services` must be newest first. */
+/** One row per maintenance item in the plan. `services` must be newest first. */
 export function maintenanceRows(
   services: ServiceLike[],
   currentKm: number | null,
   today: string,
+  plan: Plan = defaultPlan(null),
 ): MaintenanceRow[] {
-  const rows: MaintenanceRow[] = RULES.map((rule) => {
-    const last = services.find((service) => service.items.includes(rule.key));
-    const row: MaintenanceRow = {
-      key: rule.key,
-      label: rule.label,
-      interval: rule.interval,
-      lastOn: last?.servicedOn ?? null,
-      lastKm: last?.km ?? null,
-      nextOn: null,
-      nextKm: null,
-      status: { level: 'none', label: 'Not entered' },
-    };
-    if (!last) return row;
-    if (rule.key === 'brakes') {
-      row.status =
-        services[0] === last
-          ? { level: 'green', label: 'OK' }
-          : { level: 'amber', label: 'Check at next service' };
+  const rows: MaintenanceRow[] = Object.entries(plan)
+    .filter(([, item]) => item.use)
+    .map(([key, item]) => {
+      const last = services.find((service) => service.items.includes(key));
+      const row: MaintenanceRow = {
+        key,
+        label: itemLabel(key),
+        interval: intervalText(key, item),
+        lastOn: last?.servicedOn ?? null,
+        lastKm: last?.km ?? null,
+        nextOn: null,
+        nextKm: null,
+        status: { level: 'none', label: 'Not entered' },
+      };
+      if (!last) return row;
+      const numbered = item.km !== null || item.months !== null;
+      if (key === 'brakes' && !numbered) {
+        row.status =
+          services[0] === last
+            ? { level: 'green', label: 'OK' }
+            : { level: 'amber', label: 'Check at next service' };
+        return row;
+      }
+      if (key === 'ac' && !numbered) row.nextOn = nextAcDue(last.servicedOn);
+      else if (item.months) row.nextOn = addMonths(last.servicedOn, item.months);
+      if (item.km && last.km !== null) row.nextKm = last.km + item.km;
+      row.status = dueStatus(row.nextOn, row.nextKm, currentKm, today);
       return row;
-    }
-    if (rule.key === 'ac') row.nextOn = nextAcDue(last.servicedOn);
-    else if (rule.months) row.nextOn = addMonths(last.servicedOn, rule.months);
-    if (rule.km && last.km !== null) row.nextKm = last.km + rule.km;
-    row.status = dueStatus(row.nextOn, row.nextKm, currentKm, today);
-    return row;
-  });
-  const rotation = rows.find((r) => r.key === 'tyre_rotation')!;
-  const replacement = rows.find((r) => r.key === 'tyre_replacement')!;
-  return [
-    ...rows.filter((r) => r !== rotation && r !== replacement),
-    tyreRow(rotation, replacement),
-  ];
+    });
+  const rotation = rows.find((r) => r.key === 'tyre_rotation');
+  const replacement = rows.find((r) => r.key === 'tyre_replacement');
+  const others = rows.filter((r) => r !== rotation && r !== replacement);
+  if (!rotation && !replacement) return others;
+  return [...others, tyreRow(plan, rotation, replacement)];
 }
 
 /** Rotation and replacement show as one "Tyres" row, carrying the more urgent of the two. */
-function tyreRow(rotation: MaintenanceRow, replacement: MaintenanceRow): MaintenanceRow {
+function tyreRow(
+  plan: Plan,
+  rotation?: MaintenanceRow,
+  replacement?: MaintenanceRow,
+): MaintenanceRow {
   const rank = { red: 0, amber: 1, green: 2, none: 3 };
   const urgent =
-    rank[replacement.status.level] < rank[rotation.status.level] ? replacement : rotation;
+    !rotation || (replacement && rank[replacement.status.level] < rank[rotation.status.level])
+      ? replacement!
+      : rotation;
   const what = urgent === rotation ? 'Rotation' : 'Replacement';
   // New tyres also count as a rotation when they are the later of the two.
   const last =
-    replacement.lastOn && replacement.lastOn >= (rotation.lastOn ?? '') ? replacement : rotation;
+    !rotation || (replacement?.lastOn && replacement.lastOn >= (rotation.lastOn ?? ''))
+      ? replacement!
+      : rotation;
   const status =
     urgent.status.level === 'red' || urgent.status.level === 'amber'
       ? { level: urgent.status.level, label: `${what} ${urgent.status.label.toLowerCase()}` }
       : urgent.status;
+  const interval = [
+    rotation ? `Rotate ${amounts(plan.tyre_rotation)}` : '',
+    replacement ? `1.6 mm or ${amounts(plan.tyre_replacement)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return {
     key: 'tyres',
     label: 'Tyres',
-    interval: 'Rotate 10,000 km · 1.6 mm or 5 years',
+    interval,
     lastOn: last.lastOn,
     lastKm: last.lastKm,
     lastWhat: last.lastOn ? (last === rotation ? 'Rotated' : 'Replaced') : undefined,
-    nextKm: rotation.nextKm,
-    nextOn: replacement.nextOn,
+    nextKm: rotation?.nextKm ?? null,
+    nextOn: replacement?.nextOn ?? null,
     status,
   };
 }

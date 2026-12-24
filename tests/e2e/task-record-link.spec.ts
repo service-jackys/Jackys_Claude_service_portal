@@ -261,7 +261,7 @@ test('Service desk offers Delivery & Installation jobs, hides cancelled ones, an
   await page.locator('[data-pk-type="di_job"]').click();
   // The cancelled job is not offered; the completed one shows its delivery note, status and date.
   await expect(page.locator('.tk-pk-row')).toHaveCount(1);
-  await expect(page.locator('.tk-pk-row')).toContainText('DN 16101601 · Completed · 2026-12-04');
+  await expect(page.locator('.tk-pk-row')).toContainText('DN 16101601 · Completed · 04/12/2026');
   await page.locator('.tk-pk-row').first().click();
   await expect(page.locator('#tkTitle')).toHaveValue(
     'Follow up: DIJ-2026-00415 · Al Futtaim Residences',

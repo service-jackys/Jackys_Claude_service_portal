@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 436,
+    "title": "Service intervals by vehicle and fuel type",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Fleet.",
+    "changes": [
+      "Vehicles have a Vehicle type and a Fuel type; the maintenance intervals follow them.",
+      "New Service plans page: one plan for each type and fuel. A petrol plan has spark plugs in place of the diesel fuel filter.",
+      "Intervals can be changed for one vehicle. That change wins over the plan.",
+      "Only roles with the new permission fleet.admin (given to admin) can change plans or a vehicle's intervals."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "migration 137, apps/api/src/fleet/, packages/db/src/fleet.ts, packages/contracts, apps/web/src/fleet.js and fleet.css."
+  },
+  {
     "id": 435,
     "title": "Body type tooltip back on Add vehicle",
     "area": "General",

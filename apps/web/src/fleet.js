@@ -9,11 +9,27 @@
     engine_oil: 'Engine oil and filter',
     filters: 'Air and cabin filters',
     fuel_filter: 'Diesel fuel filter',
+    spark_plugs: 'Spark plugs',
     brakes: 'Brakes checked',
     ac: 'AC and cooling',
     battery: 'Battery tested',
     tyre_rotation: 'Tyres rotated',
     tyre_replacement: 'Tyres replaced',
+  };
+  const VEHICLE_TYPES = { pickup: 'Pickup', truck: 'Truck', van: 'Van', car: 'Car' };
+  const FUEL_TYPES = { diesel: 'Diesel', petrol: 'Petrol' };
+  const PLAN_ITEMS = {
+    ...ITEMS,
+    brakes: 'Brakes',
+    battery: 'Battery',
+    tyre_rotation: 'Tyre rotation',
+    tyre_replacement: 'Tyre replacement',
+  };
+  const ITEM_NOTES = {
+    spark_plugs: 'Depends on plug type',
+    brakes: 'Blank: check at every service',
+    ac: 'Blank: every April',
+    tyre_replacement: 'Or at 1.6 mm tread',
   };
   const DOC_TYPES = {
     mulkiya: 'Mulkiya (registration card)',
@@ -22,14 +38,12 @@
     invoice: 'Service invoice',
     other: 'Other',
   };
-  const fmt = (day) =>
-    day
-      ? PortalDate.date(day)
-      : '';
+  const fmt = (day) => (day ? PortalDate.date(day) : '');
   const SHORT = {
     engine_oil: 'Oil',
     filters: 'filters',
     fuel_filter: 'fuel filter',
+    spark_plugs: 'spark plugs',
     brakes: 'brake check',
     ac: 'AC',
     battery: 'battery',
@@ -50,13 +64,14 @@
   const lastText = (m) => {
     const km = m.lastKm === null ? '' : `${num(m.lastKm)} km`;
     if (m.key === 'tyres') return km ? `${m.lastWhat} at ${km}` : `${m.lastWhat} ${fmt(m.lastOn)}`;
-    if (m.key === 'fuel_filter') return km || fmt(m.lastOn);
+    if (['fuel_filter', 'spark_plugs'].includes(m.key)) return km || fmt(m.lastOn);
     if (['brakes', 'ac', 'battery'].includes(m.key)) return fmt(m.lastOn);
     return [km, fmt(m.lastOn)].filter(Boolean).join(' &middot; ');
   };
   const nextText = (m) => {
-    if (m.key === 'brakes') return m.lastOn ? 'Next service' : '';
-    if (m.key === 'ac' && m.nextOn) return `April ${m.nextOn.slice(0, 4)}`;
+    if (m.key === 'brakes' && m.nextKm === null && !m.nextOn) return m.lastOn ? 'Next service' : '';
+    if (m.key === 'ac' && m.nextKm === null && m.nextOn?.endsWith('-04-30'))
+      return `April ${m.nextOn.slice(0, 4)}`;
     if (m.key === 'tyres' && m.nextKm !== null) return `${num(m.nextKm)} km`;
     return [m.nextKm === null ? '' : `${num(m.nextKm)} km`, fmt(m.nextOn)]
       .filter(Boolean)
@@ -95,6 +110,7 @@
       if (checking) return renderCheck();
       if (page === 'drivers') return renderDrivers();
       if (page === 'fines') return renderFines();
+      if (page === 'plans' && deps.canAdmin()) return renderPlans();
       root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
       try {
         st.data = await deps.apiRequest('/api/fleet');
@@ -280,7 +296,7 @@
       const rows = v.maintenance
         .map(
           (m) => `<tr><td data-card="ref">${esc(m.label)}</td>
-            <td data-card="text">${esc(m.interval)}</td>
+            <td data-card="text">${esc(m.interval)}${m.changed ? ' <span class="fl-st fl-amber">Changed for this vehicle</span>' : ''}</td>
             <td data-card="when">${m.lastOn ? `<span class="phone-only">Last done</span>${lastText(m)}` : dash}</td>
             <td data-card="final">${nextText(m) ? `<span class="phone-only">Next due</span>${nextText(m)}` : dash}</td>
             <td data-card="status">${pill(m.status)}</td></tr>`,
@@ -318,6 +334,8 @@
         )
         .join('');
       const line = [
+        VEHICLE_TYPES[v.vehicleType],
+        FUEL_TYPES[v.fuelType],
         v.bodyType,
         v.modelYear,
         v.mainDriver ? `main driver: ${v.mainDriver}` : '',
@@ -335,7 +353,8 @@
         <button type="button" class="fl-link" data-fl-back>&larr; All vehicles</button>
         <div class="fl-hd"><div><h3>${esc([v.plateNo, v.makeModel].filter(Boolean).join(' · '))}</h3><div class="fl-mu">${esc(line)}</div>${v.notes ? `<div class="fl-mu">${esc(v.notes)}</div>` : ''}</div>
           ${canWrite() ? '<div class="fl-btns"><button type="button" class="button button-outline" data-fl-vehicle>Edit vehicle</button><button type="button" class="button button-primary" data-fl-service>Add service</button></div>' : ''}</div>
-        <div class="fl-card"><div class="fl-hd"><h4>Maintenance</h4><span class="fl-mu">Due soon = within 500 km or 14 days</span></div>
+        <div class="fl-card"><div class="fl-hd"><h4>Maintenance</h4><div class="fl-btns"><span class="fl-mu">Due soon = within 500 km or 14 days</span>${deps.canAdmin() ? '<button type="button" class="button button-outline" data-fl-intervals>Change intervals for this vehicle</button>' : ''}</div></div>
+          ${v.vehicleType && v.fuelType ? '' : '<p class="fl-notice">Choose vehicle type and fuel in Edit vehicle. Until then the diesel intervals are used.</p>'}
           <div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards" data-no-sort><thead><tr><th>Item</th><th>Interval</th><th>Last done</th><th>Next due</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div>
         <div class="fl-card"><div class="fl-hd"><h4>Service history</h4></div>
           ${history ? `<div class="table-wrap phone-cards-wrap"><table class="fl-table phone-cards"><thead><tr><th>Date</th><th>km</th><th>Work done</th><th>Garage</th><th>Invoice</th><th>Cost AED</th><th><span class="visually-hidden">Actions</span></th></tr></thead><tbody>${history}</tbody></table></div>` : '<p class="fl-mu">No service entered yet. Start with the last service done on this vehicle.</p>'}</div>
@@ -354,12 +373,14 @@
         root.querySelectorAll(selector).forEach((el) => el.addEventListener('click', () => fn(el)));
       on('[data-fl-back]', () => render(root, 'vehicles'));
       on('[data-fl-vehicle]', () => vehicleForm(v, data.drivers));
-      on('[data-fl-service]', () => serviceForm(v, null));
+      on('[data-fl-service]', () => serviceForm(v, null, data.plan));
+      on('[data-fl-intervals]', () => intervalForm(v, data.plan));
       on('[data-fl-upload]', () => uploadForm(v));
       on('[data-fl-edit]', (el) =>
         serviceForm(
           v,
           data.services.find((s) => s.id === el.dataset.flEdit),
+          data.plan,
         ),
       );
       // Deleting asks a second click on the same button.
@@ -457,6 +478,18 @@
         v ? 'Edit vehicle' : 'Add vehicle',
         field('Plate number (required)', 'plateNo', x.plateNo, 'text', false, 'maxlength="30"') +
           field('Make and model', 'makeModel', x.makeModel) +
+          select(
+            'Vehicle type',
+            'vehicleType',
+            [['', 'Not chosen'], ...Object.entries(VEHICLE_TYPES)],
+            x.vehicleType,
+          ) +
+          select(
+            'Fuel type',
+            'fuelType',
+            [['', 'Not chosen'], ...Object.entries(FUEL_TYPES)],
+            x.fuelType,
+          ) +
           field('Body type', 'bodyType', x.bodyType) +
           field('Model year', 'modelYear', x.modelYear, 'number') +
           select(
@@ -802,7 +835,12 @@
     function setPage(page) {
       st.page = page;
       document.querySelectorAll('#fleetSubnav [data-fl-page]').forEach((button) => {
-        button.hidden = button.dataset.flPage === 'check' ? !deps.canCheck() : !deps.canSee();
+        button.hidden =
+          button.dataset.flPage === 'check'
+            ? !deps.canCheck()
+            : button.dataset.flPage === 'plans'
+              ? !deps.canAdmin()
+              : !deps.canSee();
         const on = button.dataset.flPage === page;
         button.setAttribute('aria-current', on ? 'page' : 'false');
       });
@@ -819,7 +857,81 @@
       });
     }
 
-    function serviceForm(v, service) {
+    // ------------------------------------------------------------------ service plans (admin)
+    const planTable = (keys, items) =>
+      `<div class="table-wrap"><table class="fl-table fl-plan" data-no-sort><thead><tr><th>Use</th><th>Item</th><th>Every km</th><th>Every months</th><th>Note</th></tr></thead><tbody>${keys
+        .map((key) => {
+          const item = items[key];
+          const name = esc(PLAN_ITEMS[key]);
+          const number = (field, value) =>
+            `<input type="number" min="1" name="${key}.${field}" value="${value ?? ''}" aria-label="${name}, every ${field === 'km' ? 'km' : 'months'}" />`;
+          return `<tr data-item="${key}"><td><input type="checkbox" name="${key}.use"${item.use ? ' checked' : ''} aria-label="Use ${name}" /></td><td>${name}</td><td>${number('km', item.km)}</td><td>${number('months', item.months)}</td><td class="fl-mu">${ITEM_NOTES[key] || ''}</td></tr>`;
+        })
+        .join('')}</tbody></table></div>`;
+    const planValues = (form) =>
+      Object.fromEntries(
+        [...form.querySelectorAll('[data-item]')].map((row) => {
+          const key = row.dataset.item;
+          const value = (field) => form.elements[`${key}.${field}`].value;
+          return [
+            key,
+            {
+              use: form.elements[`${key}.use`].checked,
+              km: value('km'),
+              months: value('months'),
+            },
+          ];
+        }),
+      );
+
+    async function renderPlans(type = 'pickup', fuel = 'diesel', saved = false) {
+      const root = st.root;
+      let data;
+      try {
+        data = await deps.apiRequest('/api/fleet/plans');
+      } catch (error) {
+        return failed(error);
+      }
+      const plan = data.plans.find((p) => p.vehicleType === type && p.fuelType === fuel);
+      const tabs = (names, current, attr, label) =>
+        `<div class="ws-tabs" role="tablist" aria-label="${label}">${Object.entries(names)
+          .map(
+            ([key, name]) =>
+              `<button type="button" role="tab" class="ws-tab${key === current ? ' is-active' : ''}" aria-selected="${key === current}" ${attr}="${key}">${name}</button>`,
+          )
+          .join('')}</div>`;
+      root.innerHTML = `<div class="fl">
+        <div><h3>Service plans</h3><div class="fl-mu">The intervals each vehicle follows, by its type and fuel.</div></div>
+        <form class="fl-card" data-fl-plan novalidate>
+          <div class="fl-hd">${tabs(VEHICLE_TYPES, type, 'data-fl-type', 'Vehicle type')}${tabs(FUEL_TYPES, fuel, 'data-fl-fuel', 'Fuel type')}</div>
+          <div class="fl-hd"><div><h4>${FUEL_TYPES[fuel]} ${VEHICLE_TYPES[type].toLowerCase()} plan</h4><div class="fl-mu">${plan.saved ? 'Your saved plan' : 'Starting values: check them against the service book'}</div></div><button type="submit" class="button button-primary">Save plan</button></div>
+          ${saved ? '<p class="fl-ok" role="status">Plan saved.</p>' : ''}
+          <p class="fl-msg" role="alert" hidden></p>
+          ${planTable(Object.keys(plan.items), plan.items)}</form></div>`;
+      each('[data-fl-type]', (el) => renderPlans(el.dataset.flType, fuel));
+      each('[data-fl-fuel]', (el) => renderPlans(type, el.dataset.flFuel));
+      const form = root.querySelector('[data-fl-plan]');
+      inline(
+        form,
+        () => send(`/api/fleet/plans/${type}/${fuel}`, 'PUT', { items: planValues(form) }),
+        () => renderPlans(type, fuel, true),
+      );
+    }
+
+    function intervalForm(v, plan) {
+      dialog(
+        `Intervals for ${v.plateNo}`,
+        `<div class="fl-wide">${planTable(plan.items, plan.effective)}<p class="fl-mu">What you change here applies to this vehicle only.</p></div>`,
+        'Save intervals',
+        async () => {
+          const form = document.querySelector('.fl-modal');
+          await send(`/api/fleet/vehicles/${v.id}/intervals`, 'PUT', { items: planValues(form) });
+          await openVehicle(v.id);
+        },
+      );
+    }
+
+    function serviceForm(v, service, plan) {
       const s = service || { items: [] };
       dialog(
         `${service ? 'Edit service' : 'Add service'}: ${v.plateNo}`,
@@ -833,6 +945,7 @@
         ) +
           field('Km at service', 'km', s.km, 'number', false, 'min="0"') +
           `<fieldset class="fl-items fl-wide"><legend>What was done</legend>${Object.entries(ITEMS)
+            .filter(([key]) => plan.items.includes(key) || s.items.includes(key))
             .map(
               ([key, text]) =>
                 `<label><input type="checkbox" name="items" value="${key}"${s.items.includes(key) ? ' checked' : ''} /> ${text}</label>`,
