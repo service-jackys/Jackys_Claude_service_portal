@@ -8,7 +8,7 @@ const holder: { exports: Record<string, any> } = { exports: {} };
 new Function('module', 'self', source)(holder, undefined);
 const roi = holder.exports;
 
-test('ISO weeks match the Week 40 / 02-OCT-2026 ROI mail', () => {
+test('ISO weeks match the Week 40 / 02/10/2026 ROI mail', () => {
   const week = roi.isoWeek('2026-10-02');
   assert.deepEqual(
     [week.year, week.week, week.start, week.end, week.friday],
@@ -22,8 +22,8 @@ test('ISO weeks match the Week 40 / 02-OCT-2026 ROI mail', () => {
   assert.deepEqual([roi.isoWeek('2021-01-03').year, roi.isoWeek('2021-01-03').week], [2020, 53]);
   assert.equal(roi.isoWeekRange(2026, 40).start, '2026-09-28');
   assert.equal(roi.shiftWeek('2026-10-02', -1).week, 39);
-  assert.equal(roi.formatRoiDate('2026-10-02'), '02-OCT-2026');
-  assert.equal(roi.subjectFor('Vysakh Raju', week), 'VYSAKH RAJU-Weekly ROI: Week 40 02-OCT-2026');
+  assert.equal(roi.formatRoiDate('2026-10-02'), '02/10/2026');
+  assert.equal(roi.subjectFor('Vysakh Raju', week), 'VYSAKH RAJU-Weekly ROI: Week 40 02/10/2026');
   // Dubai is UTC+4: 21:00 UTC on the 1st is already the 2nd in Dubai.
   assert.equal(roi.dubaiDay('2026-10-01T21:00:00Z'), '2026-10-02');
 });
@@ -168,7 +168,7 @@ const input = {
 test('ROI email carries every section, escapes text and omits the summary when absent', () => {
   const html = roi.buildRoiHtml(input);
   for (const needle of [
-    'WEEK 40 — 02-OCT-2026',
+    'WEEK 40 — 02/10/2026',
     'Dear Sir,',
     '>Result<',
     'Complaint &lt;portal&gt;',
@@ -193,7 +193,7 @@ test('ROI email carries every section, escapes text and omits the summary when a
   assert.match(text, /MANAGEMENT SUMMARY: SEPTEMBER 2026/);
   assert.match(
     text,
-    /OBJECTIVE\n {2}- Cost model \[Medium priority, 50% -> 100%, In Progress, due 20 Oct\]/,
+    /OBJECTIVE\n {2}- Cost model \[Medium priority, 50% -> 100%, In Progress, due 20\/10\]/,
   );
   assert.match(text, /\* Issue \(Medium priority\): ERP access - Send separately/);
 });
@@ -209,7 +209,7 @@ test('.eml draft is unsent, addressed and decodes back to the HTML', () => {
   });
   assert.match(
     eml,
-    /^X-Unsent: 1\r\nTo: manohar@jackys.com; james.paul@jackys.com\r\nCc: hr.desk@jackys.com\r\nSubject: VYSAKH RAJU-Weekly ROI: Week 40 02-OCT-2026\r\n/,
+    /^X-Unsent: 1\r\nTo: manohar@jackys.com; james.paul@jackys.com\r\nCc: hr.desk@jackys.com\r\nSubject: VYSAKH RAJU-Weekly ROI: Week 40 02\/10\/2026\r\n/,
   );
   const parts = eml.split(/--=_jd_[a-z0-9]+/);
   const htmlPart = parts.find((p: string) => p.includes('text/html'))!;

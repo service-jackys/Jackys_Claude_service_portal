@@ -89,19 +89,14 @@
     return isoWeek(addDays(day, weeks * 7));
   }
 
-  // 2026-10-02 -> 02-OCT-2026
+  // 2026-10-02 -> 02/10/2026
   function formatRoiDate(day) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
-    return m ? m[3] + '-' + MONTHS[Number(m[2]) - 1] + '-' + m[1] : String(day || '');
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : String(day || '');
   }
   function formatShortDate(day) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day || '');
-    return m
-      ? Number(m[3]) +
-          ' ' +
-          MONTHS[Number(m[2]) - 1].charAt(0) +
-          MONTHS[Number(m[2]) - 1].slice(1).toLowerCase()
-      : '';
+    return m ? m[3] + '/' + m[2] : '';
   }
 
   // ----------------------------------------------------------- task grouping

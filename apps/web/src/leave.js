@@ -42,19 +42,10 @@
   const iso = (value) => new Date(value).toISOString().slice(0, 10);
   const fmt = (day) =>
     day
-      ? new Date(ms(day)).toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-          timeZone: 'UTC',
-        })
+      ? PortalDate.date(day)
       : '';
   const fmtShort = (day) =>
-    new Date(ms(day)).toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      timeZone: 'UTC',
-    });
+    PortalDate.date(day).slice(0, 5);
 
   function create(deps) {
     const esc = deps.escapeHtml;

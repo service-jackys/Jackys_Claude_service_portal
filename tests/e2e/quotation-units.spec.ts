@@ -638,7 +638,7 @@ test.describe('quotation list date', () => {
     await expect(
       page.locator('#quotationsBody').locator('xpath=ancestor::table//th').nth(1),
     ).toHaveText('Quotation date');
-    await expect(row.locator('td').nth(1)).toHaveText('14 Oct 2026');
+    await expect(row.locator('td').nth(1)).toHaveText('14/10/2026');
     // Project name equals the customer, so it is not repeated under the customer.
     await expect(row.locator('td').nth(2)).not.toContainText('GEMS Wellington\nGEMS Wellington');
     await expect(page.getByRole('columnheader', { name: 'Project / site' })).toHaveCount(0);

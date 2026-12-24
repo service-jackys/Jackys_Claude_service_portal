@@ -1910,8 +1910,8 @@ export function createServiceJobCardService(pool: Pool) {
             );
             const when = new Intl.DateTimeFormat('en-GB', {
               timeZone: process.env.BUSINESS_TIMEZONE || 'Asia/Dubai',
-              day: 'numeric',
-              month: 'short',
+              day: '2-digit',
+              month: '2-digit',
               hour: '2-digit',
               minute: '2-digit',
               hour12: false,
@@ -1919,8 +1919,8 @@ export function createServiceJobCardService(pool: Pool) {
             const [y, m, d] = pendingExit.date.split('-').map(Number);
             const typed = new Intl.DateTimeFormat('en-GB', {
               timeZone: 'UTC',
-              day: 'numeric',
-              month: 'short',
+              day: '2-digit',
+              month: '2-digit',
               year: 'numeric',
             }).format(new Date(Date.UTC(y!, m! - 1, d!)));
             await appendServiceRendered(

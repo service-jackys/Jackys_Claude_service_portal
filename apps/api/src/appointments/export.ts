@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { AppointmentRecord } from '../../../../packages/db/src/appointments.js';
 import { BLUE, LINE, NAVY, PALE, PILL, fill, tatBetween } from '../job-cards/export.js';
+import { dayFirst } from '../day-first.js';
 
 // Excel export of the Schedules appointment list, in the portal's look (modification #353).
 // TAT: from the time the appointment was booked; it stops when the appointment is Completed
@@ -63,8 +64,8 @@ export async function buildAppointmentsWorkbook(
   });
   const stamp = info.now.toLocaleString('en-GB', {
     timeZone: 'Asia/Dubai',
-    day: 'numeric',
-    month: 'short',
+    day: '2-digit',
+    month: '2-digit',
     year: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
@@ -171,5 +172,5 @@ export async function buildAppointmentsWorkbook(
   });
 
   sheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }

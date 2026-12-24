@@ -115,6 +115,7 @@ import { clubbedJobs } from './clubbed-jobs.js';
 import { buildClubbedJobsWorkbook } from './clubbed-export.js';
 import { syncBudgetVersionFromUpload } from '../../../../packages/db/src/budget-variance.js';
 import { parseBudgetWorkbook, parseRevenueWorkbook, WorkbookParseError } from './parser.js';
+import { dayFirst } from '../day-first.js';
 
 export class RevenueDashboardServiceError extends Error {
   constructor(
@@ -841,7 +842,7 @@ export function createRevenueDashboardService(pool: Pool) {
     ]);
     info.getColumn(1).width = 18;
     info.getColumn(2).width = 80;
-    return Buffer.from(await wb.xlsx.writeBuffer());
+    return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
   }
 
   // Worked-example picker: invoices matching year / month / week / job type /

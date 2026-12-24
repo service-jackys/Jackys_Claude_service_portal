@@ -8125,3 +8125,17 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Menu items, tabs, buttons and column headings show the same bubble instead of the browser's grey hint.
 
 **Files.** apps/web/src/help-tips.js, index.html.
+
+## Modification #433 — Dates read dd/mm/yyyy everywhere
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, restart the API and hard-refresh. No migration.
+- **Scope:** Every screen, date box, Excel and CSV download, printed page and customer message.
+
+**What changed.**
+- Date boxes show and accept dd/mm/yyyy on any computer, with a calendar and the date in words underneath.
+- A wrong date turns the box red and blocks saving. The warning goes once it is corrected.
+- Screens, reports, prints, CSV files and messages write dd/mm/yyyy. Excel cells are real dates.
+- Delivery and reference dates on workbook upload were read as Excel numbers (46312); now read as dates. The download also corrects ones already stored.
+
+**Files.** apps/web/src/date-box.js and the other web pages, apps/api/src/day-first.ts, the export files, revenue-dashboard/parser.ts, appointments/messages.ts.

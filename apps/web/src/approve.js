@@ -19,7 +19,16 @@
     const date = new Date(value);
     return Number.isNaN(date.valueOf())
       ? String(value)
-      : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      : date
+          .toLocaleString('en-GB', {
+            timeZone: 'Asia/Dubai',
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+          .replace(',', '');
   }
 
   const params = new URLSearchParams(window.location.search);

@@ -100,7 +100,7 @@ test('Admin > Masters > TAT: targets, days not counted and Mark migrated jobs (C
   await expect(page.locator('#tatJobAmber')).toHaveValue('5');
   await expect(page.locator('.tm-wd[aria-pressed="true"]')).toHaveText('Sun');
   await expect(page.locator('.tm-hc')).toHaveCount(2);
-  await expect(page.locator('.tm-hc').first()).toContainText('2 and 3 Dec 2026');
+  await expect(page.locator('.tm-hc').first()).toContainText('02/12/2026 and 03/12/2026');
   await expect(page.getByText('NEW TOOL')).toBeVisible();
 
   await page.locator('#tatHoldGreen').fill('6');

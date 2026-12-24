@@ -99,22 +99,11 @@
 
   const stamp = (value) =>
     value
-      ? new Date(value).toLocaleString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-          hour: '2-digit',
-          minute: '2-digit',
-          timeZone: 'Asia/Dubai',
-        })
+      ? PortalDate.dateTime(value)
       : '';
   const dayOf = (value) =>
     value
-      ? new Date(value).toLocaleDateString('en-GB', {
-          day: 'numeric',
-          month: 'short',
-          timeZone: 'Asia/Dubai',
-        })
+      ? PortalDate.date(value)
       : '';
 
   function create(deps) {

@@ -61,17 +61,8 @@
     hour12: false,
   });
   const dayKey = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d)); // YYYY-MM-DD
-  const dayFmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: TZ,
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-  });
-  const shortDayFmt = new Intl.DateTimeFormat('en-GB', {
-    timeZone: TZ,
-    day: 'numeric',
-    month: 'short',
-  });
+  const dayFmt = { format: (d) => PortalDate.withDay(d) };
+  const shortDayFmt = { format: (d) => PortalDate.date(d).slice(0, 5) };
 
   function dayLabel(value) {
     const key = dayKey(value);

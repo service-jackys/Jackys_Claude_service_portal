@@ -132,6 +132,20 @@ function intOrNull(value: ExcelJS.CellValue | undefined): number | null {
   return Number.isFinite(n) ? Math.trunc(n) : null;
 }
 
+// Source columns that arrive as a real date, as the Excel day number (often typed as text) or as
+// day-first text. All are stored as yyyy-mm-dd; anything else is kept as written.
+export function looseDate(value: ExcelJS.CellValue | undefined): string | null {
+  const s = text(value);
+  if (!s) return null;
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const day = Math.floor(Number(s));
+    return new Date(Date.UTC(1899, 11, 30) + day * 86_400_000).toISOString().slice(0, 10);
+  }
+  const dmy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
+  if (dmy) return `${dmy[3]}-${dmy[2]!.padStart(2, '0')}-${dmy[1]!.padStart(2, '0')}`;
+  return s;
+}
+
 function isoDate(value: ExcelJS.CellValue | undefined): string | null {
   const v = plain(value);
   if (v instanceof Date && !Number.isNaN(v.getTime())) return v.toISOString().slice(0, 10);
@@ -470,8 +484,8 @@ function attachSheetPricing(
       invoiceStatus: text(get(row, 'Status')),
       salesman: text(get(row, 'Salesman')),
       refDocNo: text(get(row, 'Ref DocNo.')),
-      refDocDt: text(get(row, 'Ref DocDt.')),
-      delDate: text(get(row, 'Del. Date')),
+      refDocDt: looseDate(get(row, 'Ref DocDt.')),
+      delDate: looseDate(get(row, 'Del. Date')),
       lpoNo: text(get(row, 'LPO_NO')),
       derivedType: text(get(row, 'Derived Type')),
       calcQty: nOrNull(get(row, 'Calc Qty')),

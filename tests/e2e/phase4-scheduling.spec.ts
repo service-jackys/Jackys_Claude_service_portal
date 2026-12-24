@@ -353,7 +353,7 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     await page.locator('#appointmentTo').dispatchEvent('change');
     await expect.poll(() => last().get('from')).toBe('2026-03-05');
     expect(last().get('to')).toBe('2026-03-09');
-    await expect(page.locator('#appointmentListRange')).toContainText('5 Mar 2026');
+    await expect(page.locator('#appointmentListRange')).toContainText('05/03/2026');
 
     // Moving the calendar replaces the filter with the new period.
     await page.getByRole('button', { name: 'Next' }).click();
@@ -829,7 +829,7 @@ test.describe('Phase4 appointment calendar and recovery', () => {
     await popup.waitForLoadState();
     const sec = popup.locator('.apt-sec', { hasText: 'Purchase details' });
     await expect(sec.locator('td', { hasText: 'VN4501234' })).toBeVisible();
-    await expect(sec.locator('td', { hasText: '12 Mar 2025' })).toBeVisible();
+    await expect(sec.locator('td', { hasText: '12/03/2025' })).toBeVisible();
     await expect(sec.locator('.write-line')).toHaveCount(2);
     await expect(sec).toContainText('technician writes in');
   });

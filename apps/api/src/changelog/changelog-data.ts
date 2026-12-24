@@ -15,6 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 433,
+    "title": "Dates read dd/mm/yyyy everywhere",
+    "area": "General",
+    "date": "2026-12-24",
+    "approxDate": false,
+    "status": "Code complete",
+    "summary": "Every screen, date box, Excel and CSV download, printed page and customer message.",
+    "changes": [
+      "Date boxes show and accept dd/mm/yyyy on any computer, with a calendar and the date in words underneath.",
+      "A wrong date turns the box red and blocks saving. The warning goes once it is corrected.",
+      "Screens, reports, prints, CSV files and messages write dd/mm/yyyy. Excel cells are real dates.",
+      "Delivery and reference dates on workbook upload were read as Excel numbers (46312); now read as dates. The download also corrects ones already stored."
+    ],
+    "needsYou": null,
+    "migrations": [],
+    "files": "apps/web/src/date-box.js and the other web pages, apps/api/src/day-first.ts, the export files, revenue-dashboard/parser.ts, appointments/messages.ts."
+  },
+  {
     "id": 432,
     "title": "Operations tooltips use the portal's own tooltip design",
     "area": "General",

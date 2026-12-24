@@ -63,7 +63,7 @@ test('customer drafts carry reference, product and date, and never name the tech
     assert.match(text, /Dear Aisha Khan,/);
     assert.match(text, /APT-2026-00001/);
     assert.match(text, /Product: VENUS VW550/);
-    assert.match(text, /12 October 2026/);
+    assert.match(text, /12\/10\/2026/);
     assert.match(text, /Our technician will contact you soon/);
     assert.doesNotMatch(text, /Siva/);
   }
@@ -76,7 +76,7 @@ test('customer drafts carry reference, product and date, and never name the tech
   assert.match(booked.emailBody, /Kind regards,/);
   const rescheduled = drafts.find((d) => d.template === 'customer_rescheduled')!;
   assert.match(rescheduled.body, /has been rescheduled/);
-  assert.match(rescheduled.emailBody, /New appointment date: Monday, 12 October 2026/);
+  assert.match(rescheduled.emailBody, /New appointment date: Monday, 12\/10\/2026/);
 });
 
 test('the brand is not repeated when the model already starts with it', () => {

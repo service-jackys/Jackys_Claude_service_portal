@@ -219,7 +219,7 @@ export function createServiceTypeService(pool: Pool) {
     if (['*', 'fleet.read', 'fleet.write'].some((code) => permissions.has(code))) {
       for (const d of (await createFleetService(pool).overview()).doNext) {
         const on = d.expiresOn
-          ? ` ${new Date(`${d.expiresOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('Sept', 'Sep')}`
+          ? ` ${new Date(`${d.expiresOn}T00:00:00Z`).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' })}`
           : '';
         items.push({
           id: `fleet:${d.vehicleId}:${d.text}`,

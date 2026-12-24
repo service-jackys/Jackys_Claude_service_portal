@@ -3,6 +3,7 @@ import type {
   BrandCatalogueRow,
   BrandProductRow,
 } from '../../../../packages/db/src/stock-master.js';
+import { dayFirst } from '../day-first.js';
 
 const NAVY = 'FF1F3A5F';
 const GREY = 'FFEEF2F7';
@@ -320,5 +321,5 @@ export async function buildBrandSupplierTemplate(
   ref.views = [{ state: 'frozen', ySplit: 1 }];
   ref.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: 5 } };
 
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }

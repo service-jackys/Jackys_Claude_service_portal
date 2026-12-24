@@ -2040,7 +2040,7 @@
 
   function appointmentListRangeLabel(range) {
     if (range.source === 'all') return 'all dates';
-    const fmt = (value) => localDate(value).toLocaleDateString('en-GB', { dateStyle: 'medium' });
+    const fmt = (value) => PortalDate.local(localDate(value));
     if (range.source === 'calendar' && calendarView === 'month') {
       return calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
     }
@@ -2061,9 +2061,9 @@
 
   function calendarTitle(range) {
     if (calendarView === 'week') {
-      return `${range.start.toLocaleDateString(undefined, { dateStyle: 'medium' })} – ${range.end.toLocaleDateString(undefined, { dateStyle: 'medium' })}`;
+      return `${PortalDate.local(range.start)} – ${PortalDate.local(range.end)}`;
     }
-    return calendarCursor.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    return calendarCursor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   }
 
   function statusClass(status) {
@@ -2080,7 +2080,7 @@
     const date = new Date(value);
     return Number.isNaN(date.valueOf())
       ? String(value)
-      : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      : PortalDate.dateTime(date);
   }
 
   // Populates a <select> with the given master-data options (each an object
@@ -5359,7 +5359,7 @@ ${bodyHtml}
     if (!Number.isNaN(issued.valueOf())) {
       const end = new Date(issued);
       end.setMonth(end.getMonth() + 1);
-      validUntil = end.toLocaleDateString(undefined, { dateStyle: 'medium' });
+      validUntil = PortalDate.local(end);
     }
     return `
       ${printAmcQuoteHead(ref)}
@@ -5630,7 +5630,7 @@ ${bodyHtml}
       return;
     }
     printWindow.document.open();
-    printWindow.document.write(html);
+    printWindow.document.write(PortalDate.tidy(html));
     printWindow.document.close();
     printWindow.focus();
     printWindow.addEventListener('load', () => printWindow.print());
@@ -6003,7 +6003,7 @@ ${bodyHtml}
         'px;border:0;transform:scale(' +
         scale +
         ');transform-origin:0 0;pointer-events:none;background:#fff';
-      frame.srcdoc = html;
+      frame.srcdoc = PortalDate.tidy(html);
       box.appendChild(frame);
     }
     function sync() {
@@ -6711,13 +6711,7 @@ ${bodyHtml}
     const tat = window.JdTat && window.JdTat.compute(jobCard, Date.now());
     if (!tat) return '';
     const stamp = (iso) =>
-      new Date(iso).toLocaleString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      PortalDate.dateTime(iso);
     const title =
       `${jobCard.jobCardReference}: created ${stamp(tat.startedAt)}. ` +
       (tat.finished
@@ -6897,7 +6891,7 @@ ${bodyHtml}
       columns.map(([label]) => csvEscape(label)).join(','),
       ...lastLoadedJobCards.map((jc) => columns.map(([, get]) => csvEscape(get(jc))).join(',')),
     ];
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([PortalDate.tidy(rows.join('\n'))], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -7003,25 +6997,11 @@ ${bodyHtml}
     getQuotationLinkUi().renderPanel(quotation);
   }
 
-  // 2026-09-29 -> 29 Sep 2026, with no time and no time-zone shift.
+  // 2026-09-29 -> 29/09/2026, with no time and no time-zone shift.
   function formatDateOnly(value) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ''));
     if (!m) return value ? String(value) : '—';
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
+    return `${m[3]}/${m[2]}/${m[1]}`;
   }
 
   // Project / site only when it adds something: skipped when it repeats the customer or branch.
@@ -10153,7 +10133,7 @@ ${bodyHtml}
     const d = new Date(String(value).slice(0, 10) + 'T00:00:00');
     return Number.isNaN(d.getTime())
       ? ''
-      : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+      : PortalDate.local(d).slice(0, 5);
   }
 
   function boardCardHtml(card, limits) {
@@ -11585,12 +11565,11 @@ ${bodyHtml}
   }
 
   function tatShortDay(day) {
-    const date = new Date(day + 'T00:00:00Z');
-    return date.getUTCDate() + ' ' + date.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
+    return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
   }
 
   function tatLongDay(day) {
-    return tatShortDay(day) + ' ' + day.slice(0, 4);
+    return `${tatShortDay(day)}/${day.slice(0, 4)}`;
   }
 
   // Working days from `from` up to (not including) `to`, skipping the weekly days off and holidays.
@@ -11838,7 +11817,7 @@ ${bodyHtml}
     const date = localDate(appointment.appointmentDate);
     return Number.isNaN(date.valueOf())
       ? appointment.appointmentDate
-      : date.toLocaleDateString(undefined, { dateStyle: 'medium' });
+      : PortalDate.local(date);
   }
 
   // The selected calendar day is simply From = To = that day, so the list, the
@@ -11866,7 +11845,7 @@ ${bodyHtml}
     const bar = $('#appointmentDayBar');
     bar.hidden = !day;
     if (!day) return;
-    const label = localDate(day).toLocaleDateString('en-GB', { dateStyle: 'full' });
+    const label = PortalDate.withDay(localDate(day));
     $('#appointmentDayLabel').textContent =
       `${label}: ${count} appointment${count === 1 ? '' : 's'}`;
   }
@@ -11880,13 +11859,7 @@ ${bodyHtml}
     const tat = window.JdTat && window.JdTat.compute(appointmentTatInput(appointment), Date.now());
     if (!tat) return '';
     const stamp = (iso) =>
-      new Date(iso).toLocaleString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      PortalDate.dateTime(iso);
     const title =
       `${appointment.appointmentReference}: booked ${stamp(tat.startedAt)}. ` +
       (tat.finished
@@ -12016,7 +11989,7 @@ ${bodyHtml}
           : '';
       const outside = false;
       const selected = key === selectedDay;
-      const dayLabel = date.toLocaleDateString('en-GB', { dateStyle: 'full' });
+      const dayLabel = PortalDate.withDay(date);
       return `<div class="calendar-cell${key === todayKey ? ' calendar-cell-today' : ''}${outside ? ' is-outside' : ''}${selected ? ' is-selected' : ''}" data-calendar-date="${key}"><button class="cal-day" type="button" data-cal-day="${key}" aria-pressed="${selected}" aria-label="${selected ? 'Selected, click to show all dates: ' : 'Show only appointments on '}${escapeHtml(dayLabel)}" title="${selected ? 'Click to show all dates' : 'Show only this day'}">${date.getDate()}</button>${events}${more}</div>`;
     }).join('');
     calendar.className = `calendar-grid calendar-${calendarView}`;
@@ -12390,7 +12363,7 @@ ${bodyHtml}
       columns.map(([label]) => csvEscape(label)).join(','),
       ...exportRows.map((a) => columns.map(([, get]) => csvEscape(get(a))).join(',')),
     ];
-    const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([PortalDate.tidy(rows.join('\n'))], { type: 'text/csv;charset=utf-8;' });
     rdDownloadBlob(blob, `appointments-${new Date().toISOString().slice(0, 10)}.csv`);
   }
 
@@ -13978,7 +13951,7 @@ ${bodyHtml}
       const d = new Date();
       const tag =
         '[' +
-        d.toLocaleDateString([], { day: '2-digit', month: 'short' }) +
+        PortalDate.local(d) +
         ', ' +
         d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) +
         '] ';
@@ -19167,13 +19140,9 @@ ${bodyHtml}
     const holidayText = (h) => {
       const from = new Date(h.from + 'T00:00:00Z');
       const to = new Date(h.to + 'T00:00:00Z');
-      const month = (d) => d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
-      if (h.from === h.to) return `${tatLongDay(h.from)}`;
-      const sameMonth = h.from.slice(0, 7) === h.to.slice(0, 7);
+      if (h.from === h.to) return tatLongDay(h.from);
       const joiner = (to - from) / 86400000 === 1 ? ' and ' : ' to ';
-      return sameMonth
-        ? `${from.getUTCDate()}${joiner}${to.getUTCDate()} ${month(to)} ${h.to.slice(0, 4)}`
-        : `${tatShortDay(h.from)}${joiner}${tatLongDay(h.to)}`;
+      return `${tatLongDay(h.from)}${joiner}${tatLongDay(h.to)}`;
     };
     const renderHolidays = () => {
       $q('#tatHolidays').innerHTML = holidays.length
@@ -27528,12 +27497,7 @@ ${bodyHtml}
   // ---------- Daily schedule: technician list, batch print, sheets (modification #57) ----------
   function dlDayLabel(ymd) {
     const [year, month, day] = ymd.split('-').map(Number);
-    return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    });
+    return PortalDate.withDay(new Date(year, month - 1, day));
   }
 
   function dlGroupLabel(row, by) {
@@ -27830,11 +27794,7 @@ ${bodyHtml}
     const dateText = (value) => {
       if (!value) return '';
       const [year, month, day] = value.split('-').map(Number);
-      return new Date(year, month - 1, day).toLocaleDateString('en-GB', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      });
+      return PortalDate.local(new Date(year, month - 1, day));
     };
     const purchaseTable = () => {
       const fields = [
@@ -33765,7 +33725,7 @@ ${bodyHtml}
     const entries = Array.isArray(payload?.entries) ? payload.entries : [];
     const state = { area: '', search: '' };
     const monthFmt = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' });
-    const dayFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
+    const dayFmt = { format: (d) => PortalDate.local(d) };
     const parse = (ymd) => (ymd ? new Date(ymd + 'T00:00:00') : null);
     const areaCounts = new Map();
     entries.forEach((e) => areaCounts.set(e.area, (areaCounts.get(e.area) || 0) + 1));
@@ -35166,11 +35126,7 @@ ${bodyHtml}
     const e = escapeHtml;
     const aed = (n) => '⃃ ' + rdMoney2(n).replace(/\.00$/, '');
     const when = st.lockedAt
-      ? new Date(st.lockedAt).toLocaleDateString('en-GB', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        })
+      ? PortalDate.date(st.lockedAt)
       : '';
     const diff = st.change;
     const el = document.createElement('div');
@@ -35386,10 +35342,7 @@ ${bodyHtml}
           ? '<span class="rc-by">Locked ' +
             (data.updatedByName ? 'by ' + e(data.updatedByName) + ' · ' : '') +
             e(
-              new Date(data.lockedAt).toLocaleString('en-GB', {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }),
+              PortalDate.dateTime(data.lockedAt),
             ) +
             '</span>'
           : '') +
@@ -40681,11 +40634,7 @@ ${bodyHtml}
         e(d.batch.fileName) +
         '</span><span class="rl-chip muted">Uploaded ' +
         e(
-          new Date(d.batch.uploadedAt).toLocaleDateString('en-GB', {
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-          }),
+          PortalDate.date(d.batch.uploadedAt),
         ) +
         '</span></div></div>' +
         customBox +
@@ -40952,11 +40901,7 @@ ${bodyHtml}
                 const dt = new Date(day.date + 'T00:00:00');
                 const label = isNaN(dt)
                   ? day.date
-                  : dt.toLocaleDateString('en-GB', {
-                      weekday: 'short',
-                      day: '2-digit',
-                      month: 'short',
-                    });
+                  : PortalDate.withDay(dt);
                 return (
                   '<tr><td class="sp-day">' +
                   e(label) +

@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import type { B2bMasterRow } from '../../../../packages/db/src/b2b-master.js';
+import { dayFirst } from '../day-first.js';
 
 /** The customer file's columns, in order. The header text is what the upload
  *  reads, so a downloaded file can be edited and uploaded again. */
@@ -25,5 +26,5 @@ export async function buildB2bMasterWorkbook(rows: B2bMasterRow[]): Promise<Buff
   header.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF10233F' } };
   sheet.views = [{ state: 'frozen', ySplit: 1 }];
   sheet.autoFilter = { from: 'A1', to: 'C1' };
-  return Buffer.from(await workbook.xlsx.writeBuffer());
+  return Buffer.from(await dayFirst(workbook).xlsx.writeBuffer());
 }
