@@ -8162,3 +8162,17 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Body type has its (i) again, with an example.
 
 **Files.** apps/web/src/help-tips.js.
+
+## Modification #436 — Service intervals by vehicle and fuel type
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, run the migration (137), restart the API and hard-refresh.
+- **Scope:** Fleet.
+
+**What changed.**
+- Vehicles have a Vehicle type and a Fuel type; the maintenance intervals follow them.
+- New Service plans page: one plan for each type and fuel. A petrol plan has spark plugs in place of the diesel fuel filter.
+- Intervals can be changed for one vehicle. That change wins over the plan.
+- Only roles with the new permission fleet.admin (given to admin) can change plans or a vehicle's intervals.
+
+**Files.** migration 137, apps/api/src/fleet/, packages/db/src/fleet.ts, packages/contracts, apps/web/src/fleet.js and fleet.css.

@@ -2857,12 +2857,15 @@ export const FLEET_SERVICE_ITEMS = [
   'engine_oil',
   'filters',
   'fuel_filter',
+  'spark_plugs',
   'brakes',
   'ac',
   'battery',
   'tyre_rotation',
   'tyre_replacement',
 ] as const;
+export const FLEET_VEHICLE_TYPES = ['pickup', 'truck', 'van', 'car'] as const;
+export const FLEET_FUEL_TYPES = ['diesel', 'petrol'] as const;
 export const FLEET_DOCUMENT_TYPES = [
   'mulkiya',
   'insurance',
@@ -2874,6 +2877,14 @@ export const fleetVehicleSchema = z.object({
   plateNo: z.string().trim().min(1).max(30),
   makeModel: fleetText(80),
   bodyType: fleetText(60),
+  vehicleType: z
+    .union([z.literal(''), z.enum(FLEET_VEHICLE_TYPES)])
+    .nullish()
+    .transform((value) => value || null),
+  fuelType: z
+    .union([z.literal(''), z.enum(FLEET_FUEL_TYPES)])
+    .nullish()
+    .transform((value) => value || null),
   modelYear: fleetNumber(z.number().int().min(1980).max(2100)),
   mainDriverId: z
     .union([z.literal(''), z.coerce.string().regex(/^\d+$/)])
@@ -2889,6 +2900,17 @@ export const fleetVehicleSchema = z.object({
     .transform((value) => value || null),
   notes: fleetText(500),
   active: z.boolean().default(true),
+});
+// Service intervals (modification #436): a plan per vehicle and fuel type, or one vehicle's changes.
+export const fleetPlanSchema = z.object({
+  items: z.record(
+    z.string(),
+    z.object({
+      use: z.boolean(),
+      km: fleetNumber(z.number().int().min(1).max(1_000_000)),
+      months: fleetNumber(z.number().int().min(1).max(240)),
+    }),
+  ),
 });
 export const fleetServiceSchema = z.object({
   servicedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),

@@ -50,6 +50,7 @@ export function createFleetHandlers(
       }
     };
   const check = requireAnyPermission(['fleet.check', 'fleet.write']);
+  const admin = requirePermission('fleet.admin');
   const id = (request: Parameters<RequestHandler>[0]) => String(request.params.id);
   return {
     checkList: [
@@ -120,6 +121,25 @@ export function createFleetHandlers(
       write,
       wrap(async (auth, request, response) => {
         response.json({ vehicle: await service.saveVehicle(auth, id(request), request.body) });
+      }),
+    ],
+    servicePlans: [
+      admin,
+      wrap(async (_auth, _request, response) => void response.json(await service.servicePlans())),
+    ],
+    savePlan: [
+      admin,
+      wrap(async (auth, request, response) => {
+        const { vehicleType, fuelType } = request.params;
+        await service.savePlan(auth, String(vehicleType), String(fuelType), request.body);
+        response.status(204).send();
+      }),
+    ],
+    saveIntervals: [
+      admin,
+      wrap(async (auth, request, response) => {
+        await service.saveIntervals(auth, id(request), request.body);
+        response.status(204).send();
       }),
     ],
     createService: [
