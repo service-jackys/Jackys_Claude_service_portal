@@ -20800,6 +20800,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="/portal/fleet.css" />
     <link rel="stylesheet" href="/portal/phone.css" />
   </head>
   <body>
@@ -21889,6 +21890,20 @@
                         <use href="#icon-tasks"></use>
                       </svg>
                       <span class="nav-label">Tasks</span>
+                      <span class="nav-arrow" aria-hidden="true">→</span>
+                    </button>
+                    <button
+                      class="dashboard-link"
+                      type="button"
+                      id="fleetNav"
+                      hidden
+                      aria-label="Fleet"
+                      title="Fleet"
+                    >
+                      <svg class="nav-icon" aria-hidden="true">
+                        <use href="#icon-truck"></use>
+                      </svg>
+                      <span class="nav-label">Fleet</span>
                       <span class="nav-arrow" aria-hidden="true">→</span>
                     </button>
                   </div>
@@ -25274,6 +25289,14 @@
               </div>
             </div>
 
+            <div class="card" id="fleetWorkspace" hidden>
+              <div class="card-body">
+                <div data-calc-root="fleet">
+                  <p class="form-note" data-calc-loading>Loading&hellip;</p>
+                </div>
+              </div>
+            </div>
+
             <div class="card" id="leaveWorkspace" hidden>
               <div class="card-body">
                 <div data-calc-root="leave-planner">
@@ -26348,6 +26371,7 @@
     <script src="/portal/thomson-terms-core.js" defer></script>
     <script src="/portal/tasks.js" defer></script>
     <script src="/portal/leave.js" defer></script>
+    <script src="/portal/fleet.js" defer></script>
     <script src="/portal/petty-cash.js" defer></script>
     <script src="/portal/quotation-links.js" defer></script>
     <script src="/portal/chat.js" defer></script>

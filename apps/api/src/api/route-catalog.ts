@@ -92,6 +92,8 @@ import { createLeaveHandlers } from '../staff-leave/routes.js';
 import { createLeaveService } from '../staff-leave/service.js';
 import { createPettyCashHandlers } from '../petty-cash/routes.js';
 import { createPettyCashService } from '../petty-cash/service.js';
+import { createFleetHandlers } from '../fleet/routes.js';
+import { createFleetService } from '../fleet/service.js';
 import { createQuotationLinkHandlers } from '../quotation-links/routes.js';
 import { createQuotationLinkService } from '../quotation-links/service.js';
 import { createRoiHandlers } from '../roi-tasks/routes.js';
@@ -117,6 +119,7 @@ export type RouteDefinition = {
     | 'budgetVarianceConfig'
     | 'leave'
     | 'petty'
+    | 'fleet'
     | 'roiTask'
     | 'chat'
     | 'aiAsk'
@@ -1012,6 +1015,20 @@ export function createRouteCatalog(
         'downloadScan',
         'settings',
         'saveSettings',
+      ]);
+  const fleetHandlers = pool
+    ? createFleetHandlers(createFleetService(pool), requirePermission, requireAnyPermission)
+    : unavailableHandlers([
+        'overview',
+        'vehicle',
+        'createVehicle',
+        'updateVehicle',
+        'createService',
+        'updateService',
+        'removeService',
+        'uploadDocument',
+        'removeDocument',
+        'downloadDocument',
       ]);
   const quotationLinkHandlers = pool
     ? createQuotationLinkHandlers(
@@ -5394,6 +5411,122 @@ export function createRouteCatalog(
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: [200, 400, 401, 403, 404, 409, 500],
         handlers: quotationLinkHandlers.noJob,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/fleet',
+        operationId: 'getFleet',
+        tags: ['Fleet'],
+        summary: 'Fleet overview: vehicles, status and what to do next',
+        security: 'bearerAuth' as const,
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.overview,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/fleet/vehicles/{id}',
+        operationId: 'getFleetVehicle',
+        tags: ['Fleet'],
+        summary: 'One vehicle: maintenance, service history and documents',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.vehicle,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/fleet/vehicles',
+        operationId: 'createFleetVehicle',
+        tags: ['Fleet'],
+        summary: 'Add a vehicle',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        responses: [201, 400, 401, 403, 409, 500],
+        handlers: fleetHandlers.createVehicle,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/fleet/vehicles/{id}',
+        operationId: 'updateFleetVehicle',
+        tags: ['Fleet'],
+        summary: 'Change a vehicle',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 409, 500],
+        handlers: fleetHandlers.updateVehicle,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/fleet/vehicles/{id}/services',
+        operationId: 'createFleetServiceRecord',
+        tags: ['Fleet'],
+        summary: 'Add a service record',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [201, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.createService,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/fleet/services/{id}',
+        operationId: 'updateFleetServiceRecord',
+        tags: ['Fleet'],
+        summary: 'Change a service record',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [200, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.updateService,
+      },
+      {
+        method: 'delete' as const,
+        path: '/api/fleet/services/{id}',
+        operationId: 'deleteFleetServiceRecord',
+        tags: ['Fleet'],
+        summary: 'Delete a service record',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [204, 401, 403, 404, 500],
+        handlers: fleetHandlers.removeService,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/fleet/vehicles/{id}/documents',
+        operationId: 'uploadFleetDocument',
+        tags: ['Fleet'],
+        summary: 'Upload a vehicle document (multipart: docType + file)',
+        security: 'bearerAuth' as const,
+        requestBody: 'fleet' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [201, 400, 401, 403, 404, 500],
+        handlers: fleetHandlers.uploadDocument,
+      },
+      {
+        method: 'delete' as const,
+        path: '/api/fleet/documents/{id}',
+        operationId: 'deleteFleetDocument',
+        tags: ['Fleet'],
+        summary: 'Delete a vehicle document',
+        security: 'bearerAuth' as const,
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: [204, 401, 403, 404, 500],
+        handlers: fleetHandlers.removeDocument,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/fleet/files/{id}/download',
+        operationId: 'downloadFleetDocument',
+        tags: ['Fleet'],
+        summary: 'Download a vehicle document by signed link',
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'token', in: 'query', required: true, schema: { type: 'string' } },
+          { name: 'expires', in: 'query', required: true, schema: { type: 'string' } },
+        ],
+        responses: [200, 404, 500],
+        handlers: fleetHandlers.downloadDocument,
       },
       {
         method: 'get' as const,

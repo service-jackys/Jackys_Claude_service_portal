@@ -5205,6 +5205,23 @@ Display only; no pricing formulas, API or database changes.
 
 **Needs you:** pull, run the migration (npm.cmd run db:migrate), restart the API, then upload the master workbook (the new one, opened and saved in Excel). The toggles screen follows in the next step.
 
+## Modification #427 — Fleet, part 1: vehicles and maintenance
+
+- **Date:** 2026-12-24
+- **Status:** Code complete — pull, run `npm run db:migrate` (migration 134), restart the API, hard-refresh.
+- **Scope:** New page Operations > Fleet. Nothing else changes.
+
+**What changed.**
+- Vehicles are added by hand. Only the plate number is required; driver, km, renewal dates and photos can be filled in later. No vehicle data is pre-loaded.
+- Each vehicle has a maintenance table (engine oil, filters, fuel filter, brakes, AC, battery, tyres) showing overdue, due soon (500 km or 14 days), OK or not entered.
+- Service records keep date, km, work done, garage, invoice number and cost. A higher km reading updates the vehicle.
+- Mulkiya, insurance, inspection and invoice photos or PDFs can be uploaded. Registration and insurance are flagged from 60 days before expiry.
+- Alerts show on the Fleet page only; no bell or email alerts.
+- New permissions `fleet.read` and `fleet.write`, given to the admin role.
+- Drivers, fines, weekly check, cost per vehicle and Excel export come in later parts.
+
+**Files.** packages/db/migrations/134_fleet_vehicles.sql, packages/db/src/fleet.ts, apps/api/src/fleet/, apps/api/src/api/route-catalog.ts, apps/api/src/api/openapi.ts, packages/contracts/src/index.ts, apps/web/src/fleet.js, apps/web/src/fleet.css, apps/web/src/index.html, apps/web/src/app.js, tests/unit/fleet-rules.test.ts, tests/integration/fleet.test.ts.
+
 ## Modification #426 — Phone layout
 
 - **Date:** 2026-12-24

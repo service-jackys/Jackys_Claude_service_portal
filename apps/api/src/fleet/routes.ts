@@ -1,0 +1,136 @@
+import type { RequestHandler, Response } from 'express';
+import multer from 'multer';
+import { ZodError } from 'zod';
+import type { ApplicationAuth } from '../auth/application-auth.js';
+import { problem } from '../api/problem.js';
+import { MAX_ATTACHMENT_BYTES } from '../attachments/storage.js';
+import { FleetError, type FleetService } from './service.js';
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 },
+});
+
+function fail(error: unknown, response: Response): boolean {
+  if (error instanceof FleetError) {
+    if (error.code === 'not-found') problem(response, 404, 'not-found', 'Not Found', error.message);
+    else if (error.code === 'duplicate')
+      problem(response, 409, 'duplicate', 'Conflict', error.message);
+    else problem(response, 400, error.code, 'Bad Request', error.message);
+    return true;
+  }
+  if (error instanceof ZodError) {
+    problem(response, 400, 'invalid', 'Bad Request', 'Please check the details and try again.');
+    return true;
+  }
+  return false;
+}
+
+export function createFleetHandlers(
+  service: FleetService,
+  requirePermission: (permission: string) => RequestHandler,
+  requireAnyPermission: (permissions: string[]) => RequestHandler,
+): Record<string, RequestHandler[]> {
+  const see = requireAnyPermission(['fleet.read', 'fleet.write']);
+  const write = requirePermission('fleet.write');
+  const wrap =
+    (
+      run: (
+        auth: ApplicationAuth,
+        request: Parameters<RequestHandler>[0],
+        response: Parameters<RequestHandler>[1],
+      ) => Promise<void>,
+    ): RequestHandler =>
+    async (request, response, next) => {
+      try {
+        await run(response.locals.auth as ApplicationAuth, request, response);
+      } catch (error) {
+        if (fail(error, response)) return;
+        next(error);
+      }
+    };
+  const id = (request: Parameters<RequestHandler>[0]) => String(request.params.id);
+  return {
+    overview: [
+      see,
+      wrap(async (_auth, _request, response) => void response.json(await service.overview())),
+    ],
+    vehicle: [
+      see,
+      wrap(async (_auth, request, response) => {
+        response.json(await service.vehicle(id(request)));
+      }),
+    ],
+    createVehicle: [
+      write,
+      wrap(async (auth, request, response) => {
+        response.status(201).json({ vehicle: await service.saveVehicle(auth, null, request.body) });
+      }),
+    ],
+    updateVehicle: [
+      write,
+      wrap(async (auth, request, response) => {
+        response.json({ vehicle: await service.saveVehicle(auth, id(request), request.body) });
+      }),
+    ],
+    createService: [
+      write,
+      wrap(async (auth, request, response) => {
+        response
+          .status(201)
+          .json({ service: await service.addService(auth, id(request), request.body) });
+      }),
+    ],
+    updateService: [
+      write,
+      wrap(async (auth, request, response) => {
+        response.json({ service: await service.changeService(auth, id(request), request.body) });
+      }),
+    ],
+    removeService: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.removeService(auth, id(request));
+        response.status(204).send();
+      }),
+    ],
+    uploadDocument: [
+      write,
+      upload.single('file'),
+      wrap(async (auth, request, response) => {
+        const file = (
+          request as typeof request & { file?: Parameters<FleetService['addDocument']>[3] }
+        ).file;
+        response
+          .status(201)
+          .json(
+            await service.addDocument(auth, id(request), String(request.body?.docType ?? ''), file),
+          );
+      }),
+    ],
+    removeDocument: [
+      write,
+      wrap(async (auth, request, response) => {
+        await service.removeDocument(auth, id(request));
+        response.status(204).send();
+      }),
+    ],
+    // Signed-URL download, authorised by token and expiry like job-card attachments.
+    downloadDocument: [
+      wrap(async (_auth, request, response) => {
+        const { document, buffer } = await service.downloadDocument(
+          id(request),
+          String(request.query.token ?? ''),
+          String(request.query.expires ?? ''),
+        );
+        response
+          .set('Content-Type', document.contentType)
+          .set(
+            'Content-Disposition',
+            `inline; filename*=UTF-8''${encodeURIComponent(document.fileName)}`,
+          )
+          .send(buffer);
+      }),
+    ],
+  };
+}

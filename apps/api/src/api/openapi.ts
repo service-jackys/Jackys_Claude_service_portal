@@ -66,6 +66,17 @@ const requestBodies = {
       },
     },
   },
+  fleet: {
+    required: true,
+    content: {
+      'application/json': {
+        schema: { type: 'object' },
+      },
+      'multipart/form-data': {
+        schema: { type: 'object' },
+      },
+    },
+  },
   petty: {
     required: true,
     content: {

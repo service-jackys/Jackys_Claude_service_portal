@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-// Modification #425: petty cash, leave planner and tasks live in the Operations group.
-test('Petty cash, Leave planner and Tasks are under Operations, not Records', async ({ page }) => {
+// Modification #425: petty cash, leave planner tasks and fleet (#427) live in the Operations group.
+test('Petty cash, Leave planner, Tasks and Fleet are under Operations, not Records', async ({ page }) => {
   await page.goto('/portal/');
   const operations = page.locator('[data-nav-group="operations"]');
   await expect(operations.locator('.nav-group-title')).toHaveText('Operations');
-  for (const id of ['pettyCashNav', 'leaveNav', 'tasksNav']) {
+  for (const id of ['pettyCashNav', 'leaveNav', 'tasksNav', 'fleetNav']) {
     await expect(operations.locator(`#${id}`)).toHaveCount(1);
     await expect(page.locator(`[data-nav-group="records"] #${id}`)).toHaveCount(0);
   }
