@@ -266,7 +266,7 @@ function buildInvoiceLevelLogicSheet(
   };
 
   paragraph(
-    'Revenue is the figure calculated in the master Service Dashboard workbook, not an ERP posting. Activity, appliance category and city of every delivery and installation line come from the ERP net-sale report. The portal tab "Logic applied" explains the same rules with live figures.',
+    'Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules, not an ERP posting. Activity, appliance category and city of every delivery and installation line come from the ERP net-sale report. The portal tab "Logic applied" explains the same rules with live figures.',
   );
   row += 1;
 

@@ -299,7 +299,7 @@ function addSummary(wb: ExcelJS.Workbook, data: RevenueViewData, names: Map<stri
   label(r, 'Basis');
   value(
     r,
-    'Revenue is the figure calculated in the master Service Dashboard workbook (Revenue Source sheet). ' +
+    'Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules. ' +
       'This is a management analysis of the uploaded workbook, not an ERP or ledger extract - reconcile to ERP postings before posting.',
   );
   sheet.getRow(r).height = 44;
