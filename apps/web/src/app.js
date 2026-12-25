@@ -34431,18 +34431,14 @@ ${bodyHtml}
     if (!data.batch) return;
     // The installation-only discount notice (modification #368): says which rule is in use and why figures can differ
     // from the workbook, for management reading the dashboard.
-    // Shown only where it is needed: the full note on Overview, a one-line chip with a tooltip on Explorer and
-    // Reports, nothing on the other tabs (the Rate card has its own switch box).
+    // A small pill on Overview, Explorer and Reports with the full note on hover or focus; nothing on the other
+    // tabs (the Rate card has its own switch box).
     if (data.installTier && hasPermission('notes.read') && (tabKey === 'overview' || tabKey === 'explorer' || tabKey === 'reports')) {
       const t = data.installTier;
       const when = t.savedAt ? new Date(t.savedAt).toLocaleDateString('en-GB') : '';
-      const full = tabKey === 'overview';
       const box = document.createElement('div');
-      box.className = full ? 'rd-tier-note' : 'rd-tier-chip-row';
+      box.className = 'rd-tier-chip-row';
       box.setAttribute('role', 'note');
-      if (full)
-        box.style.cssText =
-          'background:#fff4dc;border:1px solid #e5c766;border-radius:12px;padding:12px 16px;margin:0 0 12px;color:#5b4300;font-size:0.9rem;line-height:1.5';
       const text =
         '<b>Installation-only discount: ' +
         (t.basis === 'line' ? 'each line on its own' : 'portal tiers apply') +
@@ -34462,15 +34458,13 @@ ${bodyHtml}
         'Set on the Rate card' +
         (when ? ' (last saved ' + escapeHtml(when) + ')' : '') +
         '; switch between Whole note and Each line there.';
-      if (full) box.innerHTML = text;
-      else
-        box.innerHTML =
-          '<span class="rd-tier-chip" tabindex="0">Installation-only: ' +
-          (t.basis === 'line' ? 'portal tiers, each line on its own' : 'portal tiers, whole note') +
-          ' <i>i</i><span class="rd-tier-pop">' +
-          text +
-          '</span></span>';
-      host.appendChild(box);
+      box.innerHTML =
+        '<span class="rd-tier-chip" tabindex="0">Installation-only: ' +
+        (t.basis === 'line' ? 'each line on its own' : 'portal tiers, whole note') +
+        ' <i>i</i><span class="rd-tier-pop">' +
+        text +
+        '</span></span>';
+      rdPillRow(host).appendChild(box);
     }
     const attention =
       data.preset !== 'new_master' ||
@@ -35121,30 +35115,45 @@ ${bodyHtml}
     await run();
   }
 
-  /** Banner shown on every Service Revenue Dashboard tab while custom rates are locked (nothing when workbook rates are in use). */
-  function rdCustomRatesBanner(st, onOpen) {
+  /** The row above the dashboard tabs that holds the small pills (rate change, installation-only rule). */
+  function rdPillRow(host) {
+    let row = host.querySelector('.rd-pill-row');
+    if (!row) {
+      row = document.createElement('div');
+      row.className = 'rd-pill-row';
+      host.appendChild(row);
+    }
+    return row;
+  }
+
+  /** Pill shown on every Service Revenue Dashboard tab while custom rates are locked (nothing when workbook rates are in use). */
+  function rdCustomRatesPill(st, onOpen) {
     if (!st || !st.active) return null;
-    const e = escapeHtml;
-    const aed = (n) => '⃃ ' + rdMoney2(n).replace(/\.00$/, '');
-    const when = st.lockedAt
-      ? PortalDate.date(st.lockedAt)
-      : '';
+    const aed = (n) => '\u20C3 ' + rdMoney2(n).replace(/\.00$/, '');
+    const changes = st.changes || [];
+    const what =
+      changes.length === 1
+        ? 'Rate change: ' + changes[0].label + ' ' + changes[0].from + ' \u2192 ' + changes[0].to
+        : changes.length
+          ? 'Rate changes: ' + changes.length + ' rates'
+          : 'Custom rates locked';
     const diff = st.change;
-    const el = document.createElement('div');
-    el.className = 'rc-bar rc-live';
+    const when = st.lockedAt ? PortalDate.date(st.lockedAt) : '';
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'rd-rate-pill';
+    el.title =
+      'Locked' +
+      (st.updatedByName ? ' by ' + st.updatedByName : '') +
+      (when ? ' on ' + when : '') +
+      '. Open Rate card.';
     el.innerHTML =
-      '<span class="rc-dot-live"></span><div class="rc-bar-main"><b>Custom rates in force</b><span class="rc-sub">Locked' +
-      (st.updatedByName ? ' by ' + e(st.updatedByName) : '') +
-      (when ? ' on ' + e(when) : '') +
-      '. Workbook revenue ' +
-      e(aed(st.workbookRates)) +
-      ' &rarr; custom ' +
-      e(aed(st.customRates)) +
-      ' (' +
-      (diff > 0 ? '+' : diff < 0 ? '−' : '') +
-      e(aed(Math.abs(diff))) +
-      ').</span></div><span class="rc-grow"></span><div class="rc-bar-btns"><button type="button" class="secondary" data-rc-open>Open Rate card</button></div>';
-    el.querySelector('[data-rc-open]').addEventListener('click', onOpen);
+      '<span class="rc-dot-live"></span>' +
+      escapeHtml(
+        what + ', ' + (diff > 0 ? '+' : diff < 0 ? '\u2212' : '') + aed(Math.abs(diff)),
+      ) +
+      ' \u203a';
+    el.addEventListener('click', onOpen);
     return el;
   }
 
@@ -41199,11 +41208,11 @@ ${bodyHtml}
         rdUploadCard(top, 'revenue', () => renderRevenueDashboard(root));
         try {
           const st = await apiRequest('/api/revenue-dashboard/rate-card/status');
-          const live = rdCustomRatesBanner(st, () => {
+          const live = rdCustomRatesPill(st, () => {
             tab = 'rates';
             draw();
           });
-          if (live && tab !== 'rates') top.appendChild(live);
+          if (live && tab !== 'rates') rdPillRow(top).appendChild(live);
         } catch {
           /* the banner must never stop the dashboard */
         }
