@@ -250,10 +250,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     [
       'Basis',
       data.customRates || data.fridgeLogic
-        ? 'Revenue is the workbook figure (Revenue Source sheet) re-priced in the portal' +
-          (data.customRates ? ' with the custom rates locked in the portal' : '') +
-          (data.fridgeLogic ? ' and the new fridge logic' : '') +
-          '; the workbook figure is shown beside it on the job sheets.'
+        ? 'Revenue is calculated by the portal from the Rate card and the portal rules.'
         : 'Revenue is the figure calculated in the master Service Dashboard workbook (Revenue Source sheet).',
     ],
     [
@@ -262,51 +259,12 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     ],
   ];
   for (const [k, v] of meta) summary.addRow([k, v]);
-  summary.getColumn(1).width = 32;
+  summary.getColumn(1).width = 56;
   summary.getColumn(2).width = 90;
   summary.getColumn(1).font = { bold: true };
   summary.getCell('B9').numFmt = MONEY;
   summary.getCell('B10').numFmt = MONEY;
   summary.getColumn(2).alignment = { horizontal: 'left', wrapText: true };
-
-  if (data.customRates) {
-    const c = data.customRates;
-    const when = dubaiDateTime(c.lockedAt);
-    const first = summary.rowCount + 1;
-    const rows: [string, string | number][] = [
-      [
-        'RATES',
-        `CUSTOM RATES IN FORCE - locked${c.updatedByName ? ' by ' + c.updatedByName : ''}${when ? ', ' + when : ''}. The revenue in this report is NOT the workbook figure.`,
-      ],
-      ['Workbook revenue, whole upload (AED)', c.workbookRates],
-      ['Revenue at custom rates, whole upload (AED)', c.customRates],
-      ['Difference, whole upload (AED)', `${c.change} (${c.changePct}%)`],
-      ['Rates changed', `${c.byRate.length} - see the "Rate changes" sheet.`],
-    ];
-    for (const [k, v] of rows) summary.addRow([k, v]);
-    for (let r = first; r <= summary.rowCount; r++)
-      for (const col of [1, 2])
-        summary.getCell(r, col).fill = {
-          type: 'pattern',
-          pattern: 'solid',
-          fgColor: { argb: 'FFFFF3D6' },
-        };
-    summary.getCell(first + 1, 2).numFmt = MONEY;
-    summary.getCell(first + 2, 2).numFmt = MONEY;
-    const rc = wb.addWorksheet('Rate changes');
-    title(rc, 'Rate changes - custom rates against the workbook (whole upload)', 5);
-    rc.addRow(['Rate', 'Workbook (Excel)', 'Custom', 'Lines affected', 'Revenue effect (AED)']);
-    header(rc, 3);
-    for (const r of c.byRate) rc.addRow([r.label, r.from, r.to, r.jobsAffected, r.change]);
-    rc.addRow(['Total revenue difference', '', '', '', c.change]);
-    rc.getRow(rc.rowCount).font = { bold: true };
-    rc.addRow([]);
-    rc.addRow([
-      'Each rate is measured on its own. When several rates change together the total can differ slightly from the sum, because they overlap on the same lines.',
-    ]);
-    [1, 2, 3, 4, 5].forEach((i, k) => (rc.getColumn(i).width = [44, 18, 14, 16, 22][k]!));
-    [2, 3, 5].forEach((i) => (rc.getColumn(i).numFmt = MONEY));
-  }
 
   groupSheet(wb, 'By Job Type', 'Job type', data.total);
   matrixSheet(wb, 'Monthly Revenue', 'Month', data.monthly, 'revenue');
@@ -445,8 +403,8 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     summary.addRow([
       'INSTALLATION-ONLY TIERS',
       data.installTierBasis === 'invoice'
-        ? 'Whole note: every installation-only (CSIII) line gets the discount tier for the invoice\u2019s total installation units, read from the portal\u2019s own Installation Only tiers (Pricing Masters). Fridges follow the fridge logic and have no tier. The workbook\u2019s own table can stop lower; the difference is shown on the job sheets.'
-        : 'Each line on its own: the discount tier is read on the line\u2019s own quantity, from the portal\u2019s own Installation Only tiers (Pricing Masters). Fridges follow the fridge logic and have no tier. The difference from the workbook is shown on the job sheets.',
+        ? 'Whole note: every installation-only (CSIII) line gets the discount tier for the invoice\u2019s total installation units, read from the portal\u2019s own Installation Only tiers (Pricing Masters). Fridges follow the fridge logic and have no tier.'
+        : 'Each line on its own: the discount tier is read on the line\u2019s own quantity, from the portal\u2019s own Installation Only tiers (Pricing Masters). Fridges follow the fridge logic and have no tier.',
     ]);
     summary.getRow(first).getCell(2).alignment = { wrapText: true, vertical: 'top' };
   }
@@ -459,17 +417,28 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
         'FRIDGE LOGIC',
         `NEW FRIDGE LOGIC IN FORCE. Fridge ${f.settings.largeLitres ?? 500} L and under: market rate (AED ${fmt(f.rates.market)}) only when the fridge is the only unit on the invoice; on an invoice of 2 or more units fridges 1 to 10 pay base (AED ${fmt(f.settings.smallBase)}), ${f.settings.optionB ? 'only the units above 10' : 'every unit when over 10'} at the second tier (AED ${fmt(f.settings.smallOver10)}), minimum AED ${fmt(f.settings.smallMinimum)}. Fridge over ${f.settings.largeLitres ?? 500} L: market rate only when it is the only unit on the invoice, otherwise the special rate (AED ${fmt(f.rates.special)}). No volume discount tiers for fridges. 13A/15A plug lines (REPAIR-MATERIAL): AED ${fmt(f.settings.plugAmount)} x quantity on top of the cooker rate, no discount. Washing machines, cookers and other categories are unchanged. Rates are read from the Rate card in the portal.`,
       ],
-      ['Workbook figure, whole upload (AED)', f.workbook],
-      ['Portal figure, whole upload (AED)', f.portal],
-      ['Total difference from the workbook (AED)', Math.round((f.portal - f.workbook) * 100) / 100],
       ['Fridge lines on the default 400 L (no litres in the Stock Master)', f.defaultLines],
     ];
     for (const [k, v] of rows) summary.addRow([k, v]);
     for (let r = first; r < first + rows.length; r++)
       summary.getCell('A' + r).font = { bold: true };
-    for (const r of [first + 1, first + 2, first + 3]) summary.getCell('B' + r).numFmt = MONEY;
   }
 
+  // One reference line for the workbook comparison (whole upload); Accounts work from the portal figures.
+  const reference = data.fridgeLogic
+    ? { workbook: data.fridgeLogic.workbook, portal: data.fridgeLogic.portal }
+    : data.customRates
+      ? { workbook: data.customRates.workbookRates, portal: data.customRates.customRates }
+      : null;
+  if (reference) {
+    const n = (v: number) =>
+      v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const row = summary.addRow([
+      'For reference: workbook against portal (AED)',
+      `Workbook ${n(reference.workbook)}  |  Portal ${n(reference.portal)}  |  Difference ${n(Math.round((reference.portal - reference.workbook) * 100) / 100)}`,
+    ]);
+    row.getCell(1).font = { bold: true };
+  }
   if (data.salesPerson.credited) summary.addRow(['Clubbed invoices', CLUBBED_NOTE]);
   if (data.transportRules) {
     const total = [...unchargedByRow.values()].reduce((a, b) => a + b, 0);
@@ -555,7 +524,6 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     { h: 'Appliance (from remarks)', w: 24, group: 'Job', core: true, get: applianceFromRemarks },
     { h: 'Model (from remarks)', w: 16, group: 'Job', core: true, get: modelFromRemarks },
     { h: 'Qty', w: 7, group: 'Revenue', core: true, sum: true, get: L('qty') },
-    { h: 'Unit price', w: 11, fmt: MONEY, group: 'Revenue', core: true, get: L('unitPrice') },
     {
       h: 'Original job value',
       w: 13,
@@ -597,81 +565,116 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     { h: 'Remarks', w: 60, group: 'Remarks', core: true, get: L('remarks') },
   ];
 
+  // Labour, transport and plug always add up to the line's revenue, and the rate shown is the rate
+  // that gives that labour. A delivery-only line's charge is all transport.
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const paidInvoices = new Set(
+    enriched.filter((x) => Number(x.line.revenue ?? 0) > 0).map((x) => String(x.line.invDelNo)),
+  );
+  const plugOf = (x: Row) => data.fridgeLogic?.plugByLine.get(String(x.line.id ?? ''))?.amount ?? 0;
+  const parts = (x: Row) => {
+    const plug = Number(plugOf(x));
+    const net = r2(Number(x.line.revenue ?? 0) - plug);
+    const qty = Number(x.pricing?.billingQty ?? x.line.qty ?? 0);
+    const rate = x.pricing?.netUnitRate ?? null;
+    const priced = rate === null ? null : r2(Number(rate) * qty);
+    const planned = Number(chargedTransport.get(x) ?? x.e.transport ?? 0);
+    let transport = 0;
+    if (x.line.jobType === 'CSIDO') transport = net;
+    else if (priced === null || Math.abs(priced - net) >= 0.01)
+      transport = Math.max(0, Math.min(planned, net));
+    const labour = r2(net - transport);
+    const keep = x.line.jobType === 'CSIDO' || !qty || (priced === null && !labour);
+    const restate = !keep && (priced === null || Math.abs(priced - labour) >= 0.01);
+    return {
+      labour,
+      transport,
+      base: restate ? r2(labour / qty) : (x.pricing?.baseUnitRate ?? null),
+      discount: restate ? 0 : (x.pricing?.discountRate ?? null),
+      net: restate ? r2(labour / qty) : rate,
+    };
+  };
+  const fridgeOf = (x: Row) => data.fridgeLogic?.byLine.get(String(x.line.id ?? ''));
+  const lineNote = (x: Row) =>
+    [
+      !Number(x.line.revenue ?? 0) && paidInvoices.has(String(x.line.invDelNo))
+        ? 'Included in another line of this invoice'
+        : '',
+      tripByRow.get(x)?.note ?? '',
+      fridgeOf(x)?.rule ?? '',
+      x.e.diffCause === 'Installation-only discount tier'
+        ? 'Installation-only discount tier applied'
+        : '',
+      String(x.line.remarks ?? '')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
   const installCols: Col[] = [
-    ...common('Job'),
-    { h: 'City / region', w: 14, group: 'Job', get: P((p) => p.city) },
-    ...status('Job'),
+    ...common('Job').filter((c) => !['Month', 'Week', 'Ref doc no', 'Sales channel'].includes(c.h)),
+    { h: 'City', w: 14, group: 'Job', core: true, get: P((p) => p.city) },
+    { h: 'Billing code', w: 26, group: 'Job', core: true, get: L('billingCode') },
     { h: 'Qty', w: 7, group: 'Job', core: true, sum: true, get: L('qty') },
-    { h: 'Parent category', w: 22, group: 'ERP', get: P((p) => p.erpCategory) },
-    { h: 'Brand', w: 16, group: 'ERP', get: P((p) => p.erpBrand) },
-    { h: 'Model(s)', w: 26, group: 'ERP', get: P((p) => p.erpModels) },
-    {
-      h: 'Revenue before (AED)',
-      w: 13,
-      fmt: MONEY,
-      group: 'Before',
-      sum: true,
-      get: P((p) => p.before.revenue),
-    },
+    { h: 'Category', w: 22, group: 'ERP', core: true, get: P((p) => p.erpCategory) },
+    { h: 'Model', w: 26, group: 'ERP', core: true, get: P((p) => p.erpModels) },
     ...(data.fridgeLogic
       ? [
           {
             h: 'Fridge litres',
             w: 10,
             group: 'After',
-            get: (x: Row) => data.fridgeLogic?.byLine.get(String(x.line.id ?? ''))?.litres ?? '',
-          },
-          {
-            h: 'Litres source',
-            w: 14,
-            group: 'After',
-            get: (x: Row) => data.fridgeLogic?.byLine.get(String(x.line.id ?? ''))?.source ?? '',
+            core: true,
+            get: (x: Row) => fridgeOf(x)?.litres ?? '',
           },
           {
             h: 'Default litres',
             w: 10,
             group: 'After',
-            get: (x: Row) =>
-              data.fridgeLogic?.byLine.get(String(x.line.id ?? ''))?.defaultLitres ? 'Yes' : '',
-          },
-          {
-            h: 'Fridge rule applied',
-            w: 44,
-            group: 'After',
-            get: (x: Row) => data.fridgeLogic?.byLine.get(String(x.line.id ?? ''))?.rule ?? '',
+            core: true,
+            get: (x: Row) => (fridgeOf(x)?.defaultLitres ? 'Yes' : ''),
           },
           {
             h: '13A/15A plug (AED)',
             w: 14,
             fmt: MONEY,
             group: 'After',
+            core: true,
             sum: true,
             get: (x: Row) =>
               data.fridgeLogic?.plugByLine.get(String(x.line.id ?? ''))?.amount ?? '',
           },
         ]
       : []),
-    { h: 'Appliance category', w: 24, group: 'After', get: P((p) => p.applianceCategory) },
-    { h: 'Pricing type', w: 11, group: 'After', get: P((p) => p.pricingType) },
-    { h: 'Billing qty', w: 9, group: 'After', get: P((p) => p.billingQty) },
-    { h: 'Base rate', w: 10, fmt: MONEY, group: 'After', get: P((p) => p.baseUnitRate) },
-    { h: 'Discount', w: 9, fmt: '0%', group: 'After', get: P((p) => p.discountRate) },
-    { h: 'Net rate', w: 10, fmt: MONEY, group: 'After', get: P((p) => p.netUnitRate) },
+    {
+      h: 'Appliance category',
+      w: 26,
+      group: 'After',
+      core: true,
+      get: P((p) => p.applianceCategory),
+    },
+    { h: 'Pricing type', w: 11, group: 'After', core: true, get: P((p) => p.pricingType) },
+    { h: 'Base rate', w: 10, fmt: MONEY, group: 'After', core: true, get: (x) => parts(x).base },
+    { h: 'Discount', w: 9, fmt: '0%', group: 'After', core: true, get: (x) => parts(x).discount },
+    { h: 'Net rate', w: 10, fmt: MONEY, group: 'After', core: true, get: (x) => parts(x).net },
     {
       h: 'Labour (AED)',
       w: 12,
       fmt: MONEY,
       group: 'After',
+      core: true,
       sum: true,
-      get: E('labourAfterDiscount'),
+      get: (x) => parts(x).labour,
     },
     {
       h: 'Transport (AED)',
       w: 12,
       fmt: MONEY,
       group: 'After',
+      core: true,
       sum: true,
-      get: (x: Row) => chargedTransport.get(x) ?? x.e.transport,
+      get: (x) => parts(x).transport,
     },
     {
       h: 'Revenue (AED)',
@@ -682,59 +685,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       sum: true,
       get: L('revenue'),
     },
-    ...(data.customRates || data.fridgeLogic
-      ? [
-          {
-            h: 'Workbook revenue (AED)',
-            w: 16,
-            fmt: MONEY,
-            group: 'Final',
-            core: true,
-            sum: true,
-            get: L('workbookRevenue'),
-          },
-        ]
-      : []),
-    {
-      h: 'Change vs before (AED)',
-      w: 14,
-      fmt: MONEY,
-      group: 'Final',
-      sum: true,
-      get: E('changeVsBeforeFix'),
-    },
-    { h: 'Revenue per unit (AED)', w: 13, fmt: MONEY, group: 'Final', get: E('revenuePerUnit') },
-    {
-      h: 'Workbook minus rules (AED)',
-      w: 14,
-      fmt: MONEY,
-      group: 'Check',
-      sum: true,
-      get: E('reconcileDiff'),
-    },
-    { h: 'Why they differ', w: 22, group: 'Check', get: E('diffCause') },
-    {
-      h: 'Trip no. of day',
-      w: 9,
-      group: 'Check',
-      get: (x: Row) => tripByRow.get(x)?.rank,
-    },
-    {
-      h: 'Transport note',
-      w: 52,
-      group: 'Check',
-      get: (x: Row) => tripByRow.get(x)?.note,
-    },
-    {
-      h: 'Transport not charged (AED)',
-      w: 14,
-      fmt: MONEY,
-      group: 'Check',
-      sum: true,
-      get: (x: Row) => unchargedByRow.get(x),
-    },
-    { h: 'Review note', w: 44, group: 'Explain', get: P((p) => p.reviewNote) },
-    { h: 'Remarks', w: 60, group: 'Explain', core: true, get: L('remarks') },
+    { h: 'Transport note / remarks', w: 90, group: 'Explain', core: true, get: lineNote },
   ];
 
   // Technical columns accounts rarely need: kept on the Source detail sheet, one lookup away by
@@ -791,6 +742,61 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     },
     { h: 'Pricing status', w: 30, group: 'Explain', get: P((p) => p.pricingStatus) },
     { h: 'Remarks flags', w: 44, group: 'Explain', get: E('remarkFlags') },
+    {
+      h: 'Revenue before (AED)',
+      w: 13,
+      fmt: MONEY,
+      group: 'Before',
+      sum: true,
+      get: P((p) => p.before.revenue),
+    },
+    { h: 'Brand', w: 16, group: 'ERP', get: P((p) => p.erpBrand) },
+    {
+      h: 'Change vs before (AED)',
+      w: 14,
+      fmt: MONEY,
+      group: 'Final',
+      sum: true,
+      get: E('changeVsBeforeFix'),
+    },
+    { h: 'Revenue per unit (AED)', w: 13, fmt: MONEY, group: 'Final', get: E('revenuePerUnit') },
+    {
+      h: 'Workbook minus rules (AED)',
+      w: 14,
+      fmt: MONEY,
+      group: 'Check',
+      sum: true,
+      get: E('reconcileDiff'),
+    },
+    { h: 'Why they differ', w: 22, group: 'Check', get: E('diffCause') },
+    {
+      h: 'Trip no. of day',
+      w: 9,
+      group: 'Check',
+      get: (x: Row) => tripByRow.get(x)?.rank,
+    },
+    {
+      h: 'Transport not charged (AED)',
+      w: 14,
+      fmt: MONEY,
+      group: 'Check',
+      sum: true,
+      get: (x: Row) => unchargedByRow.get(x),
+    },
+    { h: 'Review note', w: 44, group: 'Explain', get: P((p) => p.reviewNote) },
+    ...(data.customRates || data.fridgeLogic
+      ? [
+          {
+            h: 'Workbook revenue (AED)',
+            w: 16,
+            fmt: MONEY,
+            group: 'Final',
+            sum: true,
+            get: L('workbookRevenue'),
+          },
+        ]
+      : []),
+    { h: 'Litres source', w: 14, group: 'After', get: (x) => fridgeOf(x)?.source ?? '' },
   ];
 
   // Raw columns of the workbook's CSIDI sheet that accounts rarely need, kept
@@ -970,10 +976,10 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       detail:
         transportRulesDetail(data.transportRules) +
         (data.customRates
-          ? ` CUSTOM RATES IN FORCE: workbook revenue AED ${data.customRates.workbookRates} -> AED ${data.customRates.customRates} (whole upload). The rates on this sheet are the custom rates.`
+          ? ' CUSTOM RATES IN FORCE: the rates on this sheet are the custom rates.'
           : '') +
         (data.fridgeLogic
-          ? ` NEW FRIDGE LOGIC IN FORCE: fridges and 13A/15A plug lines are priced as described on the Summary sheet, so fridge lines on this sheet differ from the old-logic rebuild by design (see the "Why they differ" column).`
+          ? ' NEW FRIDGE LOGIC IN FORCE: fridges and 13A/15A plug lines are priced as described on the Summary sheet.'
           : ''),
     },
   );

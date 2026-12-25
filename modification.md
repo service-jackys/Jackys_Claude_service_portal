@@ -8204,3 +8204,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 25 Dec 2026
 - Status: built, awaiting review
 - Scope: Service Revenue Dashboard screen only. The "Custom rates in force" box is now a small orange pill naming the rate change (opens Rate card); the installation-only note is a small pill on Overview too, with the full text on hover or focus. No revenue figure, price or database change.
+
+## Modification #440 — Revenue export: simpler sheets for Accounts
+
+- Date: 25 Dec 2026
+- Status: built and checked, awaiting review
+- Scope: Excel export of the Service Revenue Dashboard. Delivery & Install now has 23 columns, and on every line Labour + Transport + 13A/15A plug = Revenue; the delivery-only charge shows under Transport and all portal notes are in one column. Audit columns moved to Source detail. Jobs loses only "Unit price". Summary keeps one workbook reference line. The "Rate changes" sheet and the "Check against the workbook" section are removed. No revenue total, price or database change.
