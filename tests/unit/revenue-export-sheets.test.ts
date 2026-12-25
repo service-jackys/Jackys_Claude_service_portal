@@ -78,7 +78,8 @@ test('export splits jobs into repair and delivery & install sheets', async () =>
   assert.equal(di.rowCount, 2 + 1 + 1);
   const header = (ws: ExcelJS.Worksheet) => (ws.getRow(2).values as unknown[]).slice(1);
   assert.ok(header(jobs).includes('Appliance (from remarks)'));
-  assert.ok(header(di).includes('Parent category'));
+  assert.ok(header(di).includes('Category'));
+  assert.ok(!header(jobs).includes('Unit price'), 'Jobs has no Unit price column');
   const rev = header(jobs).indexOf('Revenue (AED)') + 1;
   assert.equal(Number(jobs.getRow(3).getCell(rev).value), 200);
   assert.equal(
@@ -88,9 +89,10 @@ test('export splits jobs into repair and delivery & install sheets', async () =>
   // Accounts need the workbook's Ref doc no on the review sheets too.
   const refCol = (ws: ExcelJS.Worksheet) => header(ws).indexOf('Ref doc no') + 1;
   assert.ok(refCol(jobs) > 0, 'Jobs has Ref doc no');
-  assert.ok(refCol(di) > 0, 'Delivery & Install has Ref doc no');
+  const detail = wb.getWorksheet('Source detail')!;
+  assert.ok(refCol(detail) > 0, 'Source detail has Ref doc no');
   assert.equal(jobs.getRow(3).getCell(refCol(jobs)).value, 'CSOSC - 16100001');
-  assert.equal(di.getRow(3).getCell(refCol(di)).value, 'CSOSC - 16100003');
+  assert.equal(detail.getRow(3).getCell(refCol(detail)).value, 'CSOSC - 16100003');
 });
 
 test('export: a trip the daily cap left uncharged is not listed as a transport pricing difference', async () => {
@@ -143,9 +145,9 @@ test('export: a trip the daily cap left uncharged is not listed as a transport p
   const cause = async (data: RevenueReportData) => {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await buildRevenueReportWorkbook(data)) as unknown as ArrayBuffer);
-    const di = wb.getWorksheet('Delivery & Install')!;
-    const col = (di.getRow(2).values as unknown[]).slice(1).indexOf('Why they differ') + 1;
-    return di.getRow(3).getCell(col).value;
+    const detail = wb.getWorksheet('Source detail')!;
+    const col = (detail.getRow(2).values as unknown[]).slice(1).indexOf('Why they differ') + 1;
+    return detail.getRow(3).getCell(col).value;
   };
   assert.equal(await cause(mk()), 'CSIDI transport');
   assert.equal(await cause(mk(new Map([['77', full.transport!]]))), 'Daily trip cap');
@@ -219,40 +221,37 @@ test('export: Summary and Logic say which transport rules apply, and capped tran
   // Revenue rows keep their place (rows 9 and 10 are formatted as money).
   assert.equal(summary.getCell('A9').value, 'Revenue (AED)');
 
-  const di = wb.getWorksheet('Delivery & Install')!;
-  const col =
-    (di.getRow(2).values as unknown[]).slice(1).indexOf('Transport not charged (AED)') + 1;
-  assert.ok(col > 0, 'job sheet has the Transport not charged column');
-  const values = [3, 4, 5].map((r) => di.getRow(r).getCell(col).value);
-  // Once on the first line of invoice 77, not again on its second line, nothing on invoice 78.
-  assert.deepEqual(values, [60, null, null]);
-
-  // Trip number and note: on the first line of each invoice only.
-  const tripCol = (di.getRow(2).values as unknown[]).slice(1).indexOf('Trip no. of day') + 1;
-  const noteCol = (di.getRow(2).values as unknown[]).slice(1).indexOf('Transport note') + 1;
-  assert.ok(tripCol > 0 && noteCol > 0, 'job sheet has the trip number and note columns');
-  assert.deepEqual(
-    [3, 4, 5].map((r) => di.getRow(r).getCell(tripCol).value),
-    [3, '', 1],
-  );
-  assert.equal(
-    di.getRow(3).getCell(noteCol).value,
-    'Trip 3 of 3 that day: transport AED 60 not charged (only the 2 highest charges a day are charged).',
-  );
-  assert.equal(
-    di.getRow(5).getCell(noteCol).value,
-    'Trip 1 of 1 that day: transport AED 90 charged.',
-  );
-
-  // Technical columns moved to Source detail: not on the review sheet, still one lookup away.
   const headers = (sheet: ExcelJS.Worksheet) => (sheet.getRow(2).values as unknown[]).slice(1);
+  const di = wb.getWorksheet('Delivery & Install')!;
   const detail = wb.getWorksheet('Source detail')!;
-  for (const h of ['Revenue basis', 'Rebuilt from rules (AED)', 'Invoice has CSIDO']) {
+  const column = (sheet: ExcelJS.Worksheet, name: string) => {
+    const at = headers(sheet).indexOf(name) + 1;
+    assert.ok(at > 0, `${sheet.name} has ${name}`);
+    return [3, 4, 5].map((r) => sheet.getRow(r).getCell(at).value);
+  };
+  // Once on the first line of invoice 77, not again on its second line, nothing on invoice 78.
+  assert.deepEqual(column(detail, 'Transport not charged (AED)'), [60, null, null]);
+  assert.deepEqual(column(detail, 'Trip no. of day'), [3, '', 1]);
+  const notes = column(di, 'Transport note / remarks').map(String);
+  assert.match(
+    notes[0]!,
+    /^Trip 3 of 3 that day: transport AED 60 not charged \(only the 2 highest charges a day are charged\)\./,
+  );
+  assert.match(notes[2]!, /^Trip 1 of 1 that day: transport AED 90 charged\./);
+
+  // Every line adds up: labour plus transport is the revenue.
+  const labour = column(di, 'Labour (AED)').map(Number);
+  const transport = column(di, 'Transport (AED)').map(Number);
+  assert.deepEqual(
+    labour.map((v, i) => v + transport[i]!),
+    column(di, 'Revenue (AED)').map(Number),
+  );
+
+  // Technical and audit columns: not on the review sheet, still one lookup away.
+  for (const h of ['Revenue basis', 'Rebuilt from rules (AED)', 'Why they differ']) {
     assert.ok(!headers(di).includes(h), `${h} is not on Delivery & Install`);
     assert.ok(headers(detail).includes(h), `${h} is on Source detail`);
   }
-  for (const h of ['Why they differ', 'Workbook minus rules (AED)', 'Revenue (AED)', 'Remarks'])
-    assert.ok(headers(di).includes(h), `${h} stays on Delivery & Install`);
 
   assert.match(text(wb.getWorksheet('Revenue Logic')!), /2-trip daily cap/);
   assert.match(text(wb.getWorksheet('Revenue Logic')!), /Daily trip cap on/);
@@ -327,16 +326,22 @@ test('export: new fridge logic is named on the Summary, with litres, plug and wo
   assert.ok(all.includes('NEW FRIDGE LOGIC IN FORCE'));
   assert.ok(all.includes('base (AED 30)'));
   assert.ok(all.includes('AED 15 x quantity'));
-  assert.ok(all.includes('Workbook figure, whole upload (AED)'));
+  assert.ok(all.includes('For reference: workbook against portal (AED)'));
+  assert.ok(all.includes('Workbook 276.75  |  Portal 225.00  |  Difference -51.75'));
+  assert.ok(!wb.getWorksheet('Rate changes'));
   const di = wb.getWorksheet('Delivery & Install')!;
   const head = (di.getRow(2).values as unknown[]).slice(1).map(String);
-  for (const h of [
-    'Fridge litres',
-    'Fridge rule applied',
-    '13A/15A plug (AED)',
-    'Workbook revenue (AED)',
-  ])
+  for (const h of ['Fridge litres', 'Transport note / remarks', '13A/15A plug (AED)'])
     assert.ok(head.includes(h), h);
+  assert.ok(!head.includes('Workbook revenue (AED)'));
+  // A delivery line's labour, transport and plug add up to its revenue.
+  for (const r of [3, 4]) {
+    const n = (h: string) => Number(di.getRow(r).getCell(head.indexOf(h) + 1).value ?? 0);
+    assert.equal(
+      n('Labour (AED)') + n('Transport (AED)') + n('13A/15A plug (AED)'),
+      n('Revenue (AED)'),
+    );
+  }
   const litres = head.indexOf('Fridge litres') + 1;
   assert.equal(di.getRow(3).getCell(litres).value, 350);
   const plug = head.indexOf('13A/15A plug (AED)') + 1;

@@ -351,7 +351,7 @@ function buildInvoiceLevelLogicSheet(
   row += 1;
 
   // 3. Rates ---------------------------------------------------------------------
-  section(4, 'Rates in force (read from the workbook)');
+  section(4, 'Rates in force');
   const rateTable = (label: string, m: PricingMaster) => {
     tableHead([label, 'Special rate', 'Market rate', 'Minimum rate']);
     m.categories.forEach((c, i) =>
@@ -403,71 +403,6 @@ function buildInvoiceLevelLogicSheet(
     ws.getRow(r).height = heightFor(c, 88);
   });
   row += 1;
-
-  // 4. Check ---------------------------------------------------------------------
-  section(5, 'Check against the workbook');
-  const rebuilt = lines.filter((l) => l.e.rebuilt !== null);
-  const causeText: Record<string, string> = {
-    'CSIDO flat charge':
-      'Delivery-only invoices that still carry an older amount than the current rule (flat charge, or regional transport on a mixed invoice).',
-    'CSIDI transport':
-      'Multi-unit installation invoices where the workbook transport is missing or charged against the rule.',
-    'Daily trip cap':
-      'The trip charge was left uncharged by the daily trip cap (the rate card itself has no cap).',
-    'Rate or quantity': 'A locked row kept at an older rate or quantity.',
-  };
-  paragraph(
-    'Every delivery and installation line was re-priced with the rules above and compared with the workbook. The workbook keeps earlier rows as locked history, so some of them differ. Portal revenue is always the workbook figure.',
-  );
-  tableHead(
-    [
-      'Group',
-      'Lines checked',
-      'Workbook (AED)',
-      'Rules (AED)',
-      'Difference (AED)',
-      'Lines that differ',
-      'Reason',
-    ],
-    2,
-  );
-  // 'Reason' sits in the last column, so merge nothing and keep it wide.
-  const groups = ['CSIDI', 'CSIII', 'CSIDO'].filter((g) => rebuilt.some((l) => l.jobType === g));
-  groups.forEach((g, i) => {
-    const set = rebuilt.filter((l) => l.jobType === g);
-    const bad = set.filter((l) => Math.abs(l.e.reconcileDiff ?? 0) > 0.01);
-    const causes = [...new Set(bad.map((l) => l.e.diffCause || 'Rate or quantity'))];
-    const reason = bad.length
-      ? causes.map((c) => causeText[c] ?? c).join(' ')
-      : 'All lines agree with the rules.';
-    const r = tableRow(
-      [
-        g,
-        set.length,
-        sum(set, (l) => l.revenue),
-        sum(set, (l) => l.e.rebuilt),
-        sum(set, (l) => l.revenue) - sum(set, (l) => l.e.rebuilt),
-        bad.length,
-        reason,
-      ],
-      { fmts: [null, '#,##0', MONEY, MONEY, MONEY, '#,##0', null], zebra: i % 2 === 1 },
-    );
-    ws.getRow(r).height = heightFor(reason, 60);
-  });
-  const sumWb = sum(rebuilt, (l) => l.revenue);
-  const sumRules = sum(rebuilt, (l) => l.e.rebuilt);
-  tableRow(
-    [
-      'Total',
-      rebuilt.length,
-      sumWb,
-      sumRules,
-      sumWb - sumRules,
-      rebuilt.filter((l) => Math.abs(l.e.reconcileDiff ?? 0) > 0.01).length,
-      '',
-    ],
-    { fmts: [null, '#,##0', MONEY, MONEY, MONEY, '#,##0', null], bold: true },
-  );
 
   ws.pageSetup = {
     orientation: 'landscape',
