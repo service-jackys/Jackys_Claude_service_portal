@@ -8192,3 +8192,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - No coloured side bars or filled rows.
 
 **Files.** apps/web/src/fleet.js and fleet.css. No migration.
+
+## Modification #438 — Revenue export: rule wording, lock time and transport column
+
+- Date: 25 Dec 2026
+- Status: built, awaiting review
+- Scope: Service Revenue Dashboard Excel export only. The workbook's daily trip limit is no longer listed as an AED transport charge; the rate lock time shows in Dubai time as dd/mm/yyyy; the Transport (AED) column leaves out trips the daily cap did not charge. No revenue figure changes and no database change.
