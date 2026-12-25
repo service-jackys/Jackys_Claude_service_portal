@@ -8198,3 +8198,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 25 Dec 2026
 - Status: built, awaiting review
 - Scope: Service Revenue Dashboard Excel export only. The workbook's daily trip limit is no longer listed as an AED transport charge; the rate lock time shows in Dubai time as dd/mm/yyyy; the Transport (AED) column leaves out trips the daily cap did not charge. No revenue figure changes and no database change.
+
+## Modification #439 — Revenue dashboard: small pills instead of two large notes
+
+- Date: 25 Dec 2026
+- Status: built, awaiting review
+- Scope: Service Revenue Dashboard screen only. The "Custom rates in force" box is now a small orange pill naming the rate change (opens Rate card); the installation-only note is a small pill on Overview too, with the full text on hover or focus. No revenue figure, price or database change.

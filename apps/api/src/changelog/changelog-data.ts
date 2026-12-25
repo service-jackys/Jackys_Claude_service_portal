@@ -15,11 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 439,
+    "title": "Revenue dashboard: small pills instead of two large notes",
+    "area": "Revenue",
+    "date": "2026-12-25",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 438,
     "title": "Revenue export: rule wording, lock time and transport column",
     "area": "Revenue",
-    "date": "2026-12-24",
-    "approxDate": true,
+    "date": "2026-12-25",
+    "approxDate": false,
     "status": null,
     "summary": "",
     "changes": [],

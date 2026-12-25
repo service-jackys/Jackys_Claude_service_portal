@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // Modification #369: the installation-only discount note shows only where it is needed:
 // the full note on Overview, a one-line chip with a tooltip on Explorer and Reports, nothing elsewhere.
-test('the installation-only discount note shows in full on Overview, as a chip on Reports, and nowhere else', async ({
+test('the installation-only discount note is a pill on Overview and Reports, and nowhere else', async ({
   page,
 }) => {
   await page.route('**/api/**', async (route) => {
@@ -73,13 +73,16 @@ test('the installation-only discount note shows in full on Overview, as a chip o
   await expect(page.locator('#staff-workspace')).toBeVisible();
   await page.evaluate(() => document.getElementById('revenueDashNav')?.click());
 
-  // Overview: the full note.
-  const note = page.locator('.rd-tier-note');
-  await expect(note).toBeVisible();
-  await expect(note).toContainText('each line on its own');
-  await expect(note).toContainText('tops out at 25%');
-  await expect(note).toContainText('up to 35%');
-  await expect(page.locator('.rd-tier-chip')).toHaveCount(0);
+  // Overview: a small pill, with the full note on hover.
+  const overviewChip = page.locator('.rd-tier-chip');
+  await expect(overviewChip).toBeVisible();
+  await expect(overviewChip).toContainText('each line on its own');
+  await expect(overviewChip.locator('.rd-tier-pop')).toBeHidden();
+  await overviewChip.hover();
+  await expect(overviewChip.locator('.rd-tier-pop')).toContainText('tops out at 25%');
+  await expect(overviewChip.locator('.rd-tier-pop')).toContainText('up to 35%');
+  await expect(page.locator('.rd-tier-note')).toHaveCount(0);
+  await page.mouse.move(0, 0);
 
   // Reports: only a chip, with the full text on hover.
   await page.locator('.rd-subtab-btn', { hasText: 'Reports' }).click();

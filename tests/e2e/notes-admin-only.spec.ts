@@ -78,6 +78,7 @@ test('without notes.read the installation-only note and chip are gone, and Rate 
   await expect(page.locator('.rd-subtab-btn', { hasText: 'Overview' })).toBeVisible();
   await expect(page.locator('.rd-tier-note')).toHaveCount(0);
   await expect(page.locator('.rd-tier-chip')).toHaveCount(0);
+  await expect(page.locator('.rd-tier-chip')).toHaveCount(0);
   await page.locator('.rd-subtab-btn', { hasText: 'Reports' }).click();
   await expect(page.locator('.rd-tier-chip')).toHaveCount(0);
   await expect(page.locator('.rd-subtab-btn', { hasText: 'Rate card' })).toHaveCount(0);
@@ -94,7 +95,7 @@ test('with notes.read, tab_rate_card and tab_scenario the note and both tabs sho
     'revenue_dashboard.tab_rate_card',
     'revenue_dashboard.tab_scenario',
   ]);
-  await expect(page.locator('.rd-tier-note')).toBeVisible();
+  await expect(page.locator('.rd-tier-chip')).toBeVisible();
   await expect(page.locator('.rd-subtab-btn', { hasText: 'Rate card' })).toBeVisible();
   await expect(page.locator('.rd-subtab-btn', { hasText: 'Scenario test' })).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/no-notes/);

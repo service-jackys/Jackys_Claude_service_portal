@@ -4117,8 +4117,42 @@
       .rc-v2 .tb-opt small {
         font-weight: 400;
       }
-      .rd-tier-chip-row {
+      /* Small pills above the dashboard tabs (rate change, installation-only rule). */
+      .rd-pill-row {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
         margin: 0 0 10px;
+      }
+      .rd-pill-row .rd-rate-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        width: auto;
+        min-height: 0;
+        margin: 0;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, #d98a00 55%, var(--line));
+        background: color-mix(in srgb, #d98a00 10%, var(--surface));
+        color: color-mix(in srgb, #d98a00 55%, var(--ink, #12233a));
+        font: inherit;
+        font-size: 0.8rem;
+        font-weight: 600;
+        line-height: 1.5;
+        box-shadow: none;
+        cursor: pointer;
+      }
+      .rd-rate-pill .rc-dot-live {
+        width: 8px;
+        height: 8px;
+      }
+      @media (max-width: 600px) {
+        .rd-pill-row .rd-tier-chip {
+          position: static;
+        }
       }
       .rd-tier-chip {
         position: relative;
