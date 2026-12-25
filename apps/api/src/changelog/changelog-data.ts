@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 438,
+    "title": "Revenue export: rule wording, lock time and transport column",
+    "area": "Revenue",
+    "date": "2026-12-24",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 437,
     "title": "Fleet status labels and boxes",
     "area": "Portal look & feel",

@@ -141,7 +141,10 @@ function buildInvoiceLevelLogicSheet(
   const flat = csidoFlatCharge(rules);
   const money = (n: number) => 'AED ' + n.toLocaleString('en-US');
   const rate = (code: string) => rules.rates.find((r) => r.jobType === code)?.price ?? 0;
-  const transports = rules.deliveryInstall.transport
+  // The workbook's transport table also holds the daily trip limit (a count, not a price): leave it
+  // out of the charge list.
+  const tripCharges = rules.deliveryInstall.transport.filter((t) => !/\btrips?\b/i.test(t.region));
+  const transports = tripCharges
     .map((t) => `${money(t.roundTrip)} ${t.region}`)
     .join(' / ');
   const total = sum(lines, (l) => l.revenue);
@@ -373,7 +376,7 @@ function buildInvoiceLevelLogicSheet(
 
   tableHead(['Charge per invoice', 'AED', 'When it applies'], 2, LAST);
   const charges: [string, number, string][] = [
-    ...rules.deliveryInstall.transport.map((x): [string, number, string] => [
+    ...tripCharges.map((x): [string, number, string] => [
       `Transport - ${x.region}`,
       x.roundTrip,
       'CSIDI invoice with more than 1 unit and no delivery-only line; first CSIDI line only.',
@@ -384,7 +387,7 @@ function buildInvoiceLevelLogicSheet(
       'Once per invoice, on the first delivery-only line, when the invoice has no delivery + installation line. Sharjah = city containing SHJ or SHARJAH.',
     ],
     ...(rules.csidoMixedRegional
-      ? rules.deliveryInstall.transport.map((x): [string, number, string] => [
+      ? tripCharges.map((x): [string, number, string] => [
           `Delivery-only on a mixed invoice - ${x.region}`,
           x.roundTrip,
           'Replaces the flat charge when the invoice also has a delivery + installation line (the visit is shared). Once per invoice, first delivery-only line.',

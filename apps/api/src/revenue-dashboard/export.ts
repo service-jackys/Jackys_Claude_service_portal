@@ -206,6 +206,23 @@ function matrixSheet(
   sheet.views = [{ state: 'frozen', ySplit: 3, xSplit: 1 }];
 }
 
+/** A stored time as dd/mm/yyyy hh:mm in Dubai. */
+function dubaiDateTime(value: string | Date | null): string {
+  const d = value ? new Date(value) : null;
+  if (!d || Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Dubai',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(d)
+    .replace(', ', ' ');
+}
+
 export async function buildRevenueReportWorkbook(data: RevenueReportData): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   wb.creator = "Jacky's Service Portal";
@@ -254,12 +271,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
 
   if (data.customRates) {
     const c = data.customRates;
-    const when =
-      c.lockedAt instanceof Date
-        ? c.lockedAt.toISOString().slice(0, 16).replace('T', ' ')
-        : String(c.lockedAt ?? '')
-            .slice(0, 16)
-            .replace('T', ' ');
+    const when = dubaiDateTime(c.lockedAt);
     const first = summary.rowCount + 1;
     const rows: [string, string | number][] = [
       [
@@ -410,6 +422,22 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
               ? `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} charged.`
               : `Trip ${trip.rank} of ${trip.trips} that day: transport ${aed(trip.charge)} not charged (only the ${maxTrips} highest charges a day are charged).`,
         });
+    }
+  }
+  // The transport column shows what is in the revenue: a trip the daily cap left uncharged is taken
+  // off the invoice's own lines, so labour plus transport agrees with the revenue.
+  const chargedTransport = new Map<Row, number>();
+  {
+    const left = new Map(data.cappedTrips ?? []);
+    for (const x of enriched) {
+      const inv = String(x.line.invDelNo ?? '');
+      if (x.line.jobType === 'CSIJO' || x.line.jobType === 'CSIJW') continue;
+      const due = left.get(inv) ?? 0;
+      const planned = Number(x.e.transport ?? 0);
+      if (due <= 0 || planned <= 0) continue;
+      const off = Math.min(due, planned);
+      chargedTransport.set(x, Math.round((planned - off) * 100) / 100);
+      left.set(inv, due - off);
     }
   }
   if (data.installTierBasis) {
@@ -643,7 +671,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       fmt: MONEY,
       group: 'After',
       sum: true,
-      get: E('transport'),
+      get: (x: Row) => chargedTransport.get(x) ?? x.e.transport,
     },
     {
       h: 'Revenue (AED)',
