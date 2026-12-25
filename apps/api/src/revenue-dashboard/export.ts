@@ -259,7 +259,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     ],
   ];
   for (const [k, v] of meta) summary.addRow([k, v]);
-  summary.getColumn(1).width = 32;
+  summary.getColumn(1).width = 56;
   summary.getColumn(2).width = 90;
   summary.getColumn(1).font = { bold: true };
   summary.getCell('B9').numFmt = MONEY;
