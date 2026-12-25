@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 441,
+    "title": "Revenue dashboard: workbook figure marked as before the portal rules",
+    "area": "Revenue",
+    "date": "2026-12-25",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 440,
     "title": "Revenue export: simpler sheets for Accounts",
     "area": "Revenue",

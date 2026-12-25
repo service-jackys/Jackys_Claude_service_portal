@@ -4150,11 +4150,13 @@
         height: 8px;
       }
       @media (max-width: 600px) {
-        .rd-pill-row .rd-tier-chip {
+        .rd-pill-row .rd-tier-chip,
+        .rd-pill-row .rd-wb-chip {
           position: static;
         }
       }
-      .rd-tier-chip {
+      .rd-tier-chip,
+      .rd-wb-chip {
         position: relative;
         display: inline-flex;
         align-items: center;
@@ -4168,7 +4170,13 @@
         font-weight: 600;
         cursor: help;
       }
-      .rd-tier-chip i {
+      .rd-wb-chip {
+        background: var(--surface);
+        border-color: var(--line);
+        color: var(--ink, #12233a);
+      }
+      .rd-tier-chip i,
+      .rd-wb-chip i {
         display: inline-flex;
         width: 18px;
         height: 18px;
@@ -4196,7 +4204,9 @@
         box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
       }
       .rd-tier-chip:hover .rd-tier-pop,
-      .rd-tier-chip:focus .rd-tier-pop {
+      .rd-tier-chip:focus .rd-tier-pop,
+      .rd-wb-chip:hover .rd-tier-pop,
+      .rd-wb-chip:focus .rd-tier-pop {
         display: block;
       }
       .rc-v2 [data-tb-box] {

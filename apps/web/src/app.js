@@ -35157,6 +35157,25 @@ ${bodyHtml}
     return el;
   }
 
+  /** Pill on Logic applied and Rate card: the workbook total, marked as the figure before the portal rules. */
+  function rdWorkbookPill(figures) {
+    if (!figures || !figures.workbook) return null;
+    const aed = (n) => '\u20C3 ' + rdMoney2(n);
+    const el = document.createElement('span');
+    el.className = 'rd-wb-chip';
+    el.tabIndex = 0;
+    el.innerHTML =
+      escapeHtml('Workbook ' + aed(figures.workbook) + ': before fridge, transport and other rules') +
+      ' <i>i</i><span class="rd-tier-pop">' +
+      escapeHtml(
+        'For reference only. This is the master workbook as uploaded, before the fridge and freezer rule, the transport rules, the installation-only discount and any custom rates. Use the portal figure, ' +
+          aed(figures.portal) +
+          '.',
+      ) +
+      '</span>';
+    return el;
+  }
+
   async function rdRateCardPanel(host, fallbackHtml) {
     const canEdit = hasPermission('revenue_dashboard.rate_card_edit');
     const e = escapeHtml;
@@ -35604,40 +35623,7 @@ ${bodyHtml}
         html += '<p class="rc-msg ok">Pricing Masters already hold these rates.</p>';
       if (data.active && !editing)
         html +=
-          '<p class="rc-msg warn">&#9888; Every revenue figure in the dashboard now uses the custom rates below. Workbook figures are kept and can be restored at any time.</p>';
-      if (imp && data.active && !editing)
-        html +=
-          '<div class="rc-kpis">' +
-          [
-            ['Revenue at workbook rates', 'AED ' + money(imp.workbookRates), ''],
-            ['Revenue at custom rates', 'AED ' + money(imp.customRates), ''],
-            [
-              'Difference',
-              (imp.change > 0 ? '+ ' : imp.change < 0 ? '− ' : '') +
-                'AED ' +
-                money(Math.abs(imp.change)),
-              imp.change < 0 ? 'neg' : imp.change > 0 ? 'pos' : '',
-            ],
-            [
-              'Difference %',
-              (imp.changePct > 0 ? '+ ' : imp.changePct < 0 ? '− ' : '') +
-                Math.abs(imp.changePct) +
-                '%',
-              imp.change < 0 ? 'neg' : imp.change > 0 ? 'pos' : '',
-            ],
-          ]
-            .map(
-              (k) =>
-                '<div class="rc-kpi"><small>' +
-                e(k[0]) +
-                '</small><b class="' +
-                k[2] +
-                '">' +
-                e(k[1]) +
-                '</b></div>',
-            )
-            .join('') +
-          '</div>';
+          '<p class="rc-msg warn">&#9888; Revenue in the dashboard uses the custom rates below. Workbook rates are kept and can be restored at any time.</p>';
       if (!data.active && !editing && data.workbookDiffersFromMasters)
         html +=
           '<p class="rc-msg warn">Rates marked with an orange dot are different in Pricing Masters. Revenue follows the workbook until you lock your own rates.</p>';
@@ -37906,7 +37892,7 @@ ${bodyHtml}
         ) +
         '<div class="card-help rd-pad"><span>About this view</span>' +
         tipHtml(
-          'Revenue is the figure calculated in the master workbook (rate card, RWR/BER flat charge and tiered delivery pricing already applied).',
+          'Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules.',
         ) +
         '</div>';
 
@@ -39193,7 +39179,7 @@ ${bodyHtml}
       if (logicNotes.basis) lines.push('', 'How revenue is calculated:', '  ' + logicNotes.basis);
       lines.push(
         '',
-        'Basis: figures are the Revenue calculated in the master Service Dashboard workbook; management analysis, not an ERP ledger extract.',
+        'Basis: figures are the portal Revenue (master workbook lines priced with the portal rules); management analysis, not an ERP ledger extract.',
       );
       return lines.join('\n');
     }
@@ -39494,7 +39480,7 @@ ${bodyHtml}
         font +
         'font-size:11px;line-height:1.5;color:' +
         MUTED +
-        ';">Basis: figures are the Revenue calculated in the master Service Dashboard workbook (' +
+        ';">Basis: figures are the portal Revenue (master workbook lines priced with the portal rules; ' +
         e(d.source) +
         (d.uploadedAt ? ', uploaded ' + e(formatDate(d.uploadedAt)) : '') +
         '); management analysis, not an ERP ledger extract. Generated from the Service Portal on ' +
@@ -40422,65 +40408,14 @@ ${bodyHtml}
             )
           : '');
 
-      const rec = d.reconciliation;
-      const causeText = {
-        'CSIDO flat charge':
-          'Delivery-only invoices whose first line still shows an older amount than the current rule (the flat charge, or the regional transport rate when the invoice also has a delivery + installation line).',
-        'CSIDI transport':
-          'Multi-unit installs with no delivery-only line where the transport charge is missing in the workbook.',
-        'Rate or quantity': 'A locked row kept at an older rate or quantity.',
-      };
-      const recHtml = v3
-        ? rdSection(
-            'How the workbook compares with these rules',
-            '<div class="rd-pad"><p class="rl-p">The portal shows the revenue calculated in the workbook. To check it, every delivery and installation line (' +
-              rdMoney(rec.matchedLines) +
-              ' lines) was re-priced with the rules above. ' +
-              (rec.differingLines
-                ? '<b>' +
-                  rdMoney(rec.differingLines) +
-                  '</b> lines differ, by <b>' +
-                  aed(rec.differenceAmount) +
-                  '</b> in total (workbook minus rules). The workbook keeps earlier rows as locked history and does not recalculate them when a rate changes.'
-                : 'All lines agree with the rules.') +
-              (tc
-                ? ' This check uses the figures before the daily trip cap.' +
-                  (tc.tripsNotCharged
-                    ? ' The cap in force leaves ' +
-                      rdMoney(tc.tripsNotCharged) +
-                      ' trip(s) uncharged, ' +
-                      aed(tc.notCharged) +
-                      ' in total; see the Transport rules tab.'
-                    : '')
-                : '') +
-              '</p>' +
-              (rec.causes.length
-                ? table(
-                    ['What differs', 'Lines', 'Workbook minus rules (\u20C3)', 'In plain words'],
-                    rec.causes.map((c) => ({
-                      cells: [
-                        e(c.cause),
-                        rdMoney(c.lines),
-                        rdMoney2(c.amount),
-                        e(causeText[c.cause] || ''),
-                      ],
-                    })),
-                    [1, 2],
-                  )
-                : '') +
-              '</div>',
-          )
-        : '';
-
       const footNote =
-        '<p class="form-note rl-foot note-admin">Revenue everywhere in the portal is the workbook figure, not an ERP posting. Rates, tiers and charges on this page are read from the workbook’s pricing sheets, so they change when a new workbook is uploaded.</p>';
+        '<p class="form-note rl-foot note-admin">Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules, not an ERP posting. Rates not changed here are read from the workbook’s pricing sheets.</p>';
       if (ratesOnly) {
         body.innerHTML =
-          '<div class="rl-hero rl-hero-slim"><div><h2>Rate card</h2><p>The rates, volume discounts and once-per-invoice charges read from the uploaded master workbook, and how the workbook compares with these rules.</p></div><div class="rl-hero-meta"><span class="rl-chip muted">' +
+          '<div class="rl-hero rl-hero-slim"><div><h2>Rate card</h2><p>The rates, volume discounts and once-per-invoice charges the portal uses to calculate revenue.</p></div><div class="rl-hero-meta"><span class="rl-chip muted">' +
           e(d.batch.fileName) +
           '</span></div></div>' +
           '<div data-rc-host></div>' +
-          recHtml +
           footNote;
         rdRateCardPanel(body.querySelector('[data-rc-host]'), ratesHtml);
         return;
@@ -40601,44 +40536,8 @@ ${bodyHtml}
       } catch {
         /* the notes must never stop the page */
       }
-      let customBox = '';
-      try {
-        const st = await apiRequest('/api/revenue-dashboard/rate-card/status');
-        if (st && st.active) {
-          const sg = (n) => (n > 0 ? '+ ' : n < 0 ? '\u2212 ' : '') + aed(Math.abs(n));
-          customBox =
-            '<div class="rc-box rc-live-box"><div class="rc-box-head"><b>Custom rates are in force</b><span>' +
-            (st.updatedByName ? 'locked by ' + e(st.updatedByName) : 'locked') +
-            '</span></div><p>Workbook revenue <b>' +
-            e(aed(st.workbookRates)) +
-            '</b>, revenue at custom rates <b>' +
-            e(aed(st.customRates)) +
-            '</b>, difference <b>' +
-            e(sg(st.change)) +
-            '</b>. The rate tables on the Rate card tab show the custom values with the workbook value struck through.</p>' +
-            '<table class="rc-t"><thead><tr><th>Rate changed</th><th class="rc-num">Workbook</th><th class="rc-num">Custom</th></tr></thead><tbody>' +
-            (st.changes || [])
-              .map(
-                (c) =>
-                  '<tr><td>' +
-                  e(c.label) +
-                  '</td><td class="rc-num"><s>' +
-                  rdMoney2(c.from) +
-                  '</s></td><td class="rc-num"><b>' +
-                  rdMoney2(c.to) +
-                  '</b></td></tr>',
-              )
-              .join('') +
-            '</tbody></table><div class="rc-why"><b>Why the figures differ from the workbook</b><ul>' +
-            '<li>Workbook figures are kept exactly as uploaded. Custom revenue = the workbook figure + the rate difference, worked out with the same rules.</li>' +
-            '<li>What changed: only the rates listed above.</li>' +
-            '<li>What did not change: discount tiers, transport trips and caps, once-per-invoice charges, which lines count, and the reconciliation check (it still compares against workbook rates).</li></ul></div></div>';
-        }
-      } catch {
-        /* the notice must never stop the page */
-      }
       body.innerHTML =
-        '<div class="rl-hero"><div><h2>How revenue is calculated</h2><p>Every revenue figure in this dashboard is the amount calculated in the master workbook. This page explains the rules behind it in plain language, with live figures from the data you uploaded.</p></div><div class="rl-hero-meta"><span class="rl-chip">' +
+        '<div class="rl-hero"><div><h2>How revenue is calculated</h2><p>Every revenue figure in this dashboard is the portal figure: the workbook lines priced with the Rate card and the portal rules. This page explains the rules behind it in plain language, with live figures from the data you uploaded.</p></div><div class="rl-hero-meta"><span class="rl-chip">' +
         (v3 ? 'Invoice-level rules' : 'Earlier per-line rules') +
         '</span><span class="rl-chip muted">' +
         e(d.batch.fileName) +
@@ -40647,7 +40546,6 @@ ${bodyHtml}
           PortalDate.date(d.batch.uploadedAt),
         ) +
         '</span></div></div>' +
-        customBox +
         fridgeNotes +
         rdKpis([
           ['Revenue', aed(d.totals.revenue), 'Whole upload'],
@@ -40677,7 +40575,7 @@ ${bodyHtml}
           : '<p class="form-note note-admin">This workbook uses the earlier per-line rules. The rates below are read from it; the Revenue Logic sheet of the Excel export lists the detail.</p>') +
         rdSection(zeroTitle, zeroHtml) +
         exampleHtml +
-        '<p class="form-note rl-foot note-admin">The rate card (job-type rates, volume discounts, delivery + installation and installation-only rates, once-per-invoice charges) and the workbook check are on the Rate card tab.</p>';
+        '<p class="form-note rl-foot note-admin">The rate card (job-type rates, volume discounts, delivery + installation and installation-only rates, once-per-invoice charges) are on the Rate card tab.</p>';
 
       // ---- Worked example: filters -> invoice picker -> calculation; or paste.
       const liveRoot = body.querySelector('[data-rl-out]');
@@ -41215,6 +41113,15 @@ ${bodyHtml}
           if (live && tab !== 'rates') rdPillRow(top).appendChild(live);
         } catch {
           /* the banner must never stop the dashboard */
+        }
+        if (tab === 'logic' || tab === 'rates') {
+          try {
+            const rc = await apiRequest('/api/revenue-dashboard/rate-card');
+            const pill = rdWorkbookPill(rc && rc.figures);
+            if (pill) rdPillRow(top).appendChild(pill);
+          } catch {
+            /* the pill is for reference only */
+          }
         }
         if (tab !== 'transport') {
           try {

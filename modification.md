@@ -8210,3 +8210,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 25 Dec 2026
 - Status: built and checked, awaiting review
 - Scope: Excel export of the Service Revenue Dashboard. Delivery & Install now has 23 columns, and on every line Labour + Transport + 13A/15A plug = Revenue; the delivery-only charge shows under Transport and all portal notes are in one column. Audit columns moved to Source detail. Jobs loses only "Unit price". Summary keeps one workbook reference line. The "Rate changes" sheet and the "Check against the workbook" section are removed. No revenue total, price or database change.
+
+## Modification #441 — Revenue dashboard: workbook figure marked as before the portal rules
+
+- Date: 25 Dec 2026
+- Status: built, awaiting review
+- Scope: Service Revenue Dashboard wording and screen only. Logic applied and Rate card show a pill with the workbook figure, marked as before fridge, transport and other rules. The workbook comparison boxes and section on those two tabs are removed. Text that said revenue is the workbook figure now says portal figure. No revenue figure, price or database change.
