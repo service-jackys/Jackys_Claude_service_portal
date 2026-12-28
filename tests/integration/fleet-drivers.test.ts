@@ -85,7 +85,7 @@ test(
         /Back must be a photo/,
       );
       await assert.rejects(service.addLicence(auth, main!.id, {}), /front or the back/);
-      const page = await service.vehicle(vehicleId);
+      const page = await service.vehicle(vehicleId, true);
       assert.equal(page.licence!.driverId, main!.id);
       assert.deepEqual(page.licence!.files.map((f) => `${f.side}:${f.fileName}`).sort(), [
         'back:back.jpg',
@@ -104,7 +104,22 @@ test(
         'm-new.jpg',
       ]);
 
-      const list = await service.drivers();
+      const hidden = await service.vehicle(vehicleId);
+      assert.equal(hidden.licence!.restricted, true);
+      assert.deepEqual(hidden.licence!.files, []);
+      const hiddenList = await service.drivers();
+      assert.ok(hiddenList.drivers.every((d) => d.licence.length === 0));
+      const other: ApplicationAuth = { ...auth, permissions: ['fleet.read', 'fleet.write'] };
+      await assert.rejects(
+        service.addLicence(other, main!.id, { front: photo('no.jpg') }),
+        /do not have permission/,
+      );
+      await assert.rejects(
+        service.removeDocument(other, page.licence!.files[0]!.id),
+        /do not have permission/,
+      );
+
+      const list = await service.drivers(false, true);
       assert.equal(list.drivers.find((d) => d.id === main!.id)!.licence.length, 2);
       const listed = list.drivers.find((d) => d.id === main!.id)!;
       assert.equal(listed.status.label, 'Expires in 37 days');

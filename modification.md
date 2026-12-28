@@ -8222,3 +8222,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 28 Dec 2026
 - Status: built and checked, awaiting review
 - Scope: Fleet module. Mulkiya copy takes a front and a back (photos), or one PDF under Front. A driving licence copy can be uploaded the same way, from the vehicle page (main driver) or the Drivers page, and is one copy per driver. Uploading a side replaces that side only. Migration 138. No price or revenue change.
+
+## Modification #443 — Fleet: permission for driving licence copies
+
+- Date: 28 Dec 2026
+- Status: built and checked, awaiting review
+- Scope: Fleet module. New permission "Fleet: see and manage driving licence copies", given to Admin; other roles can be ticked in Roles & permissions. Without it the licence copy shows Restricted and the server refuses upload and delete; licence number and expiry stay visible. Migration 139. No price or revenue change.

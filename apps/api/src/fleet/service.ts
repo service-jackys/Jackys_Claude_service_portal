@@ -241,7 +241,7 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     }
   }
 
-  async function vehicle(id: string) {
+  async function vehicle(id: string, licenceAccess = false) {
     const client = await pool.connect();
     try {
       const record = await requireVehicle(client, id);
@@ -254,12 +254,15 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
             name: main.name,
             expiry: main.licenceExpiry,
             status: licenceStatus(main.licenceExpiry, today()),
-            files: (
-              await listFleetSideDocuments(client, 'licence', {
-                vehicleId: null,
-                driverId: main.id,
-              })
-            ).map(withDocumentLink),
+            restricted: !licenceAccess,
+            files: licenceAccess
+              ? (
+                  await listFleetSideDocuments(client, 'licence', {
+                    vehicleId: null,
+                    driverId: main.id,
+                  })
+                ).map(withDocumentLink)
+              : [],
           }
         : null;
       const todayDriver =

@@ -21,7 +21,7 @@ import {
   saveAttachmentFile,
   validateAttachment,
 } from '../attachments/storage.js';
-import { FleetError, idOf, type FleetUpload } from './common.js';
+import { FleetError, idOf, requireLicenceAccess, type FleetUpload } from './common.js';
 
 export type FleetFiles = { file?: FleetUpload; front?: FleetUpload; back?: FleetUpload };
 
@@ -148,6 +148,7 @@ export function createFleetDocumentService(pool: Pool) {
   }
 
   async function addLicence(auth: ApplicationAuth, driverId: string, files: FleetFiles) {
+    requireLicenceAccess(auth);
     const sides = sidesOf(files);
     const result = await withTransaction(pool, async (client) => {
       const driver = await findFleetDriver(client, idOf(driverId));
@@ -162,6 +163,7 @@ export function createFleetDocumentService(pool: Pool) {
     const key = await withTransaction(pool, async (client) => {
       const document = await findFleetDocument(client, idOf(id));
       if (!document) throw new FleetError('not-found', 'Document not found.');
+      if (document.driverId) requireLicenceAccess(auth);
       await deleteFleetDocument(client, document.id);
       await audit(client, auth, 'fleet.document.removed', document, {
         fileName: document.fileName,

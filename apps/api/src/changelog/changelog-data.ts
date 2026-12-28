@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 443,
+    "title": "Fleet: permission for driving licence copies",
+    "area": "Permissions",
+    "date": "2026-12-25",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 442,
     "title": "Fleet: Mulkiya front and back, and driving licence copy",
     "area": "General",

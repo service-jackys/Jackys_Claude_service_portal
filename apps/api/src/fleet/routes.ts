@@ -4,6 +4,7 @@ import { ZodError } from 'zod';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import { MAX_ATTACHMENT_BYTES } from '../attachments/storage.js';
+import { canSeeLicences } from './common.js';
 import { FleetError, type FleetService, type FleetUpload } from './service.js';
 
 const sides = multer({
@@ -30,6 +31,8 @@ function fail(error: unknown, response: Response): boolean {
     if (error.code === 'not-found') problem(response, 404, 'not-found', 'Not Found', error.message);
     else if (error.code === 'duplicate')
       problem(response, 409, 'duplicate', 'Conflict', error.message);
+    else if (error.code === 'forbidden')
+      problem(response, 403, 'forbidden', 'Forbidden', error.message);
     else problem(response, 400, error.code, 'Bad Request', error.message);
     return true;
   }
@@ -121,8 +124,8 @@ export function createFleetHandlers(
     ],
     vehicle: [
       see,
-      wrap(async (_auth, request, response) => {
-        response.json(await service.vehicle(id(request)));
+      wrap(async (auth, request, response) => {
+        response.json(await service.vehicle(id(request), canSeeLicences(auth)));
       }),
     ],
     createVehicle: [
@@ -189,6 +192,7 @@ export function createFleetHandlers(
     ],
     uploadLicence: [
       write,
+      requirePermission('fleet.licence'),
       sides,
       wrap(async (auth, request, response) => {
         response.status(201).json(await service.addLicence(auth, id(request), sideFiles(request)));
@@ -205,7 +209,7 @@ export function createFleetHandlers(
       see,
       wrap(async (auth, _request, response) => {
         const canWrite = auth.permissions.some((p) => p === '*' || p === 'fleet.write');
-        response.json(await service.drivers(canWrite));
+        response.json(await service.drivers(canWrite, canSeeLicences(auth)));
       }),
     ],
     createDriver: [
