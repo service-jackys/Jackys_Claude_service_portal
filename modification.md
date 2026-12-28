@@ -8216,3 +8216,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 25 Dec 2026
 - Status: built, awaiting review
 - Scope: Service Revenue Dashboard wording and screen only. Logic applied and Rate card show a pill with the workbook figure, marked as before fridge, transport and other rules. The workbook comparison boxes and section on those two tabs are removed. Text that said revenue is the workbook figure now says portal figure. No revenue figure, price or database change.
+
+## Modification #442 — Fleet: Mulkiya front and back, and driving licence copy
+
+- Date: 28 Dec 2026
+- Status: built and checked, awaiting review
+- Scope: Fleet module. Mulkiya copy takes a front and a back (photos), or one PDF under Front. A driving licence copy can be uploaded the same way, from the vehicle page (main driver) or the Drivers page, and is one copy per driver. Uploading a side replaces that side only. Migration 138. No price or revenue change.

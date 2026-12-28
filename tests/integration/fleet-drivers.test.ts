@@ -70,7 +70,42 @@ test(
         service.addChange(auth, { ...change, startsOn: '2026-12-05', endsOn: '2026-12-01' }),
         /before the From date/,
       );
+      // Licence front and back are kept against the driver; a side uploaded again replaces it.
+      const photo = (originalname: string, mimetype = 'image/jpeg') => ({
+        originalname,
+        mimetype,
+        size: 4,
+        buffer: Buffer.from('test'),
+      });
+      await service.addLicence(auth, main!.id, { front: photo('front.jpg') });
+      await service.addLicence(auth, main!.id, { back: photo('back.jpg') });
+      await service.addLicence(auth, main!.id, { front: photo('front2.jpg') });
+      await assert.rejects(
+        service.addLicence(auth, main!.id, { back: photo('b.pdf', 'application/pdf') }),
+        /Back must be a photo/,
+      );
+      await assert.rejects(service.addLicence(auth, main!.id, {}), /front or the back/);
+      const page = await service.vehicle(vehicleId);
+      assert.equal(page.licence!.driverId, main!.id);
+      assert.deepEqual(page.licence!.files.map((f) => `${f.side}:${f.fileName}`).sort(), [
+        'back:back.jpg',
+        'front:front2.jpg',
+      ]);
+      assert.equal(page.documents.length, 0);
+
+      // Mulkiya keeps a front and a back on the vehicle.
+      await service.addDocument(auth, vehicleId, 'mulkiya', {
+        front: photo('m-front.jpg'),
+        back: photo('m-back.jpg'),
+      });
+      await service.addDocument(auth, vehicleId, 'mulkiya', { file: photo('m-new.jpg') });
+      assert.deepEqual((await service.vehicle(vehicleId)).documents.map((d) => d.fileName).sort(), [
+        'm-back.jpg',
+        'm-new.jpg',
+      ]);
+
       const list = await service.drivers();
+      assert.equal(list.drivers.find((d) => d.id === main!.id)!.licence.length, 2);
       const listed = list.drivers.find((d) => d.id === main!.id)!;
       assert.equal(listed.status.label, 'Expires in 37 days');
       assert.equal(listed.vehicles[0].id, vehicleId);

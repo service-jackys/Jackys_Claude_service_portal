@@ -331,13 +331,29 @@
             failed: ['red', 'Failed'],
           }[v.lastInspectionResult] || ['none', 'No result']
         : ['none', 'Missing'];
-      // The newest Mulkiya photo sits in its own box; the list below holds the other files.
-      const mulkiya = data.documents.find((d) => d.docType === 'mulkiya');
-      const mulkiyaBox = mulkiya
-        ? `${esc(mulkiya.fileName)} · <a href="${esc(mulkiya.url)}" target="_blank" rel="noopener">View</a>${canWrite() ? ` <button type="button" class="fl-link" data-fl-docdel="${esc(mulkiya.id)}">Delete</button>` : ''}`
-        : 'Not uploaded';
+      // Mulkiya front and back sit in their own box; the list below holds the other files.
+      const mulkiya = data.documents.filter((d) => d.docType === 'mulkiya' && d.side);
+      const mulkiyaState = sideState(mulkiya);
+      const licence = data.licence;
+      let licenceBox = box(
+        'Driving licence',
+        '<span class="fl-mu">Choose a main driver first</span>',
+        'none',
+        'Missing',
+      );
+      if (licence) {
+        const state = sideState(licence.files);
+        // An expired or nearly expired licence matters more than a missing side.
+        const due = ['red', 'amber'].includes(licence.status.level);
+        licenceBox = box(
+          `Driving licence · ${esc(licence.name)}`,
+          `<b>${licence.expiry ? `Expires ${fmt(licence.expiry)}` : 'Expiry not entered'}</b>${sideLines(licence.files)}`,
+          due ? licence.status.level : state.level,
+          due ? licence.status.label : state.label,
+        );
+      }
       const files = data.documents
-        .filter((d) => d !== mulkiya)
+        .filter((d) => !mulkiya.includes(d))
         .map(
           (d) => `<li><span class="fl-mu">${esc(DOC_TYPES[d.docType] || d.docType)}</span>
             <a href="${esc(d.url)}" target="_blank" rel="noopener" data-fl-view="${esc(d.id)}">${esc(d.fileName)}</a>
@@ -374,7 +390,8 @@
         <div class="fl-card"><div class="fl-hd"><h4>Documents</h4>${canWrite() ? '<button type="button" class="button button-outline" data-fl-upload>Upload document</button>' : ''}</div>
           <div class="fl-grid">
             ${expiryBox('Mulkiya (registration)', v.registrationExpiry, v.registration)}
-            ${box('Mulkiya photo', mulkiyaBox, mulkiya ? 'green' : 'none', mulkiya ? 'Uploaded' : 'Missing')}
+            ${box('Mulkiya copy', sideLines(mulkiya), mulkiyaState.level, mulkiyaState.label)}
+            ${licenceBox}
             ${expiryBox('Insurance', v.insuranceExpiry, v.insurance)}
             ${box('Last inspection', v.lastInspectionOn ? `${fmt(v.lastInspectionOn)}${v.lastInspectionResult ? ` · ${v.lastInspectionResult}` : ''}` : 'Not entered', ...inspected)}
           </div>
@@ -387,7 +404,7 @@
       on('[data-fl-vehicle]', () => vehicleForm(v, data.drivers));
       on('[data-fl-service]', () => serviceForm(v, null, data.plan));
       on('[data-fl-intervals]', () => intervalForm(v, data.plan));
-      on('[data-fl-upload]', () => uploadForm(v));
+      on('[data-fl-upload]', () => uploadForm(v, data.licence));
       on('[data-fl-edit]', (el) =>
         serviceForm(
           v,
@@ -565,6 +582,58 @@
             .map((h) => `<th>${h || '<span class="visually-hidden">Actions</span>'}</th>`)
             .join('')}</tr></thead><tbody>${rows}</tbody></table></div>`
         : `<p class="fl-mu">${empty}</p>`;
+    // Front and back of a two-sided card. A PDF under Front counts as both sides.
+    const side = (files, name) => files.find((f) => f.side === name);
+    const isPdf = (f) => f?.contentType === 'application/pdf';
+    function sideState(files) {
+      const front = side(files, 'front');
+      const back = side(files, 'back');
+      if (!front && !back) return { level: 'none', label: 'Missing' };
+      if (!front) return { level: 'amber', label: 'Front missing' };
+      if (!back && !isPdf(front)) return { level: 'amber', label: 'Back missing' };
+      return { level: 'green', label: 'Uploaded' };
+    }
+    function sideLines(files) {
+      return ['front', 'back']
+        .map((name) => {
+          const f = side(files, name);
+          if (!f && name === 'back' && isPdf(side(files, 'front'))) return '';
+          const body = f
+            ? `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="fl-link">${isPdf(f) ? 'View PDF' : 'View'}</a>${canWrite() ? `<button type="button" class="fl-link" data-fl-docdel="${esc(f.id)}" aria-label="Delete ${name}">Delete</button>` : ''}`
+            : '<span class="fl-mu">Not uploaded</span>';
+          return `<div class="fl-side"><b>${name === 'front' ? 'Front' : 'Back'}</b>${body}</div>`;
+        })
+        .join('');
+    }
+    const sideFields = () =>
+      ['front', 'back']
+        .map(
+          (name) =>
+            `<div class="fl-f" data-fl-side>${name === 'front' ? 'Front (photo or PDF)' : 'Back (photo)'}<br><label class="button button-outline fl-file"><span data-fl-filename>Choose ${name}</span><input type="file" name="${name}" accept="image/jpeg,image/png,image/webp,image/heic${name === 'front' ? ',application/pdf' : ''}" class="visually-hidden" /></label></div>`,
+        )
+        .join('') +
+      '<div class="fl-mu fl-wide" data-fl-side>A PDF with both sides goes under Front. 20 MB or smaller each.</div>';
+    function showFileNames() {
+      document.querySelectorAll('.fl-modal .fl-file input').forEach((input) =>
+        input.addEventListener('change', () => {
+          input.parentElement.querySelector('[data-fl-filename]').textContent =
+            input.files[0]?.name || `Choose ${input.name}`;
+        }),
+      );
+    }
+    /** Only the sides actually chosen are sent. */
+    function sidesToSend(data) {
+      for (const name of ['front', 'back']) if (!data.get(name)?.size) data.delete(name);
+      if (!data.has('front') && !data.has('back')) throw new Error('Choose the front or the back.');
+      return data;
+    }
+    function licenceForm(driver) {
+      dialog(`Upload licence: ${driver.name}`, sideFields(), 'Upload', async (data) => {
+        await deps.apiUpload(`/api/fleet/drivers/${driver.id}/documents`, sidesToSend(data));
+        await renderDrivers();
+      });
+      showFileNames();
+    }
     const head = (title, note, button) =>
       `<div class="fl-hd"><div><h3>${title}</h3><div class="fl-mu">${note}</div></div>${canWrite() ? button : ''}</div>`;
     // A second click on the same button confirms a delete.
@@ -607,6 +676,22 @@
         return failed(error);
       }
       const { drivers, vehicles, changes, logins, today: now } = data;
+      const licenceCopy = (d) => {
+        const front = side(d.licence, 'front');
+        const back = side(d.licence, 'back');
+        const link = (f, text) =>
+          `<a href="${esc(f.url)}" target="_blank" rel="noopener" class="fl-link">${text}</a>`;
+        const add = (text) =>
+          canWrite()
+            ? `<button type="button" class="fl-link" data-fl-licence="${esc(d.id)}">${text}</button>`
+            : '';
+        if (!front && !back) return add('Upload') || dash;
+        if (!back && isPdf(front)) return link(front, 'View PDF');
+        return [
+          front ? link(front, 'Front') : add('Add front'),
+          back ? link(back, 'Back') : add('Add back'),
+        ].join(' ');
+      };
       const list = drivers
         .map(
           (d) => `<tr${d.active ? '' : ' class="fl-off"'}>
@@ -615,6 +700,7 @@
             <td data-card="text">${d.phone ? esc(d.phone) : dash}</td>
             <td data-card="when">${d.licenceNo ? `<span class="phone-only">Licence</span>${esc(d.licenceNo)}` : dash}</td>
             <td data-card="final">${d.licenceExpiry ? `<span class="phone-only">Expires</span>${fmt(d.licenceExpiry)}` : dash}</td>
+            <td data-card="contacted">${licenceCopy(d)}</td>
             <td data-card="status">${pill(d.active ? d.status : { level: 'none', label: 'Not in use' })}</td></tr>`,
         )
         .join('');
@@ -643,7 +729,7 @@
       root.innerHTML = `<div class="fl">
         ${head('Drivers', 'One main driver per vehicle. Temporary changes are recorded with dates.', '<button type="button" class="button button-primary" data-fl-newdriver>Add driver</button>')}
         <div class="fl-card"><div class="fl-hd"><h4>Driver list</h4></div>
-          ${table(['Driver', 'Main vehicle', 'Phone', 'Licence no.', 'Licence expiry', 'Status'], list, 'No drivers yet. Add each driver, then choose the main driver on the vehicle page.')}</div>
+          ${table(['Driver', 'Main vehicle', 'Phone', 'Licence no.', 'Licence expiry', 'Licence copy', 'Status'], list, 'No drivers yet. Add each driver, then choose the main driver on the vehicle page.')}</div>
         ${canWrite() && vehicleOptions(vehicles).length ? changeForm : ''}
         <div class="fl-card"><div class="fl-hd"><h4>Driver changes</h4></div>
           ${table(['Vehicle', 'Main driver', 'Driven by', 'From', 'To', 'Reason', 'Recorded by'], history, 'No driver changes recorded.')}</div></div>`;
@@ -654,6 +740,9 @@
           drivers.find((d) => d.id === el.dataset.flDriver),
           logins,
         ),
+      );
+      each('[data-fl-licence]', (el) =>
+        licenceForm(drivers.find((d) => d.id === el.dataset.flLicence)),
       );
       each('[data-fl-unchange]', (el) =>
         confirmTwice(el, () =>
@@ -697,7 +786,10 @@
             [['', 'No login'], ...logins.map((l) => [l.id, `${l.name} (${l.email})`])],
             x.profileId,
           ) +
-          `<label class="fl-check fl-wide"><input type="checkbox" name="active"${x.active ? ' checked' : ''} /> Driver is working with us</label>`,
+          `<label class="fl-check fl-wide"><input type="checkbox" name="active"${x.active ? ' checked' : ''} /> Driver is working with us</label>` +
+          (d
+            ? `<div class="fl-f fl-wide">Licence copy${sideLines(d.licence)}<button type="button" class="fl-link" data-fl-licence-change>Upload or replace</button></div>`
+            : ''),
         'Save driver',
         async (values) => {
           const body = Object.fromEntries(values.entries());
@@ -710,6 +802,22 @@
           );
           await renderDrivers();
         },
+      );
+      if (!d) return;
+      const host = document.querySelector('.fl-modal').parentElement;
+      host.querySelector('[data-fl-licence-change]').addEventListener('click', () => {
+        host.remove();
+        licenceForm(d);
+      });
+      host.querySelectorAll('[data-fl-docdel]').forEach((el) =>
+        el.addEventListener('click', () =>
+          confirmTwice(el, () =>
+            send(`/api/fleet/documents/${el.dataset.flDocdel}`, 'DELETE').then(() => {
+              host.remove();
+              return renderDrivers();
+            }),
+          ),
+        ),
       );
     }
 
@@ -982,18 +1090,41 @@
       );
     }
 
-    function uploadForm(v) {
+    function uploadForm(v, licence) {
+      const types = Object.entries(DOC_TYPES);
+      if (licence) types.splice(1, 0, ['licence', `Driving licence (${licence.name})`]);
       dialog(
         `Upload document: ${v.plateNo}`,
-        select('Document type', 'docType', Object.entries(DOC_TYPES), 'mulkiya') +
-          '<label class="fl-f fl-wide">Photo or PDF (20 MB or smaller)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>',
+        select('Document type', 'docType', types, 'mulkiya').replace('fl-f', 'fl-f fl-wide') +
+          sideFields() +
+          '<label class="fl-f fl-wide" data-fl-single>Photo or PDF (20 MB or smaller)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic,application/pdf" /></label>',
         'Upload',
         async (data) => {
-          if (!data.get('file')?.size) throw new Error('Choose a photo or PDF.');
-          await deps.apiUpload(`/api/fleet/vehicles/${v.id}/documents`, data);
+          const type = data.get('docType');
+          if (type === 'mulkiya' || type === 'licence') {
+            data.delete('file');
+            sidesToSend(data);
+          } else {
+            data.delete('front');
+            data.delete('back');
+            if (!data.get('file')?.size) throw new Error('Choose a photo or PDF.');
+          }
+          if (type === 'licence') {
+            data.delete('docType');
+            await deps.apiUpload(`/api/fleet/drivers/${licence.driverId}/documents`, data);
+          } else await deps.apiUpload(`/api/fleet/vehicles/${v.id}/documents`, data);
           await openVehicle(v.id);
         },
       );
+      showFileNames();
+      const form = document.querySelector('.fl-modal');
+      const toggle = () => {
+        const sided = ['mulkiya', 'licence'].includes(form.elements.docType.value);
+        form.querySelectorAll('[data-fl-side]').forEach((el) => (el.hidden = !sided));
+        form.querySelector('[data-fl-single]').hidden = sided;
+      };
+      form.elements.docType.addEventListener('change', toggle);
+      toggle();
     }
 
     return { render };

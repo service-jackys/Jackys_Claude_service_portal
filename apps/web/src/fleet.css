@@ -499,3 +499,21 @@ body.fleet-driver :is(.phone-fab, .ch-bubble-btn, .ai-ask-root, #mnTab) {
 :root[data-theme='dark'] .fl .fl-kpi.fl-tone-amber .fl-num {
   color: #f2c566;
 }
+
+.fl-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+.fl-side b {
+  min-width: 38px;
+}
+.fl .fl-side .fl-link {
+  align-self: center;
+}
+.fl-modal [data-fl-side][hidden],
+.fl-modal [data-fl-single][hidden] {
+  display: none;
+}

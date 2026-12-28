@@ -5,18 +5,15 @@ import {
   fleetVehicleSchema,
 } from '../../../../packages/contracts/src/index.js';
 import { FLEET_FUEL_TYPES, FLEET_VEHICLE_TYPES } from '../../../../packages/contracts/src/index.js';
-import { FLEET_DOCUMENT_TYPES } from '../../../../packages/contracts/src/index.js';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
-  deleteFleetDocument,
   deleteFleetService,
-  findFleetDocument,
   findFleetService,
   findFleetVehicle,
-  insertFleetDocument,
   insertFleetService,
   insertFleetVehicle,
   listFleetDocuments,
+  listFleetSideDocuments,
   listFleetPlans,
   saveFleetPlan,
   setFleetOverrides,
@@ -30,17 +27,11 @@ import {
 } from '../../../../packages/db/src/fleet.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
-import { createSignedDownloadToken, verifySignedDownloadToken } from '../attachments/signed-url.js';
-import {
-  deleteAttachmentFile,
-  readAttachmentFile,
-  saveAttachmentFile,
-  validateAttachment,
-} from '../attachments/storage.js';
 import {
   expiryStatus,
   itemKeys,
   itemLabel,
+  licenceStatus,
   maintenanceRows,
   mergePlan,
   NO_NUMBER_NEEDED,
@@ -50,6 +41,7 @@ import {
 } from './rules.js';
 
 import { FleetError, idOf, type FleetUpload } from './common.js';
+import { createFleetDocumentService, withDocumentLink } from './documents.js';
 import { createDriverFineService, driverOn } from './drivers-fines.js';
 import { createCheckService, reportedProblems, withPhotoLink } from './checks.js';
 import { buildFleetWorkbook } from './export.js';
@@ -254,15 +246,22 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     try {
       const record = await requireVehicle(client, id);
       const services = await listFleetServices(client, record.id);
-      const documents = (await listFleetDocuments(client, record.id)).map(
-        ({ storageKey: _key, ...document }) => {
-          const { token, expiresAt } = createSignedDownloadToken(`fleet-${document.id}`);
-          return {
-            ...document,
-            url: `/api/fleet/files/${document.id}/download?token=${token}&expires=${expiresAt}`,
-          };
-        },
-      );
+      const documents = (await listFleetDocuments(client, record.id)).map(withDocumentLink);
+      const main = record.mainDriverId ? await findFleetDriver(client, record.mainDriverId) : null;
+      const licence = main
+        ? {
+            driverId: main.id,
+            name: main.name,
+            expiry: main.licenceExpiry,
+            status: licenceStatus(main.licenceExpiry, today()),
+            files: (
+              await listFleetSideDocuments(client, 'licence', {
+                vehicleId: null,
+                driverId: main.id,
+              })
+            ).map(withDocumentLink),
+          }
+        : null;
       const todayDriver =
         driverOn(await listFleetDriverChanges(client), record.id, today())?.driverName ?? null;
       const plans = await listFleetPlans(client);
@@ -281,6 +280,7 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
         vehicle: { ...record, ...summary(record, services, today(), plans), todayDriver },
         services,
         documents,
+        licence,
         checks: (await listFleetChecks(client))
           .filter((c) => c.vehicleId === record.id)
           .map(withPhotoLink),
@@ -435,68 +435,12 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     });
   }
 
-  async function addDocument(
-    auth: ApplicationAuth,
-    vehicleId: string,
-    docType: string,
-    file: FleetUpload | undefined,
-  ) {
-    const type = FLEET_DOCUMENT_TYPES.find((t) => t === docType);
-    if (!type) throw new FleetError('invalid', 'Choose the document type.');
-    if (!file) throw new FleetError('invalid', 'Choose a photo or PDF.');
-    try {
-      validateAttachment(file);
-    } catch (error) {
-      throw new FleetError('invalid', (error as Error).message);
-    }
-    return withTransaction(pool, async (client) => {
-      const record = await requireVehicle(client, vehicleId);
-      const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
-      const id = await insertFleetDocument(client, {
-        vehicleId: record.id,
-        docType: type,
-        fileName: file.originalname,
-        contentType: file.mimetype,
-        sizeBytes: file.size,
-        storageKey,
-        uploadedBy: auth.profileId,
-      });
-      await audit(client, auth, 'fleet.document.added', record.id, { documentId: id, type });
-      return { id };
-    });
-  }
-
-  async function removeDocument(auth: ApplicationAuth, id: string) {
-    const key = await withTransaction(pool, async (client) => {
-      const document = await findFleetDocument(client, idOf(id));
-      if (!document) throw new FleetError('not-found', 'Document not found.');
-      await deleteFleetDocument(client, document.id);
-      await audit(client, auth, 'fleet.document.removed', document.vehicleId, {
-        fileName: document.fileName,
-      });
-      return document.storageKey;
-    });
-    await deleteAttachmentFile(key);
-  }
-
-  async function downloadDocument(id: string, token: string, expires: string) {
-    if (!verifySignedDownloadToken(`fleet-${id}`, token, Number(expires)))
-      throw new FleetError('not-found', 'This link has expired. Open the vehicle again.');
-    const client = await pool.connect();
-    try {
-      const document = await findFleetDocument(client, idOf(id));
-      if (!document) throw new FleetError('not-found', 'Document not found.');
-      return { document, buffer: await readAttachmentFile(document.storageKey) };
-    } finally {
-      client.release();
-    }
-  }
-
   const exportWorkbook = async () => buildFleetWorkbook(pool, await overview());
 
   return {
     ...createDriverFineService(pool, today),
     ...createCheckService(pool, today),
+    ...createFleetDocumentService(pool),
     exportWorkbook,
     overview,
     vehicle,
@@ -507,9 +451,6 @@ export function createFleetService(pool: Pool, today: () => string = dubaiToday)
     addService,
     changeService,
     removeService,
-    addDocument,
-    removeDocument,
-    downloadDocument,
   };
 }
 export type FleetService = ReturnType<typeof createFleetService>;

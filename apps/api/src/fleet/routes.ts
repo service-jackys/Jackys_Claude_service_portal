@@ -4,7 +4,21 @@ import { ZodError } from 'zod';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import { MAX_ATTACHMENT_BYTES } from '../attachments/storage.js';
-import { FleetError, type FleetService } from './service.js';
+import { FleetError, type FleetService, type FleetUpload } from './service.js';
+
+const sides = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 2 },
+}).fields([
+  { name: 'file', maxCount: 1 },
+  { name: 'front', maxCount: 1 },
+  { name: 'back', maxCount: 1 },
+]);
+
+const sideFiles = (request: unknown) => {
+  const files = (request as { files?: Record<string, FleetUpload[]> }).files ?? {};
+  return { file: files.file?.[0], front: files.front?.[0], back: files.back?.[0] };
+};
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -165,16 +179,19 @@ export function createFleetHandlers(
     ],
     uploadDocument: [
       write,
-      upload.single('file'),
+      sides,
       wrap(async (auth, request, response) => {
-        const file = (
-          request as typeof request & { file?: Parameters<FleetService['addDocument']>[3] }
-        ).file;
+        const docType = String(request.body?.docType ?? '');
         response
           .status(201)
-          .json(
-            await service.addDocument(auth, id(request), String(request.body?.docType ?? ''), file),
-          );
+          .json(await service.addDocument(auth, id(request), docType, sideFiles(request)));
+      }),
+    ],
+    uploadLicence: [
+      write,
+      sides,
+      wrap(async (auth, request, response) => {
+        response.status(201).json(await service.addLicence(auth, id(request), sideFiles(request)));
       }),
     ],
     removeDocument: [

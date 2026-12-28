@@ -41,10 +41,13 @@ export type FleetServiceRecord = {
   enteredByName: string | null;
 };
 export type FleetServiceInput = Omit<FleetServiceRecord, 'id' | 'vehicleId' | 'enteredByName'>;
+export type FleetSide = 'front' | 'back';
 export type FleetDocument = {
   id: string;
-  vehicleId: string;
+  vehicleId: string | null;
+  driverId: string | null;
   docType: string;
+  side: FleetSide | null;
   fileName: string;
   contentType: string;
   sizeBytes: number;
@@ -65,7 +68,8 @@ const serviceSelect = `SELECT s.id, s.vehicle_id AS "vehicleId", ${day('s.servic
   s.km, s.items, s.work_done AS "workDone", s.garage, s.invoice_no AS "invoiceNo",
   s.cost::float8 AS cost, p.display_name AS "enteredByName"
   FROM fleet_services s LEFT JOIN profiles p ON p.id = s.entered_by`;
-const documentSelect = `SELECT d.id, d.vehicle_id AS "vehicleId", d.doc_type AS "docType",
+const documentSelect = `SELECT d.id, d.vehicle_id AS "vehicleId", d.driver_id AS "driverId",
+  d.doc_type AS "docType", d.side,
   d.file_name AS "fileName", d.content_type AS "contentType", d.size_bytes::int AS "sizeBytes",
   d.storage_key AS "storageKey", p.display_name AS "uploadedByName", d.uploaded_at AS "uploadedAt"
   FROM fleet_documents d LEFT JOIN profiles p ON p.id = d.uploaded_by`;
@@ -223,6 +227,29 @@ export async function listFleetDocuments(
   return result.rows;
 }
 
+/** The front and back files of one vehicle's Mulkiya or one driver's licence. */
+export async function listFleetSideDocuments(
+  client: PoolClient,
+  docType: string,
+  owner: { vehicleId: string | null; driverId: string | null },
+): Promise<FleetDocument[]> {
+  const column = owner.driverId ? 'd.driver_id' : 'd.vehicle_id';
+  const result = await client.query<FleetDocument>(
+    `${documentSelect} WHERE d.doc_type = $1 AND ${column} = $2 AND d.side IS NOT NULL
+     ORDER BY d.id DESC`,
+    [docType, owner.driverId ?? owner.vehicleId],
+  );
+  return result.rows;
+}
+
+/** Every driving licence file, newest first. */
+export async function listFleetLicences(client: PoolClient): Promise<FleetDocument[]> {
+  const result = await client.query<FleetDocument>(
+    `${documentSelect} WHERE d.doc_type = 'licence' ORDER BY d.id DESC`,
+  );
+  return result.rows;
+}
+
 export async function findFleetDocument(
   client: PoolClient,
   id: string,
@@ -237,8 +264,19 @@ export async function insertFleetDocument(
 ): Promise<string> {
   const result = await client.query<{ id: string }>(
     `INSERT INTO fleet_documents (vehicle_id, doc_type, file_name, content_type, size_bytes,
-       storage_key, uploaded_by) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [d.vehicleId, d.docType, d.fileName, d.contentType, d.sizeBytes, d.storageKey, d.uploadedBy],
+       storage_key, uploaded_by, driver_id, side)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [
+      d.vehicleId,
+      d.docType,
+      d.fileName,
+      d.contentType,
+      d.sizeBytes,
+      d.storageKey,
+      d.uploadedBy,
+      d.driverId,
+      d.side,
+    ],
   );
   return result.rows[0].id;
 }
