@@ -25,7 +25,11 @@ import {
   type FleetDriverChange,
 } from '../../../../packages/db/src/fleet-drivers.js';
 import { listFleetLogins } from '../../../../packages/db/src/fleet-checks.js';
-import { findFleetVehicle, listFleetVehicles } from '../../../../packages/db/src/fleet.js';
+import {
+  findFleetVehicle,
+  listFleetLicences,
+  listFleetVehicles,
+} from '../../../../packages/db/src/fleet.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { createSignedDownloadToken, verifySignedDownloadToken } from '../attachments/signed-url.js';
@@ -36,6 +40,7 @@ import {
   validateAttachment,
 } from '../attachments/storage.js';
 import { FleetError, idOf, type FleetUpload } from './common.js';
+import { withDocumentLink } from './documents.js';
 import { licenceStatus } from './rules.js';
 
 /** Who drives a vehicle on a day: a temporary change covering it, else the main driver. */
@@ -91,6 +96,7 @@ export function createDriverFineService(pool: Pool, today: () => string) {
     try {
       const now = today();
       const vehicles = await vehicleChoices(client);
+      const licences = await listFleetLicences(client);
       return {
         today: now,
         vehicles,
@@ -99,6 +105,7 @@ export function createDriverFineService(pool: Pool, today: () => string) {
         drivers: (await listFleetDrivers(client)).map((driver) => ({
           ...driver,
           status: licenceStatus(driver.licenceExpiry, now),
+          licence: licences.filter((d) => d.driverId === driver.id).map(withDocumentLink),
           vehicles: vehicles.filter((v) => v.active && v.mainDriverId === driver.id),
         })),
       };

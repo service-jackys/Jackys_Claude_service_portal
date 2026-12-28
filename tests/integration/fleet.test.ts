@@ -82,10 +82,12 @@ test(
       assert.equal((await service.vehicle(vehicleId)).services.length, 1);
       await assert.rejects(
         service.addDocument(auth, vehicleId, 'mulkiya', {
-          originalname: 'x.exe',
-          mimetype: 'application/x-msdownload',
-          size: 4,
-          buffer: Buffer.from('test'),
+          front: {
+            originalname: 'x.exe',
+            mimetype: 'application/x-msdownload',
+            size: 4,
+            buffer: Buffer.from('test'),
+          },
         }),
       );
       await assert.rejects(service.vehicle('not-a-number'), /Not found/);
