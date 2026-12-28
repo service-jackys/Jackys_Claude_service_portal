@@ -341,7 +341,14 @@
         'none',
         'Missing',
       );
-      if (licence) {
+      if (licence?.restricted) {
+        licenceBox = box(
+          `Driving licence · ${esc(licence.name)}`,
+          `<b>${licence.expiry ? `Expires ${fmt(licence.expiry)}` : 'Expiry not entered'}</b><div class="fl-mu">Copy: Restricted</div>`,
+          licence.status.level,
+          licence.status.level === 'green' ? 'Valid' : licence.status.label,
+        );
+      } else if (licence) {
         const state = sideState(licence.files);
         // An expired or nearly expired licence matters more than a missing side.
         const due = ['red', 'amber'].includes(licence.status.level);
@@ -404,7 +411,7 @@
       on('[data-fl-vehicle]', () => vehicleForm(v, data.drivers));
       on('[data-fl-service]', () => serviceForm(v, null, data.plan));
       on('[data-fl-intervals]', () => intervalForm(v, data.plan));
-      on('[data-fl-upload]', () => uploadForm(v, data.licence));
+      on('[data-fl-upload]', () => uploadForm(v, data.licence?.restricted ? null : data.licence));
       on('[data-fl-edit]', (el) =>
         serviceForm(
           v,
@@ -677,6 +684,7 @@
       }
       const { drivers, vehicles, changes, logins, today: now } = data;
       const licenceCopy = (d) => {
+        if (data.licenceRestricted) return '<span class="fl-mu">Restricted</span>';
         const front = side(d.licence, 'front');
         const back = side(d.licence, 'back');
         const link = (f, text) =>
@@ -734,11 +742,12 @@
         <div class="fl-card"><div class="fl-hd"><h4>Driver changes</h4></div>
           ${table(['Vehicle', 'Main driver', 'Driven by', 'From', 'To', 'Reason', 'Recorded by'], history, 'No driver changes recorded.')}</div></div>`;
 
-      each('[data-fl-newdriver]', () => driverForm(null, logins));
+      each('[data-fl-newdriver]', () => driverForm(null, logins, data.licenceRestricted));
       each('[data-fl-driver]', (el) =>
         driverForm(
           drivers.find((d) => d.id === el.dataset.flDriver),
           logins,
+          data.licenceRestricted,
         ),
       );
       each('[data-fl-licence]', (el) =>
@@ -772,7 +781,7 @@
       }
     }
 
-    function driverForm(d, logins) {
+    function driverForm(d, logins, restricted) {
       const x = d || { active: true };
       dialog(
         d ? 'Edit driver' : 'Add driver',
@@ -788,7 +797,11 @@
           ) +
           `<label class="fl-check fl-wide"><input type="checkbox" name="active"${x.active ? ' checked' : ''} /> Driver is working with us</label>` +
           (d
-            ? `<div class="fl-f fl-wide">Licence copy${sideLines(d.licence)}<button type="button" class="fl-link" data-fl-licence-change>Upload or replace</button></div>`
+            ? `<div class="fl-f fl-wide">Licence copy${
+                restricted
+                  ? '<span class="fl-mu">Restricted</span>'
+                  : `${sideLines(d.licence)}<button type="button" class="fl-link" data-fl-licence-change>Upload or replace</button>`
+              }</div>`
             : ''),
         'Save driver',
         async (values) => {
@@ -805,7 +818,7 @@
       );
       if (!d) return;
       const host = document.querySelector('.fl-modal').parentElement;
-      host.querySelector('[data-fl-licence-change]').addEventListener('click', () => {
+      host.querySelector('[data-fl-licence-change]')?.addEventListener('click', () => {
         host.remove();
         licenceForm(d);
       });

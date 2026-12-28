@@ -91,14 +91,15 @@ export function createDriverFineService(pool: Pool, today: () => string) {
       active: v.active,
     }));
 
-  async function drivers(withLogins = false) {
+  async function drivers(withLogins = false, licenceAccess = false) {
     const client = await pool.connect();
     try {
       const now = today();
       const vehicles = await vehicleChoices(client);
-      const licences = await listFleetLicences(client);
+      const licences = licenceAccess ? await listFleetLicences(client) : [];
       return {
         today: now,
+        licenceRestricted: !licenceAccess,
         vehicles,
         logins: withLogins ? await listFleetLogins(client) : [],
         changes: await listFleetDriverChanges(client),
