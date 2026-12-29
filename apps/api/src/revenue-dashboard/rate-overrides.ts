@@ -72,6 +72,14 @@ export function ratesOf(rules: PricingRules): RateSet {
   };
 }
 
+/**
+ * Saved rates on today's rate card (#455): discount tiers added or removed since the rates were locked
+ * take today's figure, so the screens send back as many tiers as the card has.
+ */
+export function fitRateSet(rules: PricingRules, set: RateSet | null): RateSet | null {
+  return set ? ratesOf(overlayRates(rules, set)) : null;
+}
+
 /** The rule set with the rates replaced. Anything that is not a rate is carried over untouched. */
 export function overlayRates(rules: PricingRules, set: RateSet): PricingRules {
   const master = (m: PricingRules['deliveryInstall'], s: RateSet['install']) => ({

@@ -8288,3 +8288,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: The dashboard asks for its banner data together instead of one request after another, and fetches the rate card once. Figures already loaded are kept for one minute, so going back to a tab shows them at once; any save or upload, or opening the dashboard again, reads fresh. Figures compared on every tab before and after: identical. No database, price or revenue change.
+
+## Modification #455 — Scenario test runs again after discount tiers change
+
+- Date: 29 Dec 2026
+- Status: Built, tested, awaiting merge
+- Scope: Rates locked before discount tiers were added or removed were refused with "The volume discount tiers have changed", even after a reload. The locked rates are now fitted to the current tiers: added tiers take today's figure. No database, price or revenue change.

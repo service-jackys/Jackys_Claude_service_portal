@@ -21,6 +21,7 @@ import {
   overlayRates,
   ratesFromMasters,
   ratesOf,
+  fitRateSet,
   reasonOf,
   singleChange,
   totalsOf,
@@ -2068,7 +2069,7 @@ export function createRevenueDashboardService(pool: Pool) {
       const batch = await findActiveBatch(client, 'revenue');
       if (!batch) return { batch: null, workbook: null, custom: null, active: false };
       const { inputs, base } = await loadRevenueInputs(client, batch.id);
-      const custom = parseRateSet(stored.payload);
+      const custom = fitRateSet(base, parseRateSet(stored.payload));
       const workbook = ratesOf(base);
       const dandi = (await pricing.get('dandi_pricing')).payload as DandiPricingInput;
       const masters = ratesFromMasters(dandi, base);
@@ -2187,7 +2188,7 @@ export function createRevenueDashboardService(pool: Pool) {
     if (!batch)
       throw new RevenueDashboardServiceError('no-upload', 'Upload the master workbook first.');
     const { inputs, base } = await loadRevenueInputs(client, batch.id);
-    const custom = parseRateSet((await getRateOverrides(client)).payload);
+    const custom = fitRateSet(base, parseRateSet((await getRateOverrides(client)).payload));
     return { batch, inputs, base, custom };
   }
 
