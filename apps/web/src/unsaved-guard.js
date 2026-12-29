@@ -1,8 +1,7 @@
-// Modification #444: opening a page from the sidebar shows it fresh and at the top, and
-// leaving a screen with typing that is not saved asks first. The pop-up and its buttons
+// Modifications #444 and #446: opening a page from the sidebar shows it fresh and at the
+// top without reloading the portal, and leaving a screen with typing that is not saved asks first. The pop-up and its buttons
 // are the portal's existing ones, so nothing new is styled here.
 (() => {
-  const RESUME_KEY = 'jackys-service-portal:openPage';
   const FIELDS = 'input, select, textarea';
   // Calls that only calculate, look up or belong to chat and notes. Anything else that
   // changes data and succeeds counts as "saved".
@@ -27,21 +26,8 @@
   ];
   const TAB_SELECTOR = TABS.map((name) => `[${name}]`).join(',') + ',.group-tabs button';
 
-  const resume = readResume();
   let originals = new WeakMap();
   const touched = new Map(); // field -> the form or screen it sits in
-  const visited = new Set();
-  let reloading = false;
-
-  function readResume() {
-    try {
-      const value = JSON.parse(sessionStorage.getItem(RESUME_KEY));
-      sessionStorage.removeItem(RESUME_KEY);
-      return value;
-    } catch {
-      return null;
-    }
-  }
 
   // ---- What counts as unsaved typing ----
   const valueOf = (field) => {
@@ -130,7 +116,7 @@
   };
 
   window.addEventListener('beforeunload', (event) => {
-    if (reloading || !isDirty()) return;
+    if (!isDirty()) return;
     event.preventDefault();
     event.returnValue = '';
   });
@@ -155,17 +141,11 @@
 
   const toTop = () => setTimeout(() => window.scrollTo({ top: 0 }), 60);
 
-  // A full reload is what guarantees every list, open record and box starts clean.
-  function openFresh(target) {
-    reloading = true;
+  // Clears what the screens remember; the normal sidebar action then draws and loads the page.
+  function openFresh() {
     forget();
-    try {
-      sessionStorage.setItem(RESUME_KEY, JSON.stringify(target));
-    } catch {
-      /* without storage the portal opens on its usual first page */
-    }
-    window.scrollTo({ top: 0 });
-    window.location.reload();
+    window.jdFreshScreens?.();
+    toTop();
   }
 
   function ask(onContinue) {
@@ -191,15 +171,6 @@
     dialog.querySelector('.ls-foot [data-stay]').focus();
   }
 
-  function tabTarget(tab) {
-    const name = TABS.find((attribute) => tab.hasAttribute(attribute));
-    return {
-      nav: currentNav()?.id,
-      tab: name ? `[${name}="${tab.getAttribute(name)}"]` : null,
-      groupTab: name ? null : tab.textContent,
-    };
-  }
-
   // Only real clicks by the user are handled; the portal's own shortcuts pass straight through.
   document.addEventListener(
     'click',
@@ -213,59 +184,35 @@
         (tab.getAttribute('aria-selected') === 'true' || tab.classList.contains('button-primary'))
       )
         return;
-      const stop = () => {
+      if (isDirty()) {
         event.preventDefault();
         event.stopImmediatePropagation();
-      };
-      if (isDirty()) {
-        stop();
-        const target = nav ? { nav: nav.id } : tabTarget(tab);
-        ask(() => openFresh(target));
-      } else if (nav && (nav === currentNav() || visited.has(nav.id))) {
-        stop();
-        openFresh({ nav: nav.id });
+        const target = nav || tab;
+        ask(() => {
+          // A tab on a sidebar page: open the page again first, then the tab that was wanted.
+          const page = nav ? null : currentNav();
+          openFresh();
+          page?.click();
+          target.isConnected ? target.click() : findAgain(target)?.click();
+        });
+      } else if (nav) {
+        openFresh();
       } else {
-        forget();
         toTop();
       }
     },
     true,
   );
 
-  // Every page shown since the last load may still hold an open record.
-  new MutationObserver((changes) => {
-    changes.forEach(({ target }) => {
-      const current = target.getAttribute?.('aria-current');
-      if (current && current !== 'false' && target.id?.endsWith('Nav')) visited.add(target.id);
-    });
-  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
-
-  // ---- Coming back after a fresh load ----
-  if (resume?.nav) {
-    // The browser would otherwise return to where the page was scrolled before the reload.
-    window.history.scrollRestoration = 'manual';
-    const hide = document.createElement('style');
-    hide.textContent = '#staff-workspace{visibility:hidden}';
-    document.head.appendChild(hide);
-    const started = Date.now();
-    const timer = setInterval(() => {
-      const nav = document.getElementById(resume.nav);
-      // Signed in again and the usual first page already drawn.
-      const ready = nav && document.body.classList.contains('is-authenticated');
-      if (!ready && Date.now() - started < 8000) return;
-      clearInterval(timer);
-      if (ready) {
-        nav.click();
-        const tab = resume.tab
-          ? [...document.querySelectorAll(resume.tab)].find(isShown)
-          : [...document.querySelectorAll('.group-tabs button')].find(
-              (button) => isShown(button) && button.textContent === resume.groupTab,
-            );
-        tab?.click();
-        // Lists that arrive a moment later must not leave the screen half way down.
-        [0, 300, 900].forEach((wait) => setTimeout(() => window.scrollTo({ top: 0 }), wait));
-      }
-      hide.remove();
-    }, 60);
+  // Some tab strips are drawn again with their page, so the same tab is looked up.
+  function findAgain(tab) {
+    const name = TABS.find((attribute) => tab.hasAttribute(attribute));
+    return [...document.querySelectorAll(TAB_SELECTOR)].find(
+      (other) =>
+        isShown(other) &&
+        (name
+          ? other.getAttribute(name) === tab.getAttribute(name)
+          : other.textContent === tab.textContent),
+    );
   }
 })();

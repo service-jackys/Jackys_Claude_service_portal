@@ -42395,6 +42395,102 @@ ${bodyHtml}
   $('#discussComplaintButton')?.addEventListener('click', () =>
     discussRecord('complaint', currentComplaintId),
   );
+  // ---- Fresh screens without a page reload (modification #446) ------------------------------
+  // Screens built by a render function start clean every time they are opened. The older screens
+  // live in the page itself and remember open records, typing and filters, so these are cleared
+  // here when a page is opened from the sidebar. unsaved-guard.js calls this.
+  const OWN_STATE_PAGES = {
+    tasks: () => (tasksUi = null),
+    fleet: () => (fleetUi = null),
+    'leave-planner': () => (leaveUi = null),
+    'petty-cash': () => (pettyCashUi = null),
+  };
+  const pristinePages = new Map(
+    Object.keys(OWN_STATE_PAGES).map((key) => [
+      key,
+      document.querySelector(`[data-calc-root="${key}"]`)?.cloneNode(true),
+    ]),
+  );
+
+  window.jdFreshScreens = () => {
+    // Tasks, Fleet, Leave planner and Petty cash keep their own view and month.
+    Object.entries(OWN_STATE_PAGES).forEach(([key, drop]) => {
+      const root = document.querySelector(`[data-calc-root="${key}"]`);
+      const pristine = pristinePages.get(key);
+      if (!root || !pristine || !root.childElementCount) return;
+      root.replaceWith(pristine.cloneNode(true));
+      drop();
+    });
+
+    // Open records and half-made new ones.
+    resetAppointmentWorkspace();
+    resetJobCardWorkspace();
+    resetQuotationWorkspace();
+    resetInspectionWorkspace();
+    resetWarrantyApprovalWorkspace();
+    resetDashboardWorkspace();
+    ['complaintDetail', 'jobCardCreatePanel'].forEach((id) => ($('#' + id).hidden = true));
+    currentComplaintId = null;
+    activeActionTabId = null;
+    activeActionTabComplaintId = null;
+
+    // Forms.
+    $$('#staff-workspace [id$="Workspace"] form').forEach((form) => {
+      if (form.closest('[data-calc-root]')) return;
+      form.reset();
+      clearErrors(form);
+    });
+    resetScheduleForm();
+    resetWarrantyApprovalForm();
+    resetTechnicianForm();
+    resetTeamAccountForm();
+    resetNewComplaintForm();
+    wfReopen('new-request');
+    resetQuotationJobFirst();
+    quotationState.qtc = { units: [], charges: [], vat: true };
+    $('#qtcDate').value = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+    syncErpStatusLook('qtc');
+    renderQuotationEditor('qtc');
+    ['Products', 'FaultyParts'].forEach((table) => {
+      lineItemsState[`iqc${table}`] = [];
+      renderLineItemsTable(`iqc${table}`, `iqc${table}Body`, () => {}, table === 'Products');
+    });
+
+    // Searches, filters and the calendar.
+    [
+      'complaintSearch',
+      'jobCardSearch',
+      'jobCardStatusFilter',
+      'jobCardTatFilter',
+      'quotationSearch',
+      'quotationMonthFilter',
+      'quotationErpFilter',
+      'inspectionSearch',
+      'warrantyApprovalSearch',
+      'warrantyApprovalStatusFilter',
+      'appointmentStatusFilter',
+      'appointmentFrom',
+      'appointmentTo',
+    ].forEach((id) => {
+      const field = document.getElementById(id);
+      if (field) field.value = '';
+    });
+    resetAppointmentSideFilters();
+    clearJobCardSelection();
+    calendarCursor = new Date();
+    calendarView = 'month';
+    appointmentAllDates = false;
+    dashHoldFilter = '';
+    dashHoldShowAll = false;
+    Object.assign(boardFilter, { q: '', tech: '', type: '', tat: '' });
+    $('#dashBoardSearch').value = '';
+    mastersTab = 'stock';
+    rolesPageSelected = '';
+    setMessage('#workspaceMessage', '');
+    // A calculator can switch the "All prices" note off; a fresh page shows it as the portal does.
+    $('#pricingCurrencyNote').style.display = '';
+  };
+
   $('#walkInNav')?.addEventListener('click', () => setWorkspaceMode('walk-in'));
   initItemPickers();
   $('#dailyListNav')?.addEventListener('click', () => setWorkspaceMode('daily-list'));

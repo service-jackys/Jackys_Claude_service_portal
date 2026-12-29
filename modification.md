@@ -8240,3 +8240,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: built and checked, awaiting review
 - Scope: When already signed in, the public page and sign-in form stay hidden while the session is checked, after a sidebar reload or a browser refresh. Sign-in itself is unchanged. No database, price or revenue change.
+
+## Modification #446 — Sidebar opens a fresh page without reloading the portal
+
+- Date: 2026-12-29
+- Status: Built, tested, awaiting merge
+- Scope: Clicking a sidebar item (same page or another) no longer reloads the portal, so there is no blink. Screens built on opening already start clean; `window.jdFreshScreens` in app.js now clears what the older screens remember (open records, half-made new ones, forms, searches, filters, calendar) and restarts Tasks, Fleet, Leave planner and Petty cash. The unsaved-work warning from #444 is unchanged. Saved view preferences (for example Tasks list or timeline, petty cash cards or table) are kept, as before. All sidebar screens are covered, so no second stage is needed. No database change.

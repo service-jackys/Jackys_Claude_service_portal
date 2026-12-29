@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 446,
+    "title": "Sidebar opens a fresh page without reloading the portal",
+    "area": "Portal look & feel",
+    "date": "2026-12-29",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 445,
     "title": "No sign-in page flash while the portal reloads",
     "area": "General",
