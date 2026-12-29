@@ -8234,3 +8234,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: built and checked, awaiting review
 - Scope: Whole portal. Clicking a sidebar page already visited reloads it fresh, at the top. Leaving a page or tab with typing that is not saved asks first (Stay on this page / Clear and continue), using the existing pop-up and buttons. Search boxes and list filters do not count. Closing or refreshing the browser with unsaved typing shows the browser's own warning. No database, price or revenue change.
+
+## Modification #445 — No sign-in page flash while the portal reloads
+
+- Date: 29 Dec 2026
+- Status: built and checked, awaiting review
+- Scope: When already signed in, the public page and sign-in form stay hidden while the session is checked, after a sidebar reload or a browser refresh. Sign-in itself is unchanged. No database, price or revenue change.

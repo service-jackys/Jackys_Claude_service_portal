@@ -19,6 +19,11 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600&display=swap"
       rel="stylesheet"
     />
+    <style>
+      html.jd-resuming body > * {
+        visibility: hidden !important;
+      }
+    </style>
     <script>
       /* Applies the saved theme/palette before first paint, so the page never
          flashes the default light/navy look and then jumps to the user's
@@ -28,6 +33,15 @@
         try {
           var theme = localStorage.getItem('jackys-service-portal:theme');
           var palette = localStorage.getItem('jackys-service-portal:palette');
+          // Signed in already: keep the public page and sign-in form from showing for a
+          // moment while the session is checked (Modification #445).
+          if (sessionStorage.getItem('jackys-service-portal:authToken')) {
+            var root = document.documentElement;
+            root.classList.add('jd-resuming');
+            setTimeout(function () {
+              root.classList.remove('jd-resuming');
+            }, 8000);
+          }
           if (theme === 'dark' || theme === 'light') {
             document.documentElement.setAttribute('data-theme', theme);
           }
