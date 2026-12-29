@@ -37678,10 +37678,75 @@ ${bodyHtml}
       return parts.length ? parts.join(' / ') : 'All periods';
     }
 
+    // #456: the highlight behind the open tab, which slides to the next one.
+    function placePill() {
+      const list = tabsEl.querySelector('.rd-subtabs');
+      const on = list?.querySelector('.active');
+      const pill = list?.querySelector('.rd-pill');
+      if (!pill || !on || !on.offsetWidth) return;
+      pill.style.width = on.offsetWidth + 'px';
+      pill.style.height = on.offsetHeight + 'px';
+      pill.style.transform = 'translate(' + on.offsetLeft + 'px,' + on.offsetTop + 'px)';
+      list.classList.add('rd-has-pill');
+    }
+    function markTab() {
+      tabsEl.querySelectorAll('[data-rd-tab]').forEach((button) => {
+        button.classList.toggle('active', button.dataset.rdTab === tab);
+      });
+      placePill();
+    }
+    if (window.ResizeObserver) new ResizeObserver(placePill).observe(tabsEl);
+
+    // #456: a still copy of the old tab stays on screen, faded, until the new one is ready.
+    let switching = 0;
+    async function switchTab() {
+      const mine = ++switching;
+      markTab();
+      let ghost = root.querySelector('.rd-ghost');
+      if (!ghost) {
+        ghost = document.createElement('div');
+        ghost.className = 'rd-ghost';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.inert = true;
+        [barEl, body].forEach((part) => {
+          const copy = part.cloneNode(true);
+          const charts = part.querySelectorAll('canvas');
+          copy.querySelectorAll('canvas').forEach((canvas, i) => {
+            if (charts[i].width && charts[i].height)
+              canvas.getContext('2d').drawImage(charts[i], 0, 0);
+          });
+          copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+          [copy, ...copy.querySelectorAll('*')].forEach((el) => {
+            [...el.attributes]
+              .filter((a) => a.name.startsWith('data-'))
+              .forEach((a) => el.removeAttribute(a.name));
+          });
+          ghost.appendChild(copy);
+        });
+        tabsEl.after(ghost);
+      }
+      // #453: a short tab must not pull the page up.
+      body.style.minHeight = window.innerHeight + 'px';
+      root.classList.add('rd-switching', 'rd-switched');
+      // Never leave the old tab up if a request hangs.
+      const done = () => {
+        if (mine !== switching || !root.classList.contains('rd-switching')) return;
+        ghost.remove();
+        root.classList.remove('rd-switching');
+        [barEl, body].forEach((part) => {
+          part.classList.remove('rd-enter');
+          void part.offsetWidth;
+          part.classList.add('rd-enter');
+        });
+      };
+      const limit = setTimeout(done, 6000);
+      await draw();
+      clearTimeout(limit);
+      done();
+    }
+
     function drawTabs() {
-      tabsEl.innerHTML =
-        '<div class="rd-subtabs" role="tablist">' +
-        [
+      const wanted = [
           ['overview', 'Overview'],
           ['explorer', 'Explorer'],
           ['reports', 'Reports'],
@@ -37689,8 +37754,12 @@ ${bodyHtml}
           ['rates', 'Rate card'],
           ['scenario', 'Scenario test'],
           ['transport', 'Transport rules'],
-        ]
-          .filter(([id]) => shownTabs.includes(id))
+        ].filter(([id]) => shownTabs.includes(id));
+      // Kept as they are when already drawn, so the highlight can slide.
+      if (tabsEl.querySelectorAll('[data-rd-tab]').length === wanted.length) return markTab();
+      tabsEl.innerHTML =
+        '<div class="rd-subtabs" role="tablist"><span class="rd-pill" aria-hidden="true"></span>' +
+        wanted
           .map(
             ([id, name]) =>
               '<button type="button" role="tab" class="rd-subtab-btn' +
@@ -37703,13 +37772,12 @@ ${bodyHtml}
           )
           .join('') +
         '</div>';
+      placePill();
       tabsEl.querySelectorAll('[data-rd-tab]').forEach((button) => {
         button.addEventListener('click', () => {
+          if (tab === button.dataset.rdTab) return draw();
           tab = button.dataset.rdTab;
-          // #453: keep the page its height while the tab loads, so it does not jump or blink.
-          const area = root.querySelector('[data-rd-body]');
-          area.style.minHeight = window.innerHeight + 'px';
-          draw();
+          switchTab();
         });
       });
     }
@@ -41266,18 +41334,19 @@ ${bodyHtml}
         early.forEach((path) => apiRequest('/api/revenue-dashboard/' + path).catch(() => {}));
         const sum = await rdApi('summary', F);
         rdLogActivity('viewed', tab, periodLabel());
-        top.innerHTML = '';
+        // #456: built aside and swapped in one go, so the banner does not jump.
+        const head = document.createElement('div');
         const banner = document.createElement('div');
         banner.innerHTML = rdSourceBanner(sum.batch, 'revenue');
-        top.appendChild(banner);
-        rdUploadCard(top, 'revenue', () => renderRevenueDashboard(root));
+        head.appendChild(banner);
+        rdUploadCard(head, 'revenue', () => renderRevenueDashboard(root));
         try {
           const st = await apiRequest('/api/revenue-dashboard/rate-card/status');
           const live = rdCustomRatesPill(st, () => {
             tab = 'rates';
             draw();
           });
-          if (live && tab !== 'rates') rdPillRow(top).appendChild(live);
+          if (live && tab !== 'rates') rdPillRow(head).appendChild(live);
         } catch {
           /* the banner must never stop the dashboard */
         }
@@ -41285,7 +41354,7 @@ ${bodyHtml}
           try {
             const rc = await apiRequest('/api/revenue-dashboard/rate-card');
             const pill = rdWorkbookPill(rc && rc.figures);
-            if (pill) rdPillRow(top).appendChild(pill);
+            if (pill) rdPillRow(head).appendChild(pill);
           } catch {
             /* the pill is for reference only */
           }
@@ -41293,7 +41362,7 @@ ${bodyHtml}
         if (tab !== 'transport') {
           try {
             await rdTransportStrip(
-              top,
+              head,
               F,
               () => {
                 tab = 'transport';
@@ -41305,6 +41374,7 @@ ${bodyHtml}
             rdTransportInfo = null; // the transport rules notice must never stop the dashboard
           }
         }
+        top.replaceChildren(...head.childNodes);
         if (!allowedTabs.length) {
           tabsEl.innerHTML = '';
           barEl.innerHTML = '';

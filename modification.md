@@ -8294,3 +8294,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: Rates locked before discount tiers were added or removed were refused with "The volume discount tiers have changed", even after a reload. The locked rates are now fitted to the current tiers: added tiers take today's figure. No database, price or revenue change.
+
+## Modification #456 — Smooth change of tab on the Service Revenue Dashboard
+
+- Date: 29 Dec 2026
+- Status: Built, tested, awaiting merge
+- Scope: The tab highlight slides to the clicked tab. The old content stays, faded, until the new tab is ready, then the new one eases in. The banner is swapped in one go. No movement when animation is switched off on the computer. Figures compared before and after: identical. No database, price or revenue change.
