@@ -15,11 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 454,
+    "title": "Service Revenue Dashboard tabs load faster",
+    "area": "Revenue",
+    "date": "2026-12-29",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 453,
     "title": "Dashboard tabs stay still while they load",
     "area": "Portal look & feel",
     "date": "2026-12-29",
-    "approxDate": true,
+    "approxDate": false,
     "status": null,
     "summary": "",
     "changes": [],
