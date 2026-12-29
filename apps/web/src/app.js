@@ -1652,11 +1652,12 @@
   const navTrail = [];
   const pageMemo = {};
   let returningFromLink = false;
-  const lastClick = { content: false, at: 0 };
+  const lastClick = { content: false, tab: false, at: 0 };
   document.addEventListener(
     'click',
     (event) => {
       lastClick.content = !!(event.target.closest && event.target.closest('.dashboard-content'));
+      lastClick.tab = !!(event.target.closest && event.target.closest('.group-tabs'));
       lastClick.at = Date.now();
     },
     true,
@@ -1742,7 +1743,8 @@
     syncSchedulesTabs(mode);
     drawReturnBar();
     // A link far down a long table opens the next page at its top, where the way back is.
-    if (drillIn && mode !== from) window.scrollTo({ top: 0 });
+    // A section tab is not such a link: the page stays where it is (#451).
+    if (drillIn && mode !== from && !lastClick.tab) window.scrollTo({ top: 0 });
   }
 
   // Schedules (modification #273): Appointments, New request and Daily schedule
@@ -37661,6 +37663,11 @@ ${bodyHtml}
         button.addEventListener('click', () => {
           tab = button.dataset.rdTab;
           draw();
+          // #451: show the chosen tab from its own content, with the tab row at the top.
+          // The top bar stays on screen, so leave room for it above the tabs.
+          const topBar = document.querySelector('nav.nav');
+          tabsEl.style.scrollMarginTop = (topBar ? topBar.offsetHeight : 0) + 8 + 'px';
+          tabsEl.scrollIntoView({ block: 'start' });
         });
       });
     }

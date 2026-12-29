@@ -1,5 +1,5 @@
 // Modifications #444 and #446: opening a page from the sidebar shows it fresh and at the
-// top without reloading the portal, and leaving a screen with typing that is not saved asks first. The pop-up and its buttons
+// top without reloading the portal (a tab click stays where it is, #451), and leaving a screen with typing that is not saved asks first. The pop-up and its buttons
 // are the portal's existing ones, so nothing new is styled here.
 (() => {
   const FIELDS = 'input, select, textarea';
@@ -145,7 +145,6 @@
   function openFresh() {
     forget();
     window.jdFreshScreens?.();
-    toTop();
   }
 
   function ask(onContinue) {
@@ -192,12 +191,12 @@
           // A tab on a sidebar page: open the page again first, then the tab that was wanted.
           const page = nav ? null : currentNav();
           openFresh();
+          if (nav) toTop();
           page?.click();
           target.isConnected ? target.click() : findAgain(target)?.click();
         });
       } else if (nav) {
         openFresh();
-      } else {
         toTop();
       }
     },
