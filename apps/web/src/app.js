@@ -737,6 +737,8 @@
       authToken = null;
       clearStoredToken();
       $('#staff-access').hidden = false;
+    } finally {
+      document.documentElement.classList.remove('jd-resuming');
     }
   }
 
