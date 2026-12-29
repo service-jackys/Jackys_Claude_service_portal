@@ -10,6 +10,7 @@ import { rulesOfBatch } from '../../apps/api/src/revenue-dashboard/logic-summary
 import {
   computeRevenue,
   diffRates,
+  fitRateSet,
   mastersFromRates,
   overlayRates,
   ratesFromMasters,
@@ -279,4 +280,15 @@ test('installation-only tiers: the baseline is the tier the workbook applied, so
     assert.equal(expected.discountRate, 0.27);
     assert.equal(out.get(l.id), Math.round(expected.labour * 100) / 100);
   }
+});
+
+test('rates locked before the discount tiers changed are fitted to the card as it is now (#455)', () => {
+  const locked = ratesOf(base);
+  locked.install.discounts.pop();
+  locked.install.discounts[1] = 0.11;
+  const fitted = fitRateSet(base, locked)!;
+  assert.equal(fitted.install.discounts.length, base.install.discounts.length);
+  assert.equal(fitted.install.discounts[1], 0.11);
+  assert.equal(fitted.install.discounts.at(-1), base.install.discounts.at(-1)!.discount);
+  assert.equal(fitRateSet(base, null), null);
 });
