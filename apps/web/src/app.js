@@ -37662,13 +37662,10 @@ ${bodyHtml}
       tabsEl.querySelectorAll('[data-rd-tab]').forEach((button) => {
         button.addEventListener('click', () => {
           tab = button.dataset.rdTab;
+          // #453: keep the page its height while the tab loads, so it does not jump or blink.
+          const area = root.querySelector('[data-rd-body]');
+          area.style.minHeight = window.innerHeight + 'px';
           draw();
-          // #451: show the chosen tab from its own content, with the tab row at the top.
-          // The top bar stays on screen, so leave room for it above the tabs.
-          const topBar = document.querySelector('nav.nav');
-          tabsEl.style.scrollMarginTop = (topBar ? topBar.offsetHeight : 0) + 8 + 'px';
-          // Instant: the page's smooth scrolling made every click glide and feel slow (#452).
-          tabsEl.scrollIntoView({ block: 'start', behavior: 'instant' });
         });
       });
     }

@@ -8276,3 +8276,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: Since #451 each Service Revenue Dashboard tab click scrolled to the content with an animation, which felt like lag. The page now moves at once, as does the return to the top after a sidebar click. No database, price or revenue change.
+
+## Modification #453 — Dashboard tabs stay still while they load
+
+- Date: 29 Dec 2026
+- Status: Built, tested, awaiting merge
+- Scope: The automatic scroll on a Service Revenue Dashboard tab click (#451, #452) is removed, as it looked like a page refresh. The tab area keeps its height while a tab loads, so the page does not jump. No database, price or revenue change.
