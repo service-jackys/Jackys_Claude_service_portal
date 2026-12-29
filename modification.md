@@ -8282,3 +8282,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: The automatic scroll on a Service Revenue Dashboard tab click (#451, #452) is removed, as it looked like a page refresh. The tab area keeps its height while a tab loads, so the page does not jump. No database, price or revenue change.
+
+## Modification #454 — Service Revenue Dashboard tabs load faster
+
+- Date: 29 Dec 2026
+- Status: Built, tested, awaiting merge
+- Scope: The dashboard asks for its banner data together instead of one request after another, and fetches the rate card once. Figures already loaded are kept for one minute, so going back to a tab shows them at once; any save or upload, or opening the dashboard again, reads fresh. Figures compared on every tab before and after: identical. No database, price or revenue change.

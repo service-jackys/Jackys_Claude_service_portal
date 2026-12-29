@@ -433,7 +433,40 @@
     );
   }
 
+  // #454: Service Revenue Dashboard reads are kept for one minute, so going back to a tab does not
+  // fetch and recalculate the same figures again. Any save or upload empties the store.
+  const RD_KEEP_MS = 60 * 1000;
+  const rdStore = new Map();
+  const rdKeepable = (url) => url.startsWith('/api/revenue-dashboard/') && !url.includes('/export');
+  const rdChangesData = (url) =>
+    !url.startsWith('/api/revenue-dashboard/activity') &&
+    !url.startsWith('/api/revenue-dashboard/scenario/run');
+
   async function apiRequest(url, options = {}) {
+    const method = String(options.method || 'GET').toUpperCase();
+    if (method !== 'GET') {
+      if (!rdChangesData(url)) return apiSend(url, options);
+      // Emptied before and after: a read made while saving must not be kept.
+      rdStore.clear();
+      try {
+        return await apiSend(url, options);
+      } finally {
+        rdStore.clear();
+      }
+    }
+    if (!rdKeepable(url) || Object.keys(options).length) return apiSend(url, options);
+    const key = authToken + ' ' + url;
+    let kept = rdStore.get(key);
+    if (!kept || Date.now() - kept.at > RD_KEEP_MS) {
+      kept = { at: Date.now(), reply: apiSend(url, options) };
+      rdStore.set(key, kept);
+      kept.reply.catch(() => rdStore.get(key) === kept && rdStore.delete(key));
+    }
+    // A copy each time: a screen may change what it is given.
+    return structuredClone(await kept.reply);
+  }
+
+  async function apiSend(url, options = {}) {
     const headers = new Headers(options.headers || {});
     if (options.body && !headers.has('content-type'))
       headers.set('content-type', 'application/json');
@@ -478,6 +511,16 @@
   // body is present; a FormData body needs the browser to set its own
   // multipart boundary in that header instead.
   async function apiUploadRequest(url, formData) {
+    // #454: emptied before and after, like any other save.
+    rdStore.clear();
+    try {
+      return await apiSendUpload(url, formData);
+    } finally {
+      rdStore.clear();
+    }
+  }
+
+  async function apiSendUpload(url, formData) {
     const headers = new Headers();
     if (authToken) headers.set('authorization', 'Bearer ' + authToken);
     const response = await fetch(url, { method: 'POST', headers, body: formData });
@@ -37584,6 +37627,7 @@ ${bodyHtml}
   }
 
   async function renderRevenueDashboard(root) {
+    rdStore.clear(); // opening the page always reads fresh figures
     rdDestroyCharts(root);
     const F = {
       year: '',
@@ -41215,6 +41259,11 @@ ${bodyHtml}
       try {
         rdDestroyCharts(body);
         reportBody = null;
+        // #454: ask for what the banner needs together, not one after another.
+        const month = F.year && F.month ? Number(F.year) * 100 + Number(F.month) : '';
+        const early = ['rate-card/status', 'transport-rules' + (month ? '?month=' + month : '')];
+        if (tab === 'logic' || tab === 'rates') early.push('rate-card');
+        early.forEach((path) => apiRequest('/api/revenue-dashboard/' + path).catch(() => {}));
         const sum = await rdApi('summary', F);
         rdLogActivity('viewed', tab, periodLabel());
         top.innerHTML = '';
