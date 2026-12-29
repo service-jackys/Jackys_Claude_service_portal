@@ -8264,3 +8264,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: Built
 - Scope: Bug reported by Vysakh: customer care could book a visit for yesterday. A visit date must now be today (Dubai date) or later when booking or moving a visit: New request (and its extra items), booking from a complaint, rescheduling, and publishing the daily schedule. The date box greys out earlier days and shows "Appointment date cannot be earlier than today."; the server refuses it too. Only Administrators, or a role given the new permission "Schedules: book or move a visit to a past date" (appointments.backdate, migration 140), can use a past date. Existing past visits can still be updated and closed. Delivery & Installation dates still accept the past, as agreed; job card and inspection dates are unchanged.
+
+## Modification #450 — Server backup scripts
+
+- Date: 29 Dec 2026
+- Status: Built
+- Scope: IT asked for our own backups rather than relying on server snapshots. New folder deploy/windows: nightly database and uploaded-files backup (setup-backup.ps1, backup.ps1) and a restore test (restore-test.ps1). Uses a read-only database login. No change to the portal itself.
