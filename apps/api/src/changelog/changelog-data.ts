@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 444,
+    "title": "Fresh page from the sidebar, and a warning before unsaved typing is lost",
+    "area": "Portal look & feel",
+    "date": "2026-12-25",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 443,
     "title": "Fleet: permission for driving licence copies",
     "area": "Permissions",

@@ -8228,3 +8228,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 28 Dec 2026
 - Status: built and checked, awaiting review
 - Scope: Fleet module. New permission "Fleet: see and manage driving licence copies", given to Admin; other roles can be ticked in Roles & permissions. Without it the licence copy shows Restricted and the server refuses upload and delete; licence number and expiry stay visible. Migration 139. No price or revenue change.
+
+## Modification #444 — Fresh page from the sidebar, and a warning before unsaved typing is lost
+
+- Date: 29 Dec 2026
+- Status: built and checked, awaiting review
+- Scope: Whole portal. Clicking a sidebar page already visited reloads it fresh, at the top. Leaving a page or tab with typing that is not saved asks first (Stay on this page / Clear and continue), using the existing pop-up and buttons. Search boxes and list filters do not count. Closing or refreshing the browser with unsaved typing shows the browser's own warning. No database, price or revenue change.
