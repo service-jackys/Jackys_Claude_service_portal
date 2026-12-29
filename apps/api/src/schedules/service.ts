@@ -29,6 +29,7 @@ import {
   updateDraftStatus,
 } from '../../../../packages/db/src/schedules.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
+import { isPastBookingDate, PAST_DATE_MESSAGE } from '../appointments/booking-date.js';
 
 export class ScheduleServiceError extends Error {
   constructor(
@@ -38,7 +39,8 @@ export class ScheduleServiceError extends Error {
       | 'complaint-not-schedulable'
       | 'technician-unavailable'
       | 'technician-conflict'
-      | 'active-appointment-conflict',
+      | 'active-appointment-conflict'
+      | 'past-date',
     message: string,
   ) {
     super(message);
@@ -156,7 +158,12 @@ export function createScheduleService(pool: Pool) {
     });
   }
 
-  async function promote(id: string, profileId: string, requestId: string = randomUUID()) {
+  async function promote(
+    id: string,
+    profileId: string,
+    requestId: string = randomUUID(),
+    allowPast = false,
+  ) {
     return withTransaction(pool, async (client) => {
       const draft = await findDraftById(client, id, true);
       if (!draft) throw new ScheduleServiceError('not-found', 'The draft schedule was not found.');
@@ -187,6 +194,8 @@ export function createScheduleService(pool: Pool) {
         'technicians',
         items.flatMap((item) => (item.technicianId ? [item.technicianId] : [])),
       );
+      if (!allowPast && items.some((item) => isPastBookingDate(item.appointmentDate)))
+        throw new ScheduleServiceError('past-date', PAST_DATE_MESSAGE);
       const appointments = [];
       for (const item of items) {
         const complaint = await findComplaintById(client, item.complaintId, true);

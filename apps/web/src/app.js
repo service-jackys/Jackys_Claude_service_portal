@@ -1433,6 +1433,33 @@
     },
   };
 
+  // Booking dates are today or later, unless the user may back-date (modification #449). The
+  // date box reads min, greys out earlier days and turns red with the message below.
+  const BOOKING_DATE_BOXES =
+    '#newComplaintAppointmentDate, #visitExtraItems [data-v="appointmentDate"], #appointmentDate, #appointmentRescheduleDate';
+  const PAST_DATE_MESSAGE = 'Appointment date cannot be earlier than today.';
+
+  function todayInDubai() {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' });
+  }
+
+  function applyBookingDateLimits() {
+    const allowed = hasPermission('appointments.backdate');
+    $$(BOOKING_DATE_BOXES).forEach((input) => {
+      if (allowed) {
+        input.removeAttribute('min');
+        delete input.dataset.minMessage;
+      } else {
+        input.min = todayInDubai();
+        input.dataset.minMessage = PAST_DATE_MESSAGE;
+      }
+    });
+  }
+
+  function isPastBookingDate(date) {
+    return Boolean(date) && !hasPermission('appointments.backdate') && date < todayInDubai();
+  }
+
   // Draw a form again after its page was rebuilt (the Walk-in page is redrawn each time it opens).
   function wfAttachFresh(id) {
     if (!window.JdWorkflow) return;
@@ -1803,6 +1830,7 @@
     });
     const currencyNote = document.getElementById('pricingCurrencyNote');
     if (currencyNote) currencyNote.hidden = true;
+    applyBookingDateLimits();
     if (mode === 'complaints' && !hasPermission('complaints.read')) return;
     if (mode === 'service-requests' && !hasPermission('complaints.read')) return;
     if (mode === 'appointments' && !hasPermission('appointments.read')) return;
@@ -8021,6 +8049,9 @@ ${bodyHtml}
     if (!data.appointmentDate) {
       showFieldError(form, 'newComplaintAppointmentDate', 'Pick the appointment date.');
       valid = false;
+    } else if (isPastBookingDate(data.appointmentDate)) {
+      showFieldError(form, 'newComplaintAppointmentDate', PAST_DATE_MESSAGE);
+      valid = false;
     }
     if (!data.customerType) {
       showFieldError(form, 'newComplaintCustomerType', 'Select a customer type.');
@@ -8188,6 +8219,7 @@ ${bodyHtml}
         date or technician for this item only. Do this only if this item really needs a different
         visit.</div>`;
     $('#visitExtraItems').appendChild(card);
+    applyBookingDateLimits();
     card.querySelector('[data-v="appointmentDate"]').value = $(
       '#newComplaintAppointmentDate',
     ).value;
@@ -8275,8 +8307,9 @@ ${bodyHtml}
       if (card.querySelector('[data-visit-later]').checked) return;
       const description = card.querySelector('[data-v="faultDescription"]').value.trim();
       const error = card.querySelector('[data-visit-error]');
-      error.textContent = description ? '' : 'Describe the issue.';
-      if (!description) valid = false;
+      const past = isPastBookingDate(card.querySelector('[data-v="appointmentDate"]').value);
+      error.textContent = !description ? 'Describe the issue.' : past ? PAST_DATE_MESSAGE : '';
+      if (!description || past) valid = false;
     });
     return valid;
   }
@@ -13783,6 +13816,9 @@ ${bodyHtml}
     let valid = true;
     if (!date) {
       showFieldError(form, 'appointmentDate', 'Select an appointment date.');
+      valid = false;
+    } else if (isPastBookingDate(date)) {
+      showFieldError(form, 'appointmentDate', PAST_DATE_MESSAGE);
       valid = false;
     }
     if (!technicianId) {

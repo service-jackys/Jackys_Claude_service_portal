@@ -246,7 +246,8 @@
   // Outside the dates the screen allows (its min and max).
   function limit(box, iso) {
     const { min, max } = box.input;
-    if (min && iso < min) return `Cannot be before ${fromIso(box.kind, min)}`;
+    if (min && iso < min)
+      return box.input.dataset.minMessage || `Cannot be before ${fromIso(box.kind, min)}`;
     if (max && iso > max.slice(0, iso.length)) return `Cannot be after ${fromIso(box.kind, max)}`;
     return '';
   }
