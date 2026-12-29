@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 448,
+    "title": "New request: B2B search from the customer name box",
+    "area": "Complaints",
+    "date": "2026-12-29",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 447,
     "title": "Smaller \"Leave without saving?\" pop-up",
     "area": "General",

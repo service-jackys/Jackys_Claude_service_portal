@@ -7792,6 +7792,9 @@ ${bodyHtml}
   ];
   let newComplaintB2bBranchSearchSequence = 0;
   let newComplaintB2bBranchSearchDebounce = null;
+  let newComplaintNameSequence = 0;
+  let newComplaintNameDebounce = null;
+  let newComplaintNameBranches = [];
 
   function applyNewComplaintCustomerTypeGating() {
     const customerType = $('#newComplaintCustomerType').value;
@@ -7805,7 +7808,10 @@ ${bodyHtml}
       $('#newComplaintB2bBranchResults').hidden = true;
       delete $('#newComplaintB2bBranchResults').dataset.branches;
       $('#newComplaintB2bBranchSearchMessage').textContent = '';
+      const number = $('#newComplaintCustomerNumber');
+      if (number.value && number.value === number.dataset.fromMaster) number.value = '';
     }
+    hideNewComplaintNameResults();
     const contactRequired = customerType !== 'B2B';
     $('#newComplaintContactNumberRequiredMark').hidden = !contactRequired;
     $('#newComplaintContactNumberHint').hidden = contactRequired;
@@ -7830,6 +7836,7 @@ ${bodyHtml}
     delete $('#newComplaintB2bBranchResults').dataset.branches;
     $('#newComplaintB2bBranchSearchMessage').textContent = '';
     delete $('#newComplaintB2bBranchSchool').dataset.branchSalesman;
+    delete $('#newComplaintCustomerNumber').dataset.fromMaster;
     $('#newComplaintSalesmanField').hidden = true;
     $('#newComplaintSourceWarning').hidden = true;
     $('#newComplaintWarning').hidden = true;
@@ -7878,21 +7885,89 @@ ${bodyHtml}
     );
   });
 
+  // One pick from the master list fills the name, branch, customer number and sales order no.
+  // The name stays an ordinary box, so the end customer's name can be typed over it
+  // (modification #448).
+  function applyNewComplaintMasterBranch(branch) {
+    $('#newComplaintCustomerName').value = branch.branchName;
+    $('#newComplaintCustomerNumber').value = branch.custCode;
+    $('#newComplaintCustomerNumber').dataset.fromMaster = branch.custCode;
+    $('#newComplaintB2bBranchSchool').value = branch.branchName;
+    $('#newComplaintB2bBranchSchool').dataset.branchSalesman = branch.salesman || '';
+    updateNewRequestSourceWarning();
+    if (branch.lastSalesOrderNumber)
+      $('#newComplaintSalesOrderNumber').value = branch.lastSalesOrderNumber;
+    // Let the step bar and the earlier-bookings lookup see the new name.
+    $('#newComplaintCustomerName').dispatchEvent(new Event('change', { bubbles: true }));
+    scheduleRepeatLookup();
+  }
+
   $('#newComplaintB2bBranchResults').addEventListener('click', (event) => {
     const button = event.target.closest('button[data-branch-index]');
     if (!button) return;
     const branches = JSON.parse($('#newComplaintB2bBranchResults').dataset.branches || '[]');
     const branch = branches[Number(button.dataset.branchIndex)];
     if (!branch) return;
-    $('#newComplaintB2bBranchSchool').value = branch.branchName;
-    $('#newComplaintB2bBranchSchool').dataset.branchSalesman = branch.salesman || '';
-    updateNewRequestSourceWarning();
-    if (branch.lastSalesOrderNumber)
-      $('#newComplaintSalesOrderNumber').value = branch.lastSalesOrderNumber;
+    applyNewComplaintMasterBranch(branch);
     $('#newComplaintB2bBranchResults').hidden = true;
     $('#newComplaintB2bBranchSearchInput').value = '';
     $('#newComplaintB2bBranchSearchMessage').textContent =
       `Filled from the master list (Cust_Code ${branch.custCode}).`;
+  });
+
+  // B2B only: the name box also searches the master list, by name or customer code.
+  function hideNewComplaintNameResults() {
+    clearTimeout(newComplaintNameDebounce);
+    newComplaintNameSequence += 1;
+    newComplaintNameBranches = [];
+    $('#newComplaintNameResults').hidden = true;
+    $('#newComplaintNameResults').innerHTML = '';
+    $('#newComplaintNameNote').textContent = '';
+  }
+
+  $('#newComplaintCustomerName').addEventListener('input', (event) => {
+    const term = event.currentTarget.value.trim();
+    hideNewComplaintNameResults();
+    if ($('#newComplaintCustomerType').value !== 'B2B' || term.length < 2) return;
+    const sequence = newComplaintNameSequence;
+    newComplaintNameDebounce = setTimeout(async () => {
+      try {
+        const result = await apiRequest('/api/b2b-branches?query=' + encodeURIComponent(term));
+        if (sequence !== newComplaintNameSequence) return;
+        newComplaintNameBranches = result.branches || [];
+        $('#newComplaintNameResults').innerHTML = newComplaintNameBranches
+          .map(
+            (branch, index) =>
+              `<li><button type="button" data-branch-index="${index}"><span class="branch-name">${escapeHtml(branch.branchName)}</span><br><span class="branch-code">Cust_Code ${escapeHtml(branch.custCode)}${branch.lastSalesOrderNumber ? ' · SO ' + escapeHtml(branch.lastSalesOrderNumber) : ''}</span></button></li>`,
+          )
+          .join('');
+        $('#newComplaintNameResults').hidden = newComplaintNameBranches.length === 0;
+      } catch {
+        /* the list is a convenience; any name can still be typed */
+      }
+    }, 250);
+  });
+
+  $('#newComplaintNameResults').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-branch-index]');
+    const branch = button && newComplaintNameBranches[Number(button.dataset.branchIndex)];
+    if (!branch) return;
+    applyNewComplaintMasterBranch(branch);
+    hideNewComplaintNameResults();
+    $('#newComplaintNameNote').textContent =
+      `Filled from the master list (Cust_Code ${branch.custCode}). You can change the name.`;
+  });
+
+  // The list closes when the user moves on; what was typed stays.
+  ['click', 'focusin'].forEach((type) =>
+    document.addEventListener(type, (event) => {
+      if ($('#newComplaintNameResults').hidden) return;
+      if (event.target.closest?.('#newComplaintNameResults, #newComplaintCustomerName')) return;
+      hideNewComplaintNameResults();
+    }),
+  );
+  $('#newComplaintCustomerName').addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hideNewComplaintNameResults();
   });
 
   // Staff New request books an appointment directly (modification.md #80):

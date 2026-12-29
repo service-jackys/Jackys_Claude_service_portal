@@ -8252,3 +8252,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-29
 - Status: Built, tested, awaiting merge
 - Scope: The unsaved-work pop-up is narrower, with smaller heading, text, close button and buttons (the compact 34px size used on the work screens), as in the approved mockup. Wording, colours and behaviour are unchanged. Other pop-ups are not touched.
+
+## Modification #448 — New request: B2B search from the customer name box
+
+- Date: 2026-12-29
+- Status: Built, tested, awaiting merge
+- Scope: With Customer type B2B, typing a name or customer code in Customer / Company name lists matches from the B2B master list. Picking one (there, or in Look up B2B Branch / School) fills the name, B2B Branch / School, customer number and last sales order no. The name can be typed over (end customer's name); the customer number stays. B2C shows no list, and a number filled from the master list is removed if the type is changed to B2C. No database change.
