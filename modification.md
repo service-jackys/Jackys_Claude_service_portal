@@ -8270,3 +8270,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 29 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: Since #446 every tab click moved the page to the top. Now only sidebar clicks do. A Service Revenue Dashboard tab (Overview to Transport rules) shows its own content with the tab row just under the top bar. Section tabs (for example Budget vs Actual, Budget Variance) stay where they are. No database, price or revenue change.
+
+## Modification #452 — Dashboard tabs and sidebar clicks no longer glide
+
+- Date: 29 Dec 2026
+- Status: Built, tested, awaiting merge
+- Scope: Since #451 each Service Revenue Dashboard tab click scrolled to the content with an animation, which felt like lag. The page now moves at once, as does the return to the top after a sidebar click. No database, price or revenue change.
