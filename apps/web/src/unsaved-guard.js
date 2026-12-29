@@ -139,7 +139,7 @@
     return tab ? tab.textContent.replace(/\d+$/, '').trim() : labelOf(currentNav());
   }
 
-  const toTop = () => setTimeout(() => window.scrollTo({ top: 0 }), 60);
+  const toTop = () => setTimeout(() => window.scrollTo({ top: 0, behavior: 'instant' }), 60);
 
   // Clears what the screens remember; the normal sidebar action then draws and loads the page.
   function openFresh() {

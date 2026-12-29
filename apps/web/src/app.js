@@ -37667,7 +37667,8 @@ ${bodyHtml}
           // The top bar stays on screen, so leave room for it above the tabs.
           const topBar = document.querySelector('nav.nav');
           tabsEl.style.scrollMarginTop = (topBar ? topBar.offsetHeight : 0) + 8 + 'px';
-          tabsEl.scrollIntoView({ block: 'start' });
+          // Instant: the page's smooth scrolling made every click glide and feel slow (#452).
+          tabsEl.scrollIntoView({ block: 'start', behavior: 'instant' });
         });
       });
     }
