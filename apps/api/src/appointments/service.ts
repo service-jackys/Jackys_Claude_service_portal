@@ -41,6 +41,7 @@ import {
   insertComplaintHistory,
   updateComplaintStatus,
 } from '../../../../packages/db/src/complaints.js';
+import { isPastBookingDate, PAST_DATE_MESSAGE } from './booking-date.js';
 import { allocateAppointmentReference } from '../../../../packages/db/src/references.js';
 import {
   countTechnicianAppointmentsOnDate,
@@ -66,11 +67,17 @@ export class AppointmentServiceError extends Error {
       | 'active-appointment-conflict'
       | 'complaint-not-schedulable'
       | 'terminal-appointment'
-      | 'message-unavailable',
+      | 'message-unavailable'
+      | 'past-date',
     message: string,
   ) {
     super(message);
   }
+}
+
+function assertBookingDate(date: string, allowPast: boolean): void {
+  if (!allowPast && isPastBookingDate(date))
+    throw new AppointmentServiceError('past-date', PAST_DATE_MESSAGE);
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -125,8 +132,14 @@ export function createAppointmentService(pool: Pool) {
     return null;
   }
 
-  async function create(input: unknown, profileId: string, requestId: string = randomUUID()) {
+  async function create(
+    input: unknown,
+    profileId: string,
+    requestId: string = randomUUID(),
+    allowPast = false,
+  ) {
     const data = appointmentCreateSchema.parse(input);
+    assertBookingDate(data.appointmentDate, allowPast);
     return withTransaction(pool, (client) =>
       createWithClient(client, data, profileId, requestId, null),
     );
@@ -135,7 +148,12 @@ export function createAppointmentService(pool: Pool) {
   // One customer visit with several items: every item is its own appointment
   // (own number, own job card later) and they share a visit group. All or
   // nothing: one full technician or invalid item rolls the whole visit back.
-  async function createVisit(input: unknown, profileId: string, requestId: string = randomUUID()) {
+  async function createVisit(
+    input: unknown,
+    profileId: string,
+    requestId: string = randomUUID(),
+    allowPast = false,
+  ) {
     const visit = appointmentVisitCreateSchema.parse(input);
     return withTransaction(pool, async (client) => {
       const visitGroupId = await insertVisitGroup(client, profileId);
@@ -147,6 +165,7 @@ export function createAppointmentService(pool: Pool) {
           ...Object.fromEntries(Object.entries(item).filter(([, value]) => value !== undefined)),
         });
         try {
+          assertBookingDate(data.appointmentDate, allowPast);
           created.push(await createWithClient(client, data, profileId, requestId, visitGroupId));
         } catch (error) {
           if (error instanceof AppointmentServiceError) {
@@ -638,6 +657,7 @@ export function createAppointmentService(pool: Pool) {
     input: unknown,
     profileId: string,
     requestId: string = randomUUID(),
+    allowPast = false,
   ) {
     const data = appointmentScheduleUpdateSchema.parse(input);
     return withTransaction(pool, async (client) => {
@@ -650,6 +670,9 @@ export function createAppointmentService(pool: Pool) {
           `A ${current.status.toLowerCase()} appointment cannot be rescheduled.`,
         );
       }
+      // Keeping the date a visit already has is not booking a past one.
+      if (data.appointmentDate !== current.appointmentDate)
+        assertBookingDate(data.appointmentDate, allowPast);
       if (current.technicianId) {
         const technician = await findTechnicianById(client, current.technicianId, true);
         if (!technician)

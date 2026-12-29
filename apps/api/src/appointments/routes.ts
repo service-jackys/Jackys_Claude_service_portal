@@ -3,8 +3,14 @@ import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import { AppointmentServiceError, type AppointmentService } from './service.js';
 
+import { mayBackdate } from './booking-date.js';
+
 function serviceError(error: unknown, response: Parameters<RequestHandler>[1]): void {
   if (!(error instanceof AppointmentServiceError)) throw error;
+  if (error.code === 'past-date') {
+    problem(response, 400, 'appointment-past-date', 'Bad Request', error.message);
+    return;
+  }
   const status =
     error.code === 'not-found'
       ? 404
@@ -73,6 +79,7 @@ export function createAppointmentHandlers(
             request.body,
             auth.profileId,
             request.header('x-request-id') ?? undefined,
+            mayBackdate(auth.permissions),
           );
           response
             .status(201)
@@ -152,6 +159,7 @@ export function createAppointmentHandlers(
             request.body,
             auth.profileId,
             request.header('x-request-id') ?? undefined,
+            mayBackdate(auth.permissions),
           );
           response.status(201).json(visit);
         } catch (error) {
@@ -276,6 +284,7 @@ export function createAppointmentHandlers(
               request.body,
               auth.profileId,
               request.header('x-request-id') ?? undefined,
+              mayBackdate(auth.permissions),
             ),
           });
         } catch (error) {

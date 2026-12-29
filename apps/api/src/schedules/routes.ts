@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
+import { mayBackdate } from '../appointments/booking-date.js';
 import { ScheduleServiceError, type ScheduleService } from './service.js';
 
 function serviceError(error: unknown, response: Parameters<RequestHandler>[1]): void {
@@ -126,6 +127,7 @@ export function createScheduleHandlers(
               String(request.params.id),
               profileId(response),
               request.header('x-request-id') ?? undefined,
+              mayBackdate((response.locals.auth as ApplicationAuth).permissions),
             ),
           );
         } catch (error) {

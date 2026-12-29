@@ -8258,3 +8258,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-29
 - Status: Built, tested, awaiting merge
 - Scope: With Customer type B2B, typing a name or customer code in Customer / Company name lists matches from the B2B master list. Picking one (there, or in Look up B2B Branch / School) fills the name, B2B Branch / School, customer number and last sales order no. The name can be typed over (end customer's name); the customer number stays. B2C shows no list, and a number filled from the master list is removed if the type is changed to B2C. No database change.
+
+## Modification #449 — No past dates when booking a visit
+
+- Date: 29 Dec 2026
+- Status: Built
+- Scope: Bug reported by Vysakh: customer care could book a visit for yesterday. A visit date must now be today (Dubai date) or later when booking or moving a visit: New request (and its extra items), booking from a complaint, rescheduling, and publishing the daily schedule. The date box greys out earlier days and shows "Appointment date cannot be earlier than today."; the server refuses it too. Only Administrators, or a role given the new permission "Schedules: book or move a visit to a past date" (appointments.backdate, migration 140), can use a past date. Existing past visits can still be updated and closed. Delivery & Installation dates still accept the past, as agreed; job card and inspection dates are unchanged.
