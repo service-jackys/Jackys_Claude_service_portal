@@ -8312,3 +8312,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 30 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: Tabs and view switches across the portal have the sliding highlight, what they open appears softly, and so does a screen picked in the sidebar. No movement when animation is switched off on the computer. New file apps/web/src/smooth-tabs.js. No database, price or revenue change.
+
+## Modification #459 — No false "Leave without saving?" inside Quotation, Inspection and Warranty approval forms
+
+- Date: 30/12/2026
+- Status: Done
+- Scope: Clicking inside a form on Quotations, Inspections or Warranty approvals, after typing something, showed the unsaved work warning, and "Clear and continue" cleared the form. These three pages keep a tab name on the whole screen, so every click there was read as a tab click (from #444/#446). Only real tab buttons count now. The warning still shows for the sidebar and for tab changes with unsaved typing.
