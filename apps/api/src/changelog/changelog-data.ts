@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 469,
+    "title": "Names under each signature on the printed petty cash voucher",
+    "area": "Invoices & billing",
+    "date": "2026-12-30",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 468,
     "title": "Clearer month close, send back for Accounts, Add expense layouts",
     "area": "Portal look & feel",
