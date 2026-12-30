@@ -3983,9 +3983,48 @@
         <div class="field"><label>Complaint for this unit</label><textarea rows="2" data-ufield="complaint" maxlength="2000">${escapeHtml(unit.complaint)}</textarea></div>
         <div class="field"><label>Diagnosis for this unit (optional)</label><textarea rows="2" data-ufield="diagnosis" maxlength="2000">${escapeHtml(unit.diagnosis)}</textarea></div>
       </div>
+      ${quoteTabsHtml(state, unit.unitKey)}
       <div class="q-unit-charges" data-charges-for="${escapeHtml(unit.unitKey)}">${chargeTableHtml(state, unit.unitKey, rate)}</div>
       <div class="q-unit-foot"><button type="button" class="button button-outline" data-add-charge="${escapeHtml(unit.unitKey)}">Add charge</button><span data-unit-sub>Unit subtotal (excl. VAT): <strong>${money(sub)}</strong>${rate ? ` · incl. VAT: <strong>${money(sub * (1 + rate))}</strong>` : ''}</span></div>
     </section>`;
+  }
+
+  // Modification #461: a working helper above a unit's charges. Type the agreed amount and it
+  // shows what is left after the lines already there. The amount is not saved on the quotation.
+  function quoteTabsHtml(state, unitKey) {
+    const quote = state.quotes?.[unitKey] || {};
+    const key = escapeHtml(unitKey);
+    return `<div class="q-qv" data-qv="${key}" data-state="none">
+        <div class="q-qv-tab q-qv-value"><span class="q-qv-label">Quote value</span><input type="number" min="0" step="0.01" data-qv-input value="${escapeHtml(quote.value || '')}" placeholder="0.00" aria-label="Quote value"><button type="button" data-qv-vat="${key}" title="Is the quote value before VAT or including VAT? Click to switch.">${quote.inc ? 'incl. VAT' : '+ VAT'}</button></div>
+        <div class="q-qv-tab q-qv-rest"><span class="q-qv-label" data-qv-title>Remaining</span><strong data-qv-amount>—</strong><button type="button" data-qv-add="${key}" title="Add the remaining amount as a Part line" hidden>+ Add</button></div>
+      </div>`;
+  }
+
+  // What is left of the quote value, before VAT. A negative number means the lines are above it.
+  function quoteRemaining(state, unitKey, rate) {
+    const quote = state.quotes?.[unitKey];
+    const value = parseNumber(quote?.value);
+    if (!value) return null;
+    const round = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+    const sum = state.charges
+      .filter((c) => (c.unitKey || '') === unitKey)
+      .reduce((total, c) => total + (c.qty || 0) * (c.unitPrice || 0), 0);
+    const diff = round(value - round(quote.inc ? sum * (1 + rate) : sum));
+    const left = round(quote.inc ? diff / (1 + rate) : diff);
+    return { diff, left, state: diff < -0.01 ? 'over' : left > 0.01 ? 'left' : 'ok' };
+  }
+
+  function refreshQuoteTabs(state, host, rate) {
+    host.querySelectorAll('.q-qv').forEach((box) => {
+      const rest = quoteRemaining(state, box.dataset.qv, rate);
+      box.dataset.state = rest ? rest.state : 'none';
+      box.querySelector('[data-qv-title]').textContent =
+        rest?.state === 'over' ? 'Over by' : rest?.state === 'ok' ? 'Matched' : 'Remaining';
+      box.querySelector('[data-qv-amount]').textContent = !rest
+        ? '—'
+        : money(rest.state === 'over' ? -rest.diff : Math.max(rest.left, 0));
+      box.querySelector('[data-qv-add]').hidden = rest?.state !== 'left';
+    });
   }
 
   function renderQuotationEditor(prefix) {
@@ -4036,6 +4075,7 @@
       <div><span>VAT @ ${t.rate * 100}%</span><strong>${money(t.vat)}</strong></div>
       <div class="q-grand"><span>Total payable (incl. VAT)</span><strong>\u20C3 ${money(t.total)}</strong></div>`;
     $(`#${prefix}LabourField`).style.display = labour ? '' : 'none';
+    refreshQuoteTabs(state, $(`#${prefix}Units`), t.rate);
     // Row amounts and unit subtotals follow the typing without rebuilding the inputs.
     [$(`#${prefix}Units`), $(`#${prefix}GeneralCharges`)].forEach((host) =>
       host.querySelectorAll('[data-charge]').forEach((row) => {
@@ -4076,6 +4116,12 @@
     root.addEventListener('input', (event) => {
       const target = event.target;
       const unitCard = target.closest('.q-unit');
+      if (target.dataset.qvInput !== undefined && unitCard) {
+        const quotes = (state().quotes ||= {});
+        quotes[unitCard.dataset.unit] = { ...quotes[unitCard.dataset.unit], value: target.value };
+        refreshQuotationTotals(prefix);
+        return;
+      }
       if (target.dataset.ufield && unitCard) {
         const unit = state().units.find((u) => u.unitKey === unitCard.dataset.unit);
         unit[target.dataset.ufield] = target.value;
@@ -4107,7 +4153,27 @@
     });
     root.addEventListener('click', (event) => {
       const t = event.target;
-      if (t.dataset.toggleUnit) {
+      if (t.dataset.qvVat) {
+        const quotes = (state().quotes ||= {});
+        quotes[t.dataset.qvVat] = { ...quotes[t.dataset.qvVat], inc: !quotes[t.dataset.qvVat]?.inc };
+        t.textContent = quotes[t.dataset.qvVat].inc ? 'incl. VAT' : '+ VAT';
+        refreshQuotationTotals(prefix);
+      } else if (t.dataset.qvAdd) {
+        const st = state();
+        const key = t.dataset.qvAdd;
+        const rest = quoteRemaining(st, key, st.vat ? quotationVatRate : 0);
+        if (rest?.state !== 'left') return;
+        // An untouched empty line is used first; otherwise a new Part line is added.
+        let line = st.charges.find(
+          (c) => c.unitKey === key && !c.description && !c.partNo && !c.unitPrice,
+        );
+        if (!line) st.charges.push((line = { unitKey: key, partNo: '', description: '' }));
+        Object.assign(line, { type: 'Part', qty: 1, unitPrice: rest.left });
+        renderQuotationEditor(prefix);
+        root
+          .querySelector(`[data-charge="${st.charges.indexOf(line)}"] [data-cfield="description"]`)
+          ?.focus();
+      } else if (t.dataset.toggleUnit) {
         const st = state();
         st.collapsed = st.collapsed || {};
         st.collapsed[t.dataset.toggleUnit] = !st.collapsed[t.dataset.toggleUnit];
@@ -4144,6 +4210,10 @@
         unitPrice: 0,
       });
       renderQuotationEditor(prefix);
+    });
+    // Enter in the quote value box must not save the quotation.
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && event.target.dataset.qvInput !== undefined) event.preventDefault();
     });
     wireQuotationQuickAdd(prefix);
     $(`#${prefix}AddGeneralChargeButton`).addEventListener('click', () => {

@@ -8324,3 +8324,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 30/12/2026
 - Status: Done
 - Scope: A quotation made from job cards now starts each unit with a Service line, "Service charge (type)", priced from the live Rate card for Out Warranty (same rule as the job card). The price is entered without 5% VAT, so with "Add VAT" ticked the total equals the Rate card. It can be edited. With no Rate card line (for example AC) the unit starts empty and a message asks to have the service type reviewed. Existing quotations, job card charges and Pricing Masters are unchanged.
+
+## Modification #461 — Quote value and Remaining tabs on each quotation unit
+
+- Date: 30/12/2026
+- Status: Done
+- Scope: Above each unit's charges, two small tabs: type the agreed Quote value (before VAT, or switch to including VAT) and Remaining shows what is left after the lines. + Add puts it in a Part line. It reads Matched when the lines equal the value and Over by when they are above it. A working helper only: the quote value is not saved or printed. No change to totals, saving or existing quotations.
