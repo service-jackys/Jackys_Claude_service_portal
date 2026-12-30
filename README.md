@@ -263,8 +263,8 @@ A successful startup prints a message that the API is listening on port `3100`.
 
 The bell can also show a pop-up on the desktop, for chat and for work waiting on you. Set it up once:
 
-1. In the project folder run `npm.cmd run vapid`. It prints three lines.
-2. Copy those lines into your `.env` file, replacing the empty `VAPID_PUBLIC_KEY=`, `VAPID_PRIVATE_KEY=` and `VAPID_SUBJECT=` lines (put your own email after `mailto:`). Do not share these keys, and keep the same keys afterwards.
+1. In the project folder run `npm.cmd run vapid`. It prints two lines: `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`.
+2. Copy those two lines into your `.env` file, replacing the empty ones. Then type a third line yourself, with your own email: `VAPID_SUBJECT=mailto:you@example.com`. Do not share these keys, and keep the same keys afterwards.
 3. Stop the backend (Ctrl+C) and start it again.
 4. In the portal, press Ctrl+F5, open the bell and click **Turn on**, then choose **Allow** in the browser. Each person does this once in each browser.
 
