@@ -8360,3 +8360,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Done
 - Scope: The float can no longer go below zero (Float expenses above the cash in hand are refused; the float setting must be above zero and cover what is already spent). Up to 5 files on one expense. Vouchers per month is a limit of 1 to 10, default 4. The printed voucher has a "Created by" box with the user's name. Migration 142.
+
+## Modification #467 — Notifications grouped, Clear all and desktop pop-ups
+
+- Date: 2026-12-30
+- Status: Done
+- Scope: The bell groups items by type (Petty cash, Quotations, Service types, Fleet). A Clear all icon removes everything except items still waiting for that person, for that person only. A "Desktop notifications" row turns browser pop-ups on or off (chat alerts use the same switch in that browser); the server checks once a minute and sends one pop-up for each item that newly starts waiting, including with the portal closed. Needs the VAPID keys in `.env`. Clicking an item or pop-up opens its page. Migration 143.
