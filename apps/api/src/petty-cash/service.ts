@@ -75,6 +75,22 @@ const nextMonthStart = (monthStart: string) => {
 // VAT is 5 percent of the net, so it is total / 21 of a VAT-inclusive amount. No TRN, no VAT claim.
 export const vatOf = (total: number, trn: string | null) => (trn ? money(total / 21) : 0);
 
+export const MAX_EXPENSE_FILES = 5;
+
+// The float is never allowed below zero (modification #466). The settings row is locked so that two
+// entries saved at the same moment cannot both spend the same cash.
+async function assertFloatCovers(client: PoolClient, amount: number, alreadyCounted: number) {
+  await client.query('SELECT 1 FROM petty_cash_settings WHERE id = 1 FOR UPDATE');
+  const settings = await readPettySettings(client);
+  const balances = await readPettyBalances(client);
+  const inHand = money(settings.floatAmount - balances.floatOpen + alreadyCounted);
+  if (amount > inHand + 0.004)
+    throw new PettyCashError(
+      'invalid',
+      `Not enough cash in the float: AED ${Math.max(0, inHand).toFixed(2)} in hand. Choose Own money, or wait for the float top-up.`,
+    );
+}
+
 export function createPettyCashService(pool: Pool) {
   async function signedFile(storageId: string, extra = '') {
     const { token, expiresAt } = createSignedDownloadToken(`petty-${storageId}`);
@@ -189,6 +205,7 @@ export function createPettyCashService(pool: Pool) {
       return {
         month: monthStart.slice(0, 7),
         today: dubaiMonth(),
+        userName: auth.displayName,
         settings,
         categories: has(auth, 'petty_cash.manage')
           ? categories
@@ -263,34 +280,24 @@ export function createPettyCashService(pool: Pool) {
     }
   }
 
-  async function createExpense(
-    auth: ApplicationAuth,
-    raw: unknown,
-    file: UploadedFile | undefined,
-  ) {
+  async function createExpense(auth: ApplicationAuth, raw: unknown, files: UploadedFile[]) {
     if (!has(auth, 'petty_cash.write'))
       throw new PettyCashError('forbidden', 'You cannot add expenses.');
     const data = parse(raw);
-    if (!file) throw new PettyCashError('invalid', 'Attach the invoice or receipt.');
-    checkFile(file);
+    if (!files.length) throw new PettyCashError('invalid', 'Attach the invoice or receipt.');
+    checkFileCount(files.length);
+    files.forEach(checkFile);
     const id = await withTransaction(pool, async (client) => {
       const settings = await readPettySettings(client);
       validateRules(data, settings.largeExpenseLimit, await listPettyCategories(client));
-      const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
+      if (data.paidFrom === 'float') await assertFloatCovers(client, data.totalAmount, 0);
       const expenseId = await insertPettyExpense(client, {
         ...data,
         categoryId: String(data.categoryId),
         vatAmount: vatOf(data.totalAmount, data.supplierTrn),
         enteredBy: auth.profileId,
       });
-      await insertPettyFile(client, {
-        expenseId,
-        fileName: file.originalname,
-        contentType: file.mimetype,
-        sizeBytes: file.size,
-        storageKey,
-        uploadedBy: auth.profileId,
-      });
+      await addFiles(client, expenseId, files, auth.profileId);
       await insertAuditEvent(client, {
         actorProfileId: auth.profileId,
         action: 'petty_cash.expense_created',
@@ -301,6 +308,31 @@ export function createPettyCashService(pool: Pool) {
       return expenseId;
     });
     return findOne(id);
+  }
+  function checkFileCount(count: number) {
+    if (count > MAX_EXPENSE_FILES)
+      throw new PettyCashError(
+        'invalid',
+        `Attach up to ${MAX_EXPENSE_FILES} files to one expense.`,
+      );
+  }
+  async function addFiles(
+    client: PoolClient,
+    expenseId: string,
+    files: UploadedFile[],
+    uploadedBy: string,
+  ) {
+    for (const file of files) {
+      const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
+      await insertPettyFile(client, {
+        expenseId,
+        fileName: file.originalname,
+        contentType: file.mimetype,
+        sizeBytes: file.size,
+        storageKey,
+        uploadedBy,
+      });
+    }
   }
   async function findOne(id: string) {
     const client = await pool.connect();
@@ -315,12 +347,12 @@ export function createPettyCashService(pool: Pool) {
     auth: ApplicationAuth,
     id: string,
     raw: unknown,
-    file: UploadedFile | undefined,
+    files: UploadedFile[],
   ) {
     if (!has(auth, 'petty_cash.write'))
       throw new PettyCashError('forbidden', 'You cannot change expenses.');
     const data = parse(raw);
-    if (file) checkFile(file);
+    files.forEach(checkFile);
     const removed: string[] = [];
     await withTransaction(pool, async (client) => {
       const current = await findPettyExpense(client, id);
@@ -332,27 +364,27 @@ export function createPettyCashService(pool: Pool) {
         );
       const settings = await readPettySettings(client);
       validateRules(data, settings.largeExpenseLimit, await listPettyCategories(client));
+      if (data.paidFrom === 'float')
+        await assertFloatCovers(
+          client,
+          data.totalAmount,
+          current.paidFrom === 'float' ? current.totalAmount : 0,
+        );
       await updatePettyExpense(client, id, {
         ...data,
         categoryId: String(data.categoryId),
         vatAmount: vatOf(data.totalAmount, data.supplierTrn),
       });
-      if (file) {
-        const old = await listPettyFiles(client, [id]);
-        for (const item of old) {
-          await deletePettyFile(client, item.id);
-          removed.push(item.storageKey);
-        }
-        const storageKey = await saveAttachmentFile(file.buffer, file.mimetype);
-        await insertPettyFile(client, {
-          expenseId: id,
-          fileName: file.originalname,
-          contentType: file.mimetype,
-          sizeBytes: file.size,
-          storageKey,
-          uploadedBy: auth.profileId,
-        });
+      const old = await listPettyFiles(client, [id]);
+      const dropped = old.filter((item) => data.removeFileIds?.includes(item.id));
+      const count = old.length - dropped.length + files.length;
+      if (!count) throw new PettyCashError('invalid', 'Keep at least one invoice or receipt.');
+      checkFileCount(count);
+      for (const item of dropped) {
+        await deletePettyFile(client, item.id);
+        removed.push(item.storageKey);
       }
+      await addFiles(client, id, files, auth.profileId);
       await insertAuditEvent(client, {
         actorProfileId: auth.profileId,
         action: 'petty_cash.expense_updated',
@@ -423,6 +455,7 @@ export function createPettyCashService(pool: Pool) {
             seq,
             voucherNoFor(monthStart, seq),
             settings.floatAmount,
+            auth.profileId,
           );
           voucher = (await findPettyVoucherById(client, id)) as PettyVoucher;
         }
@@ -828,6 +861,12 @@ export function createPettyCashService(pool: Pool) {
   async function saveSettings(auth: ApplicationAuth, raw: unknown) {
     const data = pettySettingsSchema.parse(raw);
     await withTransaction(pool, async (client) => {
+      const spent = money((await readPettyBalances(client)).floatOpen);
+      if (data.floatAmount < spent)
+        throw new PettyCashError(
+          'invalid',
+          `The float cannot be less than the AED ${spent.toFixed(2)} already spent and not yet topped up.`,
+        );
       await savePettySettings(client, data);
       await replacePettyCategories(client, data.categories);
       await insertAuditEvent(client, {
