@@ -205,6 +205,26 @@ export async function listPickableJobs(client: PoolClient, search: string): Prom
   return result.rows;
 }
 
+/** What decides each job's Rate card service charge. The stock master fills a missing main group. */
+export async function listJobsForCharge(client: PoolClient, jobCardIds: string[]) {
+  const result = await client.query<{
+    id: string;
+    jobCardReference: string;
+    modelNo: string | null;
+    mainGroup: string | null;
+    serviceType: string | null;
+  }>(
+    `SELECT j.id::text, j.job_card_reference AS "jobCardReference", j.model_no AS "modelNo",
+            COALESCE(NULLIF(TRIM(j.main_group), ''),
+                     (SELECT s.main_group FROM stock_master s
+                       WHERE upper(s.item_code) = upper(TRIM(j.model_no)) LIMIT 1)) AS "mainGroup",
+            j.service_type AS "serviceType"
+       FROM service_job_cards j WHERE j.id = ANY($1::bigint[])`,
+    [jobCardIds],
+  );
+  return result.rows;
+}
+
 export async function findJobForLink(client: PoolClient, jobCardId: string, forUpdate = false) {
   const result = await client.query<{
     id: string;

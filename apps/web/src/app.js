@@ -10727,7 +10727,23 @@ ${bodyHtml}
     });
   }
 
-  function startQuotationFromJobs(jobs) {
+  // Modification #460: each job's Rate card service charge, to start its unit with. If it cannot
+  // be read, the unit starts with an empty line as before.
+  async function quotationJobCharges(jobs) {
+    if (!jobs.length) return new Map();
+    try {
+      const result = await apiRequest('/api/quotation-links/job-charges', {
+        method: 'POST',
+        body: JSON.stringify({ jobCardIds: jobs.map((job) => job.id) }),
+      });
+      return new Map(result.charges.map((charge) => ['j' + charge.jobCardId, charge]));
+    } catch {
+      return new Map();
+    }
+  }
+
+  async function startQuotationFromJobs(jobs) {
+    const charges = await quotationJobCharges(jobs);
     const keep = quotationFormReady ? collectQuotationForm('qtc') : null;
     const date = quotationFormReady ? $('#qtcDate').value : '';
     pendingQuotationJobs = jobs;
@@ -10761,6 +10777,13 @@ ${bodyHtml}
       parts: keys.flatMap((key) => {
         const own = keep ? keep.parts.filter((part) => part.unitKey === key) : [];
         // A unit with no charge yet starts with one empty line, like a unit added by hand.
+        if (own.some((part) => part.description || part.unitPrice)) return own;
+        const charge = charges.get(key);
+        if (charge && charge.unitPrice !== null) {
+          const description = `Service charge (${charge.serviceType})`;
+          const unitPrice = charge.unitPrice;
+          return [{ unitKey: key, type: 'Service', partNo: '', description, qty: 1, unitPrice }];
+        }
         return own.length
           ? own
           : [{ unitKey: key, type: 'Part', partNo: '', description: '', qty: 1, unitPrice: 0 }];
@@ -10772,6 +10795,12 @@ ${bodyHtml}
       onRemove: (id) =>
         startQuotationFromJobs(pendingQuotationJobs.filter((job) => job.id !== id)),
     });
+    const missing = [...charges.values()].filter((charge) => charge.rate === null);
+    if (missing.length)
+      setMessage(
+        '#workspaceMessage',
+        `No Rate card charge for ${missing.map((charge) => charge.jobCardReference).join(', ')}. Ask your Admin or Service Head to review the service type.`,
+      );
   }
 
   function openQuotationFromJob(id) {
