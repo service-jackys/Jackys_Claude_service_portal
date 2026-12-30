@@ -36459,13 +36459,16 @@ ${bodyHtml}
       '</strong><small>' +
       help +
       '</small></span></label>';
+    const label = { all: 'Everyone', admin: 'Admin only', none: 'Nobody' };
     body.innerHTML =
-      '<section class="detail-action-card"><h4>Master workbook information ' +
+      '<div class="rcv-banner"><strong>Revenue dashboard</strong><span data-wb-state>Workbook information: ' +
+      label[rdWb.workbookInfo] +
+      '</span></div><section class="detail-action-card"><h4>Master workbook information ' +
       tipHtml(
-        'Who sees the workbook file name, comparisons, notes and columns on the revenue and budget pages and in their Excel downloads. Figures do not change.',
+        'Controls who sees the workbook file name, comparisons, hover notes and workbook columns on the revenue and budget pages and in their Excel downloads. Figures do not change.',
       ) +
       '</h4>' +
-      choice('all', 'Everyone', 'Shown to all who can open the pages.') +
+      choice('all', 'Everyone', 'Shown as today. Use during the Accounts test week.') +
       choice('admin', 'Admin only', 'Hidden from all other users.') +
       choice('none', 'Nobody', 'Hidden from Admin too.') +
       (rdWb.canChange
@@ -36481,6 +36484,8 @@ ${bodyHtml}
           body: JSON.stringify({ workbookInfo: picked?.value }),
         });
         await rdLoadDisplay();
+        body.querySelector('[data-wb-state]').textContent =
+          'Workbook information: ' + label[rdWb.workbookInfo];
         msg.textContent = 'Saved.';
       } catch (error) {
         msg.textContent = error.message || 'Could not save.';
@@ -36505,7 +36510,7 @@ ${bodyHtml}
           escapeHtml(String(last.id)) +
           '">Download Excel</button><span class="form-note" data-rd-dl-msg role="status"></span>'
         : 'Nothing uploaded yet.';
-      card?.appendChild(info);
+      card.appendChild(info);
     });
   }
 
@@ -36513,21 +36518,21 @@ ${bodyHtml}
     if (!hasPermission('revenue_dashboard.write')) return;
     const label =
       kind === 'revenue' ? 'Service Dashboard master (.xlsm)' : 'Service Budget workbook (.xlsx)';
-    const card = document.createElement('div');
-    card.className = 'rd-upload';
+    const card = document.createElement('section');
+    card.className = 'detail-action-card';
     card.innerHTML =
-      '<strong>Upload ' +
+      '<h4>Upload ' +
       escapeHtml(label) +
       ' ' +
       tipHtml(
-        'Upload the latest ' +
-          escapeHtml(label) +
-          '. The newest upload replaces what the dashboard shows; earlier uploads are kept as history.',
+        kind === 'revenue'
+          ? 'The newest upload replaces what the revenue dashboard shows. Earlier uploads are kept as history.'
+          : 'Feeds Budget vs Actual and Budget Variance. Earlier uploads are kept as history.',
       ) +
-      '</strong>' +
-      '<input type="file" accept=".xlsx,.xlsm" data-rd-file />' +
-      '<button class="button" type="button" data-rd-upload>Upload</button>' +
-      '<span class="form-note" data-rd-upload-msg></span>';
+      '</h4><div class="sm-upload"><input type="file" accept="' +
+      (kind === 'revenue' ? '.xlsm,.xlsx' : '.xlsx') +
+      '" data-rd-file /><button class="button button-primary" type="button" data-rd-upload>Upload</button></div>' +
+      '<p class="form-note" data-rd-upload-msg role="status"></p>';
     host.appendChild(card);
     const msg = card.querySelector('[data-rd-upload-msg]');
     card.querySelector('[data-rd-upload]').addEventListener('click', async () => {
