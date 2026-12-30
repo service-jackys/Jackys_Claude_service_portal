@@ -15,11 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 462,
+    "title": "Quote value greyed out on saved quotations",
+    "area": "General",
+    "date": "2026-12-30",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 461,
     "title": "Quote value and Remaining tabs on each quotation unit",
     "area": "General",
     "date": "2026-12-30",
-    "approxDate": true,
+    "approxDate": false,
     "status": null,
     "summary": "",
     "changes": [],

@@ -8330,3 +8330,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 30/12/2026
 - Status: Done
 - Scope: Above each unit's charges, two small tabs: type the agreed Quote value (before VAT, or switch to including VAT) and Remaining shows what is left after the lines. + Add puts it in a Part line. It reads Matched when the lines equal the value and Over by when they are above it. A working helper only: the quote value is not saved or printed. No change to totals, saving or existing quotations.
+
+## Modification #462 — Quote value greyed out on saved quotations
+
+- Date: 2026-12-30
+- Status: Done
+- Scope: On Edit quotation (a saved quotation, e.g. Pending approval) the Quote value and Remaining tabs from #461 are greyed out and cannot be typed in or clicked. New quotations are unchanged. Web only.

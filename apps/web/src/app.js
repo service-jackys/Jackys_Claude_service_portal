@@ -4027,6 +4027,15 @@
     });
   }
 
+  // The quote value helper is for new quotations only; greyed out once a quotation is saved.
+  function lockQuoteTabs(host) {
+    host.querySelectorAll('.q-qv').forEach((box) => {
+      box.dataset.locked = 'true';
+      box.title = 'Quote value can only be used while creating a quotation';
+      box.querySelectorAll('input, button').forEach((el) => (el.disabled = true));
+    });
+  }
+
   function renderQuotationEditor(prefix) {
     const state = quotationState[prefix];
     const rate = state.vat ? quotationVatRate : 0;
@@ -4063,6 +4072,7 @@
     quotationDatalist('qUnitCodes');
     quotationDatalist('qUnitNames');
     refreshQuotationTotals(prefix);
+    if (prefix === 'qte') lockQuoteTabs(host);
   }
 
   function refreshQuotationTotals(prefix) {
