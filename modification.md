@@ -8318,3 +8318,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 30/12/2026
 - Status: Done
 - Scope: Clicking inside a form on Quotations, Inspections or Warranty approvals, after typing something, showed the unsaved work warning, and "Clear and continue" cleared the form. These three pages keep a tab name on the whole screen, so every click there was read as a tab click (from #444/#446). Only real tab buttons count now. The warning still shows for the sidebar and for tab changes with unsaved typing.
+
+## Modification #460 — New quotation starts with the Rate card service charge
+
+- Date: 30/12/2026
+- Status: Done
+- Scope: A quotation made from job cards now starts each unit with a Service line, "Service charge (type)", priced from the live Rate card for Out Warranty (same rule as the job card). The price is entered without 5% VAT, so with "Add VAT" ticked the total equals the Rate card. It can be edited. With no Rate card line (for example AC) the unit starts empty and a message asks to have the service type reviewed. Existing quotations, job card charges and Pricing Masters are unchanged.

@@ -97,7 +97,19 @@ test(
       );
       assert.equal(charge.rows[0].job_final_status, 'Repair Completed');
 
-      // Unlink needs a reason and is logged.
+      // Modification #460: the service charge for a new quotation, without VAT.
+      await pool.query(`UPDATE service_job_cards SET service_type = 'MDA Standard' WHERE id = $1`, [
+        jobIds[0],
+      ]);
+      await pool.query(`UPDATE service_job_cards SET service_type = 'AC' WHERE id = $1`, [
+        jobIds[1],
+      ]);
+      const { charges } = await service.jobCharges(jobIds);
+      const mda = charges.find((c) => c.jobCardId === jobIds[0]);
+      assert.ok(mda?.rate, 'MDA Standard has a Rate card line');
+      assert.equal(mda.unitPrice, Math.round((mda.rate / 1.05) * 100) / 100);
+      assert.equal(charges.find((c) => c.jobCardId === jobIds[1])?.unitPrice, null);
+
       const after = await service.unlink(admin, quotation, {
         jobCardId: jobIds[0],
         reason: 'Wrong unit',

@@ -8,6 +8,7 @@ import {
   insertLinkLog,
   insertQuotationJobLink,
   linkStateForQuotations,
+  listJobsForCharge,
   listLinkLog,
   listPickableJobs,
   readLinkingSwitch,
@@ -17,9 +18,19 @@ import {
   suggestJobsForQuotation,
   writeLinkingSwitch,
 } from '../../../../packages/db/src/quotation-links.js';
+import {
+  findModelServiceType,
+  isServiceType,
+} from '../../../../packages/db/src/model-service-types.js';
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { createQuotationWithClient } from '../quotations/service.js';
+import {
+  fallbackServiceType,
+  serviceChargeRate,
+  type RateCardSection,
+} from '../job-cards/service-type.js';
+import { createPricingConfigService } from '../pricing-config/service.js';
 
 // Modification #420: job-first quotations and the old-quotation link clean-up.
 
@@ -50,6 +61,7 @@ export const createFromJobsSchema = z
     jobCardIds: z.array(z.string().regex(/^\d+$/)).min(1, 'Tick at least one job card.').max(50),
   })
   .strict();
+export const jobChargesSchema = createFromJobsSchema.pick({ jobCardIds: true }).strict();
 export const switchSchema = z.object({ enabled: z.boolean() }).strict();
 export const markNoJobSchema = z.object({ noJob: z.boolean() }).strict();
 
@@ -58,6 +70,39 @@ const has = (auth: ApplicationAuth, code: string) =>
 const actorOf = (auth: ApplicationAuth) => auth.displayName || auth.email || 'Unknown';
 
 export function createQuotationLinkService(pool: Pool) {
+  const pricing = createPricingConfigService(pool);
+
+  /**
+   * Modification #460: the Out Warranty service charge each job would bill, to fill a new
+   * quotation. Same Rate card rule as the job card. Rate card prices include 5% VAT and the
+   * quotation adds VAT itself, so the unit price is returned without it. No line gives null.
+   */
+  async function jobCharges(jobCardIds: string[]) {
+    const rateCard = await pricing.get('rate_card');
+    const sections = (rateCard.payload ?? []) as RateCardSection[];
+    const client = await pool.connect();
+    try {
+      const charges = [];
+      for (const job of await listJobsForCharge(client, jobCardIds)) {
+        const master = await findModelServiceType(client, job.modelNo);
+        const serviceType = isServiceType(job.serviceType)
+          ? job.serviceType
+          : (master?.serviceType ?? fallbackServiceType(job.mainGroup));
+        const rate = serviceChargeRate(sections, serviceType, 'Out Warranty');
+        charges.push({
+          jobCardId: job.id,
+          jobCardReference: job.jobCardReference,
+          serviceType,
+          rate,
+          unitPrice: rate === null ? null : Math.round((rate / 1.05) * 100) / 100,
+        });
+      }
+      return { charges };
+    } finally {
+      client.release();
+    }
+  }
+
   async function overview(auth: ApplicationAuth) {
     const client = await pool.connect();
     try {
@@ -413,6 +458,7 @@ export function createQuotationLinkService(pool: Pool) {
   }
 
   return {
+    jobCharges,
     overview,
     stateFor,
     createFromJobs,

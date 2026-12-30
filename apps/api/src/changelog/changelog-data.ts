@@ -15,11 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 460,
+    "title": "New quotation starts with the Rate card service charge",
+    "area": "Pricing & rates",
+    "date": "2026-12-30",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 459,
     "title": "No false \"Leave without saving?\" inside Quotation, Inspection and Warranty approval forms",
     "area": "Complaints",
     "date": "2026-12-30",
-    "approxDate": true,
+    "approxDate": false,
     "status": null,
     "summary": "",
     "changes": [],

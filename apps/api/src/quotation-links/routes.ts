@@ -4,6 +4,7 @@ import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import {
   createFromJobsSchema,
+  jobChargesSchema,
   linkExistingSchema,
   markNoJobSchema,
   QuotationLinkError,
@@ -83,6 +84,15 @@ export function createQuotationLinkHandlers(
       wrap(
         async (_auth, request, response) =>
           void response.json(await service.pickList(String(request.query.search ?? ''))),
+      ),
+    ],
+    jobCharges: [
+      requirePermission('quotation.write'),
+      wrap(
+        async (_auth, request, response) =>
+          void response.json(
+            await service.jobCharges(jobChargesSchema.parse(request.body).jobCardIds),
+          ),
       ),
     ],
     createFromJobs: [
