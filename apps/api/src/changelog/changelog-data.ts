@@ -15,11 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 461,
+    "title": "Quote value and Remaining tabs on each quotation unit",
+    "area": "General",
+    "date": "2026-12-30",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 460,
     "title": "New quotation starts with the Rate card service charge",
     "area": "Pricing & rates",
     "date": "2026-12-30",
-    "approxDate": true,
+    "approxDate": false,
     "status": null,
     "summary": "",
     "changes": [],
