@@ -41,6 +41,7 @@ export type PettyVoucher = {
   seq: number;
   voucherNo: string;
   status: 'draft' | 'submitted' | 'checked' | 'verified' | 'approved' | 'released' | 'received';
+  createdByName: string | null;
   floatAmount: number;
   countedCash: number | null;
   cashNote: string | null;
@@ -319,6 +320,7 @@ const voucherSelect = `
     v.voucher_no AS "voucherNo", v.status,
     v.float_amount AS "floatAmount", v.counted_cash AS "countedCash", v.cash_note AS "cashNote",
     v.reopen_reason AS "reopenReason",
+    mk.display_name AS "createdByName",
     sb.display_name AS "submittedByName", v.submitted_at AS "submittedAt",
     cb.display_name AS "checkedByName", v.checked_at AS "checkedAt",
     vb.display_name AS "verifiedByName", v.verified_at AS "verifiedAt",
@@ -331,6 +333,7 @@ const voucherSelect = `
     v.short_own AS "shortOwn", v.absorbed, v.difference_status AS "differenceStatus",
     db.display_name AS "differenceByName", v.difference_at AS "differenceAt"
   FROM petty_cash_vouchers v
+  LEFT JOIN profiles mk ON mk.id = v.created_by
   LEFT JOIN profiles sb ON sb.id = v.submitted_by LEFT JOIN profiles cb ON cb.id = v.checked_by
   LEFT JOIN profiles vb ON vb.id = v.verified_by LEFT JOIN profiles ab ON ab.id = v.approved_by LEFT JOIN profiles rb ON rb.id = v.released_by
   LEFT JOIN profiles xb ON xb.id = v.received_by LEFT JOIN profiles db ON db.id = v.difference_by`;
@@ -372,11 +375,12 @@ export async function createPettyVoucher(
   seq: number,
   voucherNo: string,
   floatAmount: number,
+  createdBy: string,
 ): Promise<string> {
   const { rows } = await client.query(
-    `INSERT INTO petty_cash_vouchers (period_month, seq, voucher_no, float_amount) VALUES ($1::date, $2, $3, $4)
-     RETURNING id::text`,
-    [monthStart, seq, voucherNo, floatAmount],
+    `INSERT INTO petty_cash_vouchers (period_month, seq, voucher_no, float_amount, created_by)
+     VALUES ($1::date, $2, $3, $4, $5) RETURNING id::text`,
+    [monthStart, seq, voucherNo, floatAmount, createdBy],
   );
   return rows[0].id;
 }

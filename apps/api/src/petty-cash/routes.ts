@@ -4,11 +4,20 @@ import { ZodError } from 'zod';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import { MAX_ATTACHMENT_BYTES } from '../attachments/storage.js';
-import { PettyCashError, type PettyCashService, type UploadedFile } from './service.js';
+import {
+  MAX_EXPENSE_FILES,
+  PettyCashError,
+  type PettyCashService,
+  type UploadedFile,
+} from './service.js';
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 },
+});
+const receipts = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_ATTACHMENT_BYTES, files: MAX_EXPENSE_FILES },
 });
 
 function fail(error: unknown, response: Response): boolean {
@@ -38,6 +47,13 @@ const fileOf = (request: Parameters<RequestHandler>[0]): UploadedFile | undefine
       }
     : undefined;
 };
+const filesOf = (request: Parameters<RequestHandler>[0]): UploadedFile[] =>
+  ((request as unknown as { files?: Express.Multer.File[] }).files ?? []).map((file) => ({
+    originalname: file.originalname,
+    mimetype: file.mimetype,
+    size: file.size,
+    buffer: file.buffer,
+  }));
 // Multipart forms carry the fields as one JSON string in "data" next to the file.
 const dataOf = (request: Parameters<RequestHandler>[0]): unknown => {
   const raw = (request.body as { data?: string } | undefined)?.data;
@@ -122,23 +138,23 @@ export function createPettyCashHandlers(
     ],
     createExpense: [
       act,
-      upload.single('file'),
+      receipts.array('file', MAX_EXPENSE_FILES),
       wrap(async (auth, request, response) => {
         response
           .status(201)
-          .json({ expense: await service.createExpense(auth, dataOf(request), fileOf(request)) });
+          .json({ expense: await service.createExpense(auth, dataOf(request), filesOf(request)) });
       }),
     ],
     updateExpense: [
       act,
-      upload.single('file'),
+      receipts.array('file', MAX_EXPENSE_FILES),
       wrap(async (auth, request, response) => {
         response.json({
           expense: await service.updateExpense(
             auth,
             String(request.params.id),
             dataOf(request),
-            fileOf(request),
+            filesOf(request),
           ),
         });
       }),

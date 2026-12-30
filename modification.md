@@ -8354,3 +8354,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Done
 - Scope: New command `npm run db:clear-petty-cash` (dry run by default) removes petty cash expenses, vouchers, uploaded files and their audit entries before Accounts testing; settings, categories and other modules are kept.
+
+## Modification #466 — Petty cash changes asked by Accounts
+
+- Date: 2026-12-30
+- Status: Done
+- Scope: The float can no longer go below zero (Float expenses above the cash in hand are refused; the float setting must be above zero and cover what is already spent). Up to 5 files on one expense. Vouchers per month is a limit of 1 to 10, default 4. The printed voucher has a "Created by" box with the user's name. Migration 142.

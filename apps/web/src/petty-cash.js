@@ -112,6 +112,8 @@
     return words(dirhams) + ' Dirhams' + (fils ? ' and ' + words(fils) + ' Fils' : '') + ' Only';
   }
 
+  const MAX_FILES = 5;
+
   function create(deps) {
     const esc = deps.escapeHtml;
     const st = {
@@ -846,9 +848,9 @@
         ) +
         '</div><span class="pc-sub">' +
         d.monthVouchers.length +
-        ' of ' +
+        ' of up to ' +
         d.voucherLimit +
-        ' allowed &middot; set by Admin</span></div>' +
+        ' used &middot; set by Admin</span></div>' +
         d.monthVouchers.map(vrow).join('') +
         (!hasDraft && d.canPrepareNext ? nextRow() : '') +
         (d.prepareBlockedBy
@@ -1047,11 +1049,9 @@
             )
           : row('wait', 6, 'Cash received (custodian)', 'Custodian, waiting for the cash');
       const vpm = d.can.manage
-        ? '<select class="pc-in pc-in-s" style="width:5.5rem" data-pcc-vpm aria-label="Vouchers per month"><option value="1"' +
-          (d.voucherLimit === 1 ? ' selected' : '') +
-          '>1</option><option value="2"' +
-          (d.voucherLimit === 2 ? ' selected' : '') +
-          '>2</option></select>'
+        ? '<input class="pc-in pc-in-s" style="width:5.5rem" type="number" min="1" max="10" step="1" data-pcc-vpm aria-label="Vouchers per month" value="' +
+          d.voucherLimit +
+          '">'
         : '<b>' + d.voucherLimit + '</b>';
       return (
         '<div class="pc-grid pc-grid-close"><div class="pc-col">' +
@@ -1458,10 +1458,11 @@
         paidFrom: expense ? expense.paidFrom : 'float',
         paidByName: expense ? expense.paidByName || '' : '',
         largeNote: expense ? expense.largeNote || '' : '',
-        file: null,
+        files: [],
+        removed: [],
         busy: false,
       };
-      const existing = expense && expense.files[0] ? expense.files[0] : null;
+      const saved = expense ? expense.files : [];
       const mount = host();
       const dis = editable ? '' : ' disabled';
       const input = (key, label, extra, type) =>
@@ -1485,20 +1486,10 @@
         '<p class="pc-sub">Receipt first, then the details, then who paid. The Save button stays off until all three are done.</p>' +
         '<div class="pc-steps">' +
         '<div class="pc-step" data-step="1"><div class="pc-step-h"><span class="pc-dot" data-dot="1">1</span><b>Attach the receipt</b></div>' +
-        '<div class="pc-drop" data-drop><div class="pc-drop-name" data-file-name>' +
-        (existing ? esc(existing.fileName) : 'No file yet') +
-        '</div><div class="pc-sub" data-file-sub>' +
-        (existing ? 'Attached' : 'Choose the bill or take a photo') +
-        '</div>' +
+        '<div class="pc-drop" data-drop><div class="pc-drop-name" data-file-name></div><div class="pc-sub" data-file-sub></div><div class="pc-files" data-files></div>' +
         (editable
-          ? '<label class="pc-btn pc-filebtn">' +
-            (existing ? 'Replace file' : 'Choose file') +
-            '<input type="file" data-x-file accept="image/*,application/pdf" hidden></label>'
-          : existing
-            ? '<a class="pc-link" target="_blank" rel="noopener" href="' +
-              esc(existing.url) +
-              '">Open receipt</a>'
-            : '') +
+          ? '<label class="pc-btn pc-filebtn"><span data-file-btn></span><input type="file" data-x-file accept="image/*,application/pdf" multiple hidden></label>'
+          : '') +
         '</div><p class="pc-sub">PDF, JPG or PNG. A photo of the bill is fine. This is the proof for Accounts and for VAT.</p></div>' +
         '<div class="pc-step" data-step="2"><div class="pc-step-h"><span class="pc-dot" data-dot="2">2</span><b>What did you buy?</b></div><div class="pc-fields">' +
         input('spentOn', 'Date', '', 'date') +
@@ -1553,7 +1544,7 @@
           : '') +
         '<span class="pc-grow"></span><button type="button" class="pc-btn" data-pcc-close>' +
         (editable ? 'Cancel' : 'Close') +
-        '</button></div></div></div></div>';
+        '</button></div><p class="pc-msg pc-msg-error" data-float-warn hidden></p></div></div></div>';
       const modal = mount.querySelector('.pc-modal');
       mount
         .querySelectorAll('[data-pcc-close]')
@@ -1562,10 +1553,65 @@
       const saveBtn = modal.querySelector('[data-pcc-save]');
       const q = (sel) => modal.querySelector(sel);
       const limit = dd.settings.largeExpenseLimit;
+      const size = (bytes) => (bytes ? Math.max(1, Math.round(bytes / 1024)) + ' KB' : '');
+      const attached = () => [
+        ...saved.filter((f) => !x.removed.includes(f.id)),
+        ...x.files.map((file, index) => ({ fileName: file.name, size: file.size, index })),
+      ];
+      function drawFiles() {
+        const list = attached();
+        q('[data-file-name]').textContent = list.length
+          ? list.length + (list.length === 1 ? ' file attached' : ' files attached')
+          : 'No file yet';
+        q('[data-file-sub]').textContent = list.length
+          ? 'At least one is required, up to ' + MAX_FILES
+          : 'Choose the bill or take a photo';
+        q('[data-files]').innerHTML = list
+          .map(
+            (f) =>
+              '<div class="pc-file"><span>' +
+              (f.url
+                ? '<a class="pc-link" target="_blank" rel="noopener" href="' +
+                  esc(f.url) +
+                  '">' +
+                  esc(f.fileName) +
+                  '</a>'
+                : esc(f.fileName) + ' <span class="pc-sub">' + size(f.size) + '</span>') +
+              '</span>' +
+              (editable
+                ? '<button type="button" class="pc-file-x" aria-label="Remove ' +
+                  esc(f.fileName) +
+                  '" ' +
+                  (f.id ? 'data-drop-saved="' + f.id : 'data-drop-new="' + f.index) +
+                  '">&times;</button>'
+                : '') +
+              '</div>',
+          )
+          .join('');
+        const btn = q('[data-file-btn]');
+        if (btn) {
+          btn.textContent = list.length ? '+ Add more files' : 'Choose file';
+          btn.parentElement.hidden = list.length >= MAX_FILES;
+        }
+        modal.querySelectorAll('[data-drop-saved]').forEach((b) =>
+          b.addEventListener('click', () => {
+            x.removed.push(b.dataset.dropSaved);
+            drawFiles();
+            status();
+          }),
+        );
+        modal.querySelectorAll('[data-drop-new]').forEach((b) =>
+          b.addEventListener('click', () => {
+            x.files.splice(Number(b.dataset.dropNew), 1);
+            drawFiles();
+            status();
+          }),
+        );
+      }
       function status() {
         const total = Number(String(x.totalAmount).replace(/,/g, ''));
         const trnOk = x.supplierTrn === '' || /^\d{15}$/.test(x.supplierTrn);
-        const s1 = Boolean(x.file || existing);
+        const s1 = attached().length > 0;
         const s2 = Boolean(
           x.categoryId &&
           x.description.trim() &&
@@ -1575,8 +1621,18 @@
           x.spentOn,
         );
         const needNote = total > limit;
+        const short =
+          editable &&
+          x.paidFrom === 'float' &&
+          total > 0 &&
+          total >
+            dd.balances.cashInHand +
+              (expense && expense.paidFrom === 'float' ? expense.totalAmount : 0) +
+              0.004;
         const s3 =
-          (x.paidFrom === 'float' || x.paidByName.trim()) && (!needNote || x.largeNote.trim());
+          !short &&
+          (x.paidFrom === 'float' || x.paidByName.trim()) &&
+          (!needNote || x.largeNote.trim());
         // A step shows its tick only when it and every step before it are done; the first
         // step still to do is the active (blue) one, as on the approved board.
         let earlier = true;
@@ -1614,7 +1670,20 @@
           dd.balances.cashInHand -
           (expense && expense.paidFrom === 'float' ? -expense.totalAmount : 0) -
           (total > 0 ? total : 0);
-        q('[data-float-after]').textContent = 'Cash in hand after this: ' + money(after);
+        const inHand = after + (total > 0 ? total : 0);
+        const over = short;
+        const floatLine = q('[data-float-after]');
+        floatLine.textContent = over
+          ? 'Not enough cash: only AED ' + money(Math.max(0, inHand)) + ' in hand'
+          : 'Cash in hand after this: ' + money(after);
+        floatLine.classList.toggle('pc-neg', over);
+        const warn = q('[data-float-warn]');
+        warn.hidden = !over;
+        warn.textContent = over
+          ? 'This expense is AED ' +
+            money(total - Math.max(0, inHand)) +
+            ' more than the cash in the float, so it cannot be saved as Float. Choose Own money, or wait for the float top-up.'
+          : '';
         if (saveBtn) saveBtn.disabled = !(s1 && s2 && s3) || x.busy;
       }
       modal.querySelectorAll('[data-x]').forEach((el) =>
@@ -1640,15 +1709,12 @@
       if (fileIn) {
         if (snap) fileIn.setAttribute('capture', 'environment');
         fileIn.addEventListener('change', () => {
-          x.file = fileIn.files[0] || null;
-          q('[data-file-name]').textContent = x.file
-            ? x.file.name
-            : existing
-              ? existing.fileName
-              : 'No file yet';
-          q('[data-file-sub]').textContent = x.file
-            ? Math.max(1, Math.round(x.file.size / 1024)) + ' KB, ready'
-            : 'Attached';
+          const room = MAX_FILES - attached().length;
+          const picked = [...fileIn.files];
+          x.files.push(...picked.slice(0, room));
+          fileIn.value = '';
+          say(err, picked.length > room ? 'Up to ' + MAX_FILES + ' files per expense.' : '', true);
+          drawFiles();
           status();
         });
         if (snap) setTimeout(() => fileIn.click(), 50);
@@ -1673,9 +1739,10 @@
               paidFrom: x.paidFrom,
               paidByName: x.paidFrom === 'own' ? x.paidByName : null,
               largeNote: x.largeNote,
+              removeFileIds: x.removed,
             }),
           );
-          if (x.file) fd.append('file', x.file);
+          x.files.forEach((file) => fd.append('file', file));
           try {
             await deps.upload(
               expense ? '/api/petty-cash/expenses/' + expense.id : '/api/petty-cash/expenses',
@@ -1708,6 +1775,7 @@
         });
       const radio = q('input[name="pcfrom"][value="' + x.paidFrom + '"]');
       if (radio) radio.checked = true;
+      drawFiles();
       status();
     }
 
@@ -1747,6 +1815,7 @@
         .join('');
       const total = Math.round(list.reduce((sum, e) => sum + e.totalAmount, 0) * 100) / 100;
       const inputVat = Math.round(list.reduce((sum, e) => sum + e.vatAmount, 0) * 100) / 100;
+      const creator = (v && v.createdByName) || d.userName || '';
       const sign = (label, who, when, verb) =>
         '<div class="sign-box">' +
         label +
@@ -1796,7 +1865,10 @@
         '</td></tr><tr><td>Attachments (invoices and receipts, in entry order)</td><td class="num">' +
         list.reduce((s, e) => s + e.files.length, 0) +
         ' files</td></tr></tbody></table>' +
-        '<div class="sign-row" style="grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px">' +
+        '<div class="sign-row" style="grid-template-columns:repeat(5,1fr);gap:10px;margin-top:40px">' +
+        '<div class="sign-box">Created by<br><span style="font-size:12px;font-weight:600">' +
+        esc(creator) +
+        '</span><br><span class="pc-p-small">signature / date</span></div>' +
         sign('Receiver', v && v.submittedByName, v && v.submittedAt, 'Submitted') +
         sign('Dept. Head', v && v.checkedByName, v && v.checkedAt, 'Checked') +
         sign('Accounts', v && v.verifiedByName, v && v.verifiedAt, 'Verified') +
@@ -1868,13 +1940,11 @@
         '</select></label>' +
         '<label class="pc-f"><span class="pc-lbl">Vouchers per month ' +
         tip(
-          'Choose 1 or 2. Entries not yet on a voucher stay open for the next one. Changing it never affects vouchers already submitted.',
+          'The most vouchers that can be prepared in one month. Entries not yet on a voucher stay open for the next one. Changing it never affects vouchers already submitted.',
         ) +
-        '</span><select class="pc-in" data-set="vouchersPerMonth"><option value="1"' +
-        (s.vouchersPerMonth === 1 ? ' selected' : '') +
-        '>1</option><option value="2"' +
-        (s.vouchersPerMonth === 2 ? ' selected' : '') +
-        '>2</option></select></label>' +
+        '</span><input class="pc-in" data-set="vouchersPerMonth" type="number" min="1" max="10" step="1" value="' +
+        s.vouchersPerMonth +
+        '"><span class="pc-sub">Default 4. A limit only: you can prepare fewer. Allowed 1 to 10.</span></label>' +
         '<label class="pc-f"><span class="pc-lbl">Largest single expense (AED)</span><input class="pc-in" data-set="largeExpenseLimit" inputmode="decimal" value="' +
         money(s.largeExpenseLimit) +
         '"><span class="pc-sub">Above this needs a note for Management.</span></label></div>' +
@@ -1883,6 +1953,39 @@
         '</tbody></table>' +
         '<p class="pc-sub pc-pad">Permissions in Roles and Permissions: see petty cash, add expenses (custodian), check (Service Head), approve, manage settings.</p><div class="pc-actions"><button type="button" class="pc-btn" data-cat-add>+ Add category</button><span class="pc-grow"></span><button type="button" class="pc-btn pc-btn-primary" data-set-save>Save settings</button></div><p class="pc-msg" data-set-msg hidden></p></div></div>';
       const msg = root.querySelector('[data-set-msg]');
+      const checks = [
+        ['floatAmount', (n) => n > 0, 'Float must be more than zero.'],
+        ['lowCashAlert', (n) => n >= 0, 'This cannot be negative.'],
+        ['largeExpenseLimit', (n) => n >= 0, 'This cannot be negative.'],
+        [
+          'vouchersPerMonth',
+          (n) => Number.isInteger(n) && n >= 1 && n <= 10,
+          'Choose a number from 1 to 10.',
+        ],
+      ];
+      const validate = () => {
+        let good = true;
+        checks.forEach(([key, ok, text]) => {
+          const box = root.querySelector('[data-set="' + key + '"]');
+          const raw = box.value.replace(/,/g, '').trim();
+          const valid = raw !== '' && ok(Number(raw));
+          let note = box.parentElement.querySelector('[data-set-err]');
+          if (!note) {
+            note = document.createElement('span');
+            note.className = 'pc-msg pc-msg-error';
+            note.dataset.setErr = '';
+            box.after(note);
+          }
+          note.textContent = valid ? '' : text;
+          note.hidden = valid;
+          box.style.borderColor = valid ? '' : '#d92d20';
+          good = good && valid;
+        });
+        root.querySelector('[data-set-save]').disabled = !good;
+      };
+      checks.forEach(([key]) =>
+        root.querySelector('[data-set="' + key + '"]').addEventListener('input', validate),
+      );
       const sync = () => {
         root
           .querySelectorAll('[data-cat-name]')

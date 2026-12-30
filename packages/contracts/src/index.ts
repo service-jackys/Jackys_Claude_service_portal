@@ -2765,11 +2765,12 @@ export const pettyExpenseSchema = z.object({
     .max(500)
     .nullish()
     .transform((value) => value || null),
+  removeFileIds: z.array(z.string().regex(/^\d+$/)).max(20).optional(),
 });
 export const pettySettingsSchema = z.object({
-  floatAmount: z.coerce.number().min(0).max(1_000_000),
+  floatAmount: z.coerce.number().positive('The float must be more than zero.').max(1_000_000),
   lowCashAlert: z.coerce.number().min(0).max(1_000_000),
-  vouchersPerMonth: z.coerce.number().int().min(1).max(2).default(2),
+  vouchersPerMonth: z.coerce.number().int().min(1).max(10).default(4),
   largeExpenseLimit: z.coerce.number().min(0).max(1_000_000),
   custodianProfileId: z
     .string()

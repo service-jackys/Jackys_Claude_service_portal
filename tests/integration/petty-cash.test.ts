@@ -65,6 +65,7 @@ test(
         lowCashAlert: 500,
         largeExpenseLimit: 500,
         custodianProfileId: profileId,
+        vouchersPerMonth: 2,
         categories: view.categories.map((c) => ({
           id: c.id,
           name: c.name,
@@ -90,25 +91,72 @@ test(
       };
 
       // A receipt is required, the form is validated, readers cannot write
+      await assert.rejects(() => service.createExpense(custodian, form, []), /Attach the invoice/);
       await assert.rejects(
-        () => service.createExpense(custodian, form, undefined),
-        /Attach the invoice/,
-      );
-      await assert.rejects(
-        () => service.createExpense(custodian, { ...form, supplierTrn: '1234' }, pdf()),
+        () => service.createExpense(custodian, { ...form, supplierTrn: '1234' }, [pdf()]),
         /15 digits/,
       );
       await assert.rejects(
-        () => service.createExpense(custodian, { ...form, paidFrom: 'own' }, pdf()),
+        () => service.createExpense(custodian, { ...form, paidFrom: 'own' }, [pdf()]),
         /name of the person/,
       );
       await assert.rejects(
-        () => service.createExpense(custodian, { ...form, totalAmount: 800 }, pdf()),
+        () => service.createExpense(custodian, { ...form, totalAmount: 800 }, [pdf()]),
         /note for Management/,
       );
-      await assert.rejects(() => service.createExpense(reader, form, pdf()), /cannot add/);
+      await assert.rejects(() => service.createExpense(reader, form, [pdf()]), /cannot add/);
 
-      const first = await service.createExpense(custodian, form, pdf());
+      // The float never goes below zero; own money is not limited by it; up to 5 files an expense
+      await assert.rejects(
+        () =>
+          service.createExpense(
+            custodian,
+            { ...form, totalAmount: base_cash + 1, largeNote: 'big' },
+            [pdf()],
+          ),
+        /Not enough cash in the float/,
+      );
+      await assert.rejects(
+        () =>
+          service.createExpense(
+            custodian,
+            form,
+            Array.from({ length: 6 }, () => pdf()),
+          ),
+        /up to 5 files/,
+      );
+      const several = await service.createExpense(custodian, { ...form, totalAmount: 10 }, [
+        pdf('a.pdf'),
+        pdf('b.pdf'),
+      ]);
+      const filesOfSeveral = async () =>
+        (await service.overview(admin, month)).expenses.find((e) => e.id === several?.id)?.files ??
+        [];
+      const two = await filesOfSeveral();
+      assert.equal(two.length, 2);
+      await assert.rejects(
+        () =>
+          service.updateExpense(
+            custodian,
+            several!.id,
+            { ...form, totalAmount: 10, removeFileIds: two.map((f) => f.id) },
+            [],
+          ),
+        /at least one/,
+      );
+      await service.updateExpense(
+        custodian,
+        several!.id,
+        { ...form, totalAmount: 10, removeFileIds: [two[0].id] },
+        [pdf('c.pdf')],
+      );
+      assert.deepEqual(
+        (await filesOfSeveral()).map((f) => f.fileName),
+        ['b.pdf', 'c.pdf'],
+      );
+      await service.removeExpense(custodian, several!.id);
+
+      const first = await service.createExpense(custodian, form, [pdf()]);
       assert.equal(first?.vatAmount, 12.5);
       const second = await service.createExpense(
         custodian,
@@ -121,7 +169,7 @@ test(
           paidFrom: 'own',
           paidByName: 'Helper 1',
         },
-        pdf('receipt.pdf'),
+        [pdf('receipt.pdf')],
       );
       assert.equal(second?.vatAmount, 0);
       assert.equal(second?.supplierTrn, null);
@@ -177,7 +225,7 @@ test(
       const third = await service.createExpense(
         custodian,
         { ...form, supplier: 'Late shop', totalAmount: 20, supplierTrn: '' },
-        pdf('late.pdf'),
+        [pdf('late.pdf')],
       );
       const withOpen = await service.overview(admin, month);
       assert.equal(withOpen.expenses.find((e) => e.id === third?.id)?.locked, false);
@@ -311,7 +359,7 @@ test(
       await service.createExpense(
         custodian,
         { ...form, supplier: 'Second batch', totalAmount: 10, supplierTrn: '' },
-        pdf('second.pdf'),
+        [pdf('second.pdf')],
       );
       const bookNow = (await service.overview(admin, month)).balances.cashInHand;
       await service.voucherAction(custodian, month, { action: 'count', countedCash: bookNow });
@@ -322,7 +370,7 @@ test(
       await service.createExpense(
         custodian,
         { ...form, supplier: 'Third batch', totalAmount: 5, supplierTrn: '' },
-        pdf('third.pdf'),
+        [pdf('third.pdf')],
       );
       await assert.rejects(
         () => service.voucherAction(custodian, month, { action: 'count', countedCash: 1 }),
