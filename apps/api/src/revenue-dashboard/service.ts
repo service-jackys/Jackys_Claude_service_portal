@@ -93,6 +93,8 @@ import {
 import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import { invoiceCredit } from './credit.js';
 import { revenueGroupCredited } from './credited-group.js';
+import { plainWording } from './wording.js';
+import { readWorkbookInfo, writeWorkbookInfo } from '../../../../packages/db/src/revenue-display.js';
 import { buildBudgetWorkbook, buildRevenueSourceWorkbook } from './download.js';
 import { buildRevenueReportWorkbook } from './export.js';
 import {
@@ -128,7 +130,7 @@ export class RevenueDashboardServiceError extends Error {
       | 'invalid-rates'
       | 'no-upload'
       | 'not-confirmed'
-      | 'no-custom-rates',
+      | 'no-custom-rates' | 'invalid-setting',
     message: string,
   ) {
     super(message);
@@ -140,6 +142,20 @@ export type UploadedWorkbook = { originalname: string; size: number; buffer: Buf
 export const MAX_WORKBOOK_BYTES = 40 * 1024 * 1024;
 
 export function createRevenueDashboardService(pool: Pool) {
+  // Who sees master workbook information (modification #463): everyone, Admin only, or nobody.
+  async function workbookDisplay(permissions: string[]) {
+    const workbookInfo = await readWorkbookInfo(pool);
+    const isAdmin = permissions.includes('*');
+    const hidden = !(workbookInfo === 'all' || (workbookInfo === 'admin' && isAdmin));
+    return { workbookInfo, hidden, canChange: isAdmin };
+  }
+
+  async function saveWorkbookDisplay(value: unknown, profileId: string) {
+    if (value !== 'all' && value !== 'admin' && value !== 'none')
+      throw new RevenueDashboardServiceError('invalid-setting', 'Choose Everyone, Admin only or Nobody.');
+    await writeWorkbookInfo(pool, value, profileId);
+  }
+
   const pricing = createPricingConfigService(pool);
   // Check once when the API starts, so the first person to open the dashboard after a release sees fresh figures.
   if (process.env.NODE_ENV !== 'test') setTimeout(() => void ensureFresh(), 5000).unref();
@@ -436,6 +452,7 @@ export function createRevenueDashboardService(pool: Pool) {
     query: Record<string, unknown>,
     profileId?: string,
     requestId: string = randomUUID(),
+    hideWorkbook = false,
   ) {
     const filters = revenueFilterQuerySchema.parse(query) as RevenueFilters;
     const client = await pool.connect();
@@ -447,6 +464,7 @@ export function createRevenueDashboardService(pool: Pool) {
           'No revenue workbook has been uploaded yet.',
         );
       const data = {
+        hideWorkbook,
         batch,
         filters,
         total: await revenueGroup(client, batch.id, filters, 'jobType'),
@@ -491,7 +509,7 @@ export function createRevenueDashboardService(pool: Pool) {
     return withActive((client, batchId) => clubbedJobs(client, batchId, filters));
   }
 
-  async function exportClubbedJobs(query: Record<string, unknown>) {
+  async function exportClubbedJobs(query: Record<string, unknown>, hideWorkbook = false) {
     const filters = revenueFilterQuerySchema.parse(query) as RevenueFilters;
     const client = await pool.connect();
     try {
@@ -507,7 +525,7 @@ export function createRevenueDashboardService(pool: Pool) {
           .filter(([, v]) => v)
           .map(([k, v]) => `${k}: ${v}`)
           .join(', ') || 'All data';
-      return await buildClubbedJobsWorkbook(data, text, String(batch.fileName));
+      return await buildClubbedJobsWorkbook(data, text, hideWorkbook ? '' : String(batch.fileName));
     } finally {
       client.release();
     }
@@ -517,6 +535,7 @@ export function createRevenueDashboardService(pool: Pool) {
     query: Record<string, unknown>,
     profileId?: string,
     requestId: string = randomUUID(),
+    hideWorkbook = false,
   ) {
     const parsed = revenueViewExportQuerySchema.parse(query);
     const { groupBy, viewPath, ...filterFields } = parsed;
@@ -545,6 +564,7 @@ export function createRevenueDashboardService(pool: Pool) {
           }
         : null;
       const workbook = await buildRevenueViewWorkbook({
+        hideWorkbook,
         batch,
         filters,
         groupBy: groupBy ?? 'jobs',
@@ -805,7 +825,10 @@ export function createRevenueDashboardService(pool: Pool) {
   }
 
   // Not-charged list for management (#255): one row per invoice the cap left uncharged.
-  async function salespersonTransportExport(query: Record<string, unknown>) {
+  async function salespersonTransportExport(
+    query: Record<string, unknown>,
+    hideWorkbook = false,
+  ) {
     const res = await salespersonTransport(query);
     if (!res.data)
       throw new RevenueDashboardServiceError('no-data', 'No master workbook uploaded.');
@@ -838,8 +861,8 @@ export function createRevenueDashboardService(pool: Pool) {
     info.addRows([
       ['Sales person', d.salesPerson],
       ['Filters', JSON.stringify(revenueFilterQuerySchema.parse(query))],
-      ['Transport rules', d.rulesLabel],
-      ['Source', res.batch?.fileName ?? ''],
+      ['Transport rules', hideWorkbook ? plainWording(d.rulesLabel) : d.rulesLabel],
+      ...(hideWorkbook ? [] : [['Source', res.batch?.fileName ?? '']]),
     ]);
     info.getColumn(1).width = 18;
     info.getColumn(2).width = 80;
@@ -2372,7 +2395,12 @@ export function createRevenueDashboardService(pool: Pool) {
     };
   }
 
-  async function scenarioExport(body: unknown, profileId: string, requestId?: string) {
+  async function scenarioExport(
+    body: unknown,
+    profileId: string,
+    requestId?: string,
+    hideWorkbook = false,
+  ) {
     const { batch, settings, result } = await scenarioCompute(body);
     const client = await pool.connect();
     try {
@@ -2387,7 +2415,7 @@ export function createRevenueDashboardService(pool: Pool) {
     } finally {
       client.release();
     }
-    return buildScenarioWorkbook(batch.fileName, settings, result);
+    return buildScenarioWorkbook(hideWorkbook ? '' : batch.fileName, settings, result);
   }
 
   // Writes the locked custom rates into Pricing Masters (D+I Admin Entry). Both confirmation steps
@@ -2457,6 +2485,8 @@ export function createRevenueDashboardService(pool: Pool) {
   }
 
   return {
+    workbookDisplay,
+    saveWorkbookDisplay,
     importWorkbook,
     downloadBatch,
     batches,

@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { ScenarioResult, ScenarioSettings } from './scenario-run.js';
 import { dayFirst } from '../day-first.js';
+import { hideWorkbookWording } from './wording.js';
 
 // "Export comparison" workbook of the Scenario test tab (modification #304).
 const NAVY = 'FF10233F';
@@ -48,7 +49,7 @@ export async function buildScenarioWorkbook(
     'Scenario test: new fridge pricing logic (TEST ONLY, nothing is changed)',
   ]);
   title.font = { name: FONT, bold: true, size: 13, color: { argb: NAVY } };
-  sum.addRow([`Workbook: ${fileName}`]).font = { name: FONT, size: 10 };
+  sum.addRow([fileName ? `Workbook: ${fileName}` : '']).font = { name: FONT, size: 10 };
   sum.addRow([]);
   header(sum.addRow(['', 'Old logic (live rates)', 'New logic (scenario rates)', 'Difference']));
   for (const [label, a, b] of [['Total revenue', result.current, result.scenario]] as const) {
@@ -149,5 +150,6 @@ export async function buildScenarioWorkbook(
       .map((i) => [i.invoice, i.customer, i.jobType, i.units, i.litres, i.litresSource, i.rule]),
   );
   sum.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BAND } };
+  if (!fileName) hideWorkbookWording(wb);
   return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

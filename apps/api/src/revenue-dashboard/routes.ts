@@ -14,6 +14,27 @@ const upload = multer({
   limits: { fileSize: MAX_WORKBOOK_BYTES, files: 1 },
 });
 
+// Without the Transport rules tab (modification #463) a user still gets the one line the other tabs
+// show about trip charges, never the rules, the day list or the workbook comparison.
+function transportNoticeOnly(data: unknown) {
+  const full = data as Record<string, unknown> & {
+    summary?: { byJobType?: { key: string }[] } | null;
+  };
+  return {
+    batch: full.batch,
+    label: full.label,
+    preset: full.preset,
+    installTier: full.installTier,
+    rules: {},
+    matchesWorkbook: true,
+    appliedToActive: true,
+    notRecalculated: false,
+    summary: {
+      byJobType: (full.summary?.byJobType ?? []).filter((row) => row.key === 'TRANSPORT'),
+    },
+  };
+}
+
 export function createRevenueDashboardHandlers(
   service: RevenueDashboardService,
   requirePermission: (permission: string) => RequestHandler,
@@ -23,6 +44,9 @@ export function createRevenueDashboardHandlers(
   const logicOrRateCard = requireAnyPermission
     ? requireAnyPermission(['revenue_dashboard.tab_logic', 'revenue_dashboard.tab_rate_card'])
     : requirePermission('revenue_dashboard.tab_logic');
+  // Excel downloads follow the same setting as the screens (modification #463).
+  const hides = async (response: Parameters<RequestHandler>[1]) =>
+    (await service.workbookDisplay((response.locals.auth as ApplicationAuth).permissions)).hidden;
   return {
     importWorkbook: [
       requirePermission('revenue_dashboard.write'),
@@ -215,7 +239,10 @@ export function createRevenueDashboardHandlers(
       requirePermission('revenue_dashboard.tab_logic'),
       async (request, response, next) => {
         try {
-          const buffer = await service.salespersonTransportExport(request.query);
+          const buffer = await service.salespersonTransportExport(
+            request.query,
+            await hides(response),
+          );
           response
             .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             .set('Content-Disposition', 'attachment; filename="transport-not-charged.xlsx"')
@@ -239,11 +266,56 @@ export function createRevenueDashboardHandlers(
         }
       },
     ],
+    getDisplay: [
+      requireAnyPermission
+        ? requireAnyPermission([
+            'revenue_dashboard.read',
+            'revenue_dashboard.budget_actual',
+            'revenue_dashboard.budget_variance',
+          ])
+        : requirePermission('revenue_dashboard.read'),
+      async (_request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          response.json(await service.workbookDisplay(auth.permissions));
+        } catch (error) {
+          next(error);
+        }
+      },
+    ],
+    saveDisplay: [
+      requirePermission('revenue_dashboard.write'),
+      async (request, response, next) => {
+        try {
+          const auth = response.locals.auth as ApplicationAuth;
+          if (!auth.permissions.includes('*')) {
+            problem(response, 403, 'forbidden', 'Forbidden', 'Only the Admin can change this.');
+            return;
+          }
+          await service.saveWorkbookDisplay(
+            (request.body as { workbookInfo?: unknown } | undefined)?.workbookInfo,
+            auth.profileId,
+          );
+          response.json(await service.workbookDisplay(auth.permissions));
+        } catch (error) {
+          if (error instanceof RevenueDashboardServiceError) {
+            problem(response, 400, error.code, 'Bad Request', error.message);
+            return;
+          }
+          next(error);
+        }
+      },
+    ],
     transportRules: [
       requirePermission('revenue_dashboard.read'),
       async (request, response, next) => {
         try {
-          response.json(await service.transportRules(request.query as Record<string, unknown>));
+          const auth = response.locals.auth as ApplicationAuth;
+          const full = await service.transportRules(request.query as Record<string, unknown>);
+          const allowed =
+            auth.permissions.includes('*') ||
+            auth.permissions.includes('revenue_dashboard.tab_transport');
+          response.json(allowed ? full : transportNoticeOnly(full));
         } catch (error) {
           next(error);
         }
@@ -437,6 +509,7 @@ export function createRevenueDashboardHandlers(
             request.body,
             auth.profileId,
             request.header('x-request-id') ?? undefined,
+            await hides(response),
           );
           response
             .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -474,6 +547,7 @@ export function createRevenueDashboardHandlers(
             request.query,
             auth.profileId,
             request.header('x-request-id') ?? undefined,
+            await hides(response),
           );
           response
             .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
@@ -502,7 +576,7 @@ export function createRevenueDashboardHandlers(
       requirePermission('revenue_dashboard.export'),
       async (request, response, next) => {
         try {
-          const buffer = await service.exportClubbedJobs(request.query);
+          const buffer = await service.exportClubbedJobs(request.query, await hides(response));
           response
             .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             .set('Content-Disposition', 'attachment; filename="clubbed-jobs.xlsx"')
@@ -525,6 +599,7 @@ export function createRevenueDashboardHandlers(
             request.query,
             auth.profileId,
             request.header('x-request-id') ?? undefined,
+            await hides(response),
           );
           response
             .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

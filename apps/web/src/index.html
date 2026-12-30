@@ -2646,6 +2646,35 @@
       /* Service Revenue + Budget dashboards (modification.md #49, #50) --
          card, KPI, sub-tab, chart-box and table styling follows the legacy
          portal's Revenue Dashboard. */
+      /* #463: master workbook information hidden (Admin > Masters > Revenue). */
+      body.rd-nowb [data-wb],
+      body.rd-nowb .rd-hero .trio,
+      body.rd-nowb .rd-hero .bars,
+      body.rd-nowb .rd-hero .rd-why,
+      body.rd-nowb .rd-hero .chip,
+      body.rd-nowb #revenueDashWorkspace .rl-hero:not(.rl-hero-slim),
+      body.rd-nowb #revenueDashWorkspace .rl-flow {
+        display: none !important;
+      }
+      body.rd-nowb .rd-hero .rd-hero-body {
+        grid-template-columns: 1fr;
+      }
+      .rd-wb-choice {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        margin: 0 0 10px;
+      }
+      .rd-wb-choice input {
+        width: auto;
+        min-height: 0;
+        flex: none;
+        margin-top: 3px;
+      }
+      .rd-wb-choice small {
+        display: block;
+        color: var(--muted, #64748b);
+      }
       .rd-banner {
         margin: 0 0 0.6rem;
       }
@@ -26083,6 +26112,7 @@
                   ><span class="tooltip" tabindex="0"
                     ><span class="tooltip-icon" aria-hidden="true">i</span
                     ><span class="tooltip-bubble" role="tooltip"
+                      data-wb-alt="Commercial revenue reporting."
                       >Commercial revenue reporting from the master Service Dashboard workbook, kept
                       separate from the operational dashboard. Until ERP data access exists, an
                       admin uploads the workbook to refresh these figures.</span
@@ -26102,6 +26132,7 @@
                   ><span class="tooltip" tabindex="0"
                     ><span class="tooltip-icon" aria-hidden="true">i</span
                     ><span class="tooltip-bubble" role="tooltip"
+                      data-wb-alt="The service budget compared with actual revenue, month by month."
                       >The prepared service budget compared with actual revenue from the uploaded
                       revenue workbook, month by month.</span
                     ></span
