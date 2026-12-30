@@ -4,6 +4,7 @@ import multer from 'multer';
 import type { ApplicationAuth } from '../auth/application-auth.js';
 import { problem } from '../api/problem.js';
 import {
+  isRevenueAdmin,
   MAX_WORKBOOK_BYTES,
   RevenueDashboardServiceError,
   type RevenueDashboardService,
@@ -46,7 +47,7 @@ export function createRevenueDashboardHandlers(
     : requirePermission('revenue_dashboard.tab_logic');
   // Excel downloads follow the same setting as the screens (modification #463).
   const hides = async (response: Parameters<RequestHandler>[1]) =>
-    (await service.workbookDisplay((response.locals.auth as ApplicationAuth).permissions)).hidden;
+    (await service.workbookDisplay(response.locals.auth as ApplicationAuth)).hidden;
   return {
     importWorkbook: [
       requirePermission('revenue_dashboard.write'),
@@ -277,7 +278,7 @@ export function createRevenueDashboardHandlers(
       async (_request, response, next) => {
         try {
           const auth = response.locals.auth as ApplicationAuth;
-          response.json(await service.workbookDisplay(auth.permissions));
+          response.json(await service.workbookDisplay(auth));
         } catch (error) {
           next(error);
         }
@@ -288,7 +289,7 @@ export function createRevenueDashboardHandlers(
       async (request, response, next) => {
         try {
           const auth = response.locals.auth as ApplicationAuth;
-          if (!auth.permissions.includes('*')) {
+          if (!isRevenueAdmin(auth)) {
             problem(response, 403, 'forbidden', 'Forbidden', 'Only the Admin can change this.');
             return;
           }
@@ -296,7 +297,7 @@ export function createRevenueDashboardHandlers(
             (request.body as { workbookInfo?: unknown } | undefined)?.workbookInfo,
             auth.profileId,
           );
-          response.json(await service.workbookDisplay(auth.permissions));
+          response.json(await service.workbookDisplay(auth));
         } catch (error) {
           if (error instanceof RevenueDashboardServiceError) {
             problem(response, 400, error.code, 'Bad Request', error.message);

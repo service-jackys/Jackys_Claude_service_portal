@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 464,
+    "title": "Revenue tab: Admin role can change the setting, layout as mocked up",
+    "area": "Revenue",
+    "date": "2026-12-30",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 463,
     "title": "Hide master workbook information, Revenue tab in Masters, Transport rules tick",
     "area": "Revenue",

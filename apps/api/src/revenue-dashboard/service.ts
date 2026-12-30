@@ -141,11 +141,16 @@ export type UploadedWorkbook = { originalname: string; size: number; buffer: Buf
 
 export const MAX_WORKBOOK_BYTES = 40 * 1024 * 1024;
 
+// The Admin role counts as Admin whether or not the login also carries the '*' shortcut
+// (modification #464): a login moved to the Admin role later has only the role.
+export const isRevenueAdmin = (user: { permissions: string[]; roles?: string[] }) =>
+  user.permissions.includes('*') || Boolean(user.roles?.includes('admin'));
+
 export function createRevenueDashboardService(pool: Pool) {
   // Who sees master workbook information (modification #463): everyone, Admin only, or nobody.
-  async function workbookDisplay(permissions: string[]) {
+  async function workbookDisplay(user: { permissions: string[]; roles?: string[] }) {
     const workbookInfo = await readWorkbookInfo(pool);
-    const isAdmin = permissions.includes('*');
+    const isAdmin = isRevenueAdmin(user);
     const hidden = !(workbookInfo === 'all' || (workbookInfo === 'admin' && isAdmin));
     return { workbookInfo, hidden, canChange: isAdmin };
   }

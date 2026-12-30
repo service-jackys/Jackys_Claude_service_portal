@@ -8342,3 +8342,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Built, waiting for review
 - Scope: Admin > Masters has a new Revenue tab with the Service Dashboard master and Service Budget workbook uploads (moved off the dashboard and budget pages) and a setting for master workbook information: Everyone (default), Admin only or Nobody. When hidden, the revenue dashboard, budget pages, Ask AI and Excel downloads show no file names, workbook comparisons, columns or wording; figures are unchanged. New permission "Service Revenue Dashboard tab: Transport rules", granted at first to every role that could already open the dashboard. Migration 141.
+
+## Modification #464 — Revenue tab: Admin role can change the setting, layout as mocked up
+
+- Date: 2026-12-30
+- Status: Built, waiting for review
+- Scope: A login with the Admin role can now change the master workbook information setting (before, only the first kind of admin account could), and "Admin only" counts that login as Admin. Admin > Masters > Revenue now looks as approved: dark title banner, section cards and the standard blue Upload buttons. No database change.
