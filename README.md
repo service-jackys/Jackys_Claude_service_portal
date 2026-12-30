@@ -418,6 +418,18 @@ What is migrated: technicians, appointments (including cancelled ones), job card
 2. Fix anything you want in the sheet. Typos in phone numbers, brands and invoice numbers are cheapest to fix there. The importer reports what it changed in `exports/import-report/import-issues.csv`.
 3. Decide the freeze time and tell the team that nobody enters data in the old sheet after it.
 
+### Clear only the petty cash test entries
+
+Removes petty cash expenses, vouchers and their uploaded receipts and signed scans. Float, custodian,
+categories and permissions are kept. Stop the portal first.
+
+```
+npm run db:clear-petty-cash
+npm run db:clear-petty-cash -- --apply --confirm <database name>
+```
+
+The first command only shows what would be removed. The database name is printed on its first line.
+
 ### Cutover steps
 
 1. **Freeze the sheet.** In Google Sheets choose Share and set everyone to Viewer, or protect the sheets. From now on nothing new is entered in the old system.

@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 465,
+    "title": "Clear petty cash test entries only",
+    "area": "General",
+    "date": "2026-12-30",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 464,
     "title": "Revenue tab: Admin role can change the setting, layout as mocked up",
     "area": "Revenue",

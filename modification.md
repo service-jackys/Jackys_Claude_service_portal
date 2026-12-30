@@ -8348,3 +8348,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Built, waiting for review
 - Scope: A login with the Admin role can now change the master workbook information setting (before, only the first kind of admin account could), and "Admin only" counts that login as Admin. Admin > Masters > Revenue now looks as approved: dark title banner, section cards and the standard blue Upload buttons. No database change.
+
+## Modification #465 — Clear petty cash test entries only
+
+- Date: 2026-12-30
+- Status: Done
+- Scope: New command `npm run db:clear-petty-cash` (dry run by default) removes petty cash expenses, vouchers, uploaded files and their audit entries before Accounts testing; settings, categories and other modules are kept.
