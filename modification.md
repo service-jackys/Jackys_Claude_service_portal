@@ -8366,3 +8366,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Done
 - Scope: The bell groups items by type (Petty cash, Quotations, Service types, Fleet). A Clear all icon removes everything except items still waiting for that person, for that person only. A "Desktop notifications" row turns browser pop-ups on or off (chat alerts use the same switch in that browser); the server checks once a minute and sends one pop-up for each item that newly starts waiting, including with the portal closed. Needs the VAPID keys in `.env`. Clicking an item or pop-up opens its page. Migration 143.
+
+## Modification #468 — Clearer month close, send back for Accounts, Add expense layouts
+
+- Date: 2026-12-30
+- Status: Done
+- Scope: Month close shows the person's own step at the top with the voucher's expenses and receipts listed under the vouchers; the checklist and Prepare voucher show only to the custodian. Accounts can send a voucher back with a reason while it waits for their verification, and the custodian gets a bell item. Admin > Form layouts has a new row, Petty cash: add expense (Classic stays the default). Migration 144.

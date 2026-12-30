@@ -8,6 +8,7 @@ export const formPageKeys = [
   'quotation',
   'inspection',
   'di-job',
+  'petty-expense',
 ] as const;
 export type FormPageKey = (typeof formPageKeys)[number];
 

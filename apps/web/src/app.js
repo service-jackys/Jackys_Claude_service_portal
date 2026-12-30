@@ -1053,6 +1053,7 @@
     { key: 'quotation', name: 'Quotation (new and edit)' },
     { key: 'inspection', name: 'Inspection quotation' },
     { key: 'di-job', name: 'Delivery + Installation: New job' },
+    { key: 'petty-expense', name: 'Petty cash: add expense' },
   ];
   let formLayouts = {};
   const formWorkflows = {};
@@ -27221,6 +27222,12 @@ ${bodyHtml}
         logo: JDI_LOGO_DATA_URI,
         printShell: printDocumentShell,
         openPrint: openPrintWindow,
+        // The Add expense pop-up follows Admin > Form layouts (#468); classic returns nothing.
+        formLayout: (config) => {
+          const layout = formLayouts['petty-expense'] || 'classic';
+          if (layout === 'classic' || !window.JdWorkflow) return null;
+          return window.JdWorkflow.attach({ ...config, layout });
+        },
         openSettings: () => {
           mastersTab = 'petty-cash';
           setWorkspaceMode('masters');
@@ -33766,6 +33773,7 @@ ${bodyHtml}
     quotation: ['29 fields plus units and charges', 'step-bar'],
     inspection: ['23 fields · customer, products, faulty parts', 'step-bar'],
     'di-job': ['Job, customer and sales, salesman groups, items', 'side-rail'],
+    'petty-expense': ['Receipt, what you bought, who paid', 'classic'],
   };
   function formLayoutThumb(kind) {
     const bar = (css) => '<i style="' + css + '"></i>';
@@ -33846,7 +33854,7 @@ ${bodyHtml}
         const row = byKey[page.key] || { layout: 'classic' };
         const meta = FORM_LAYOUT_META[page.key] || ['', ''];
         const buildReady =
-          page.key === 'job-card-view' || Object.values(WF_INSTANCES).some((i) => i.page === page.key);
+          page.key === 'job-card-view' || page.key === 'petty-expense' || Object.values(WF_INSTANCES).some((i) => i.page === page.key);
         return (
           '<div class="fl-row" data-page="' + page.key + '"><div><div class="fl-name">' + escapeHtml(page.name) + '</div><div class="fl-meta">' +
           escapeHtml(meta[0]) +
@@ -33858,8 +33866,8 @@ ${bodyHtml}
             const disabled = kind !== 'classic' && !buildReady;
             return (
               '<button type="button" class="fl-opt' + (on ? ' is-on' : '') + '" data-kind="' + kind + '"' + (disabled ? ' disabled style="opacity:.4;cursor:not-allowed"' : '') + ' aria-pressed="' + on + '">' +
-              '<div class="fl-th">' + formLayoutThumb(kind) + '</div><span><i class="fl-radio"></i>' + escapeHtml(name) + '</span><small>' + escapeHtml(note) +
-              (kind === meta[1] ? '<span class="fl-sug">suggested</span>' : '') + '</small></button>'
+              '<div class="fl-th">' + formLayoutThumb(kind) + '</div><span><i class="fl-radio"></i>' + escapeHtml(name) + '</span><small>' + escapeHtml(page.key === 'petty-expense' && kind === 'classic' ? 'current pop-up' : note) +
+              (page.key !== 'petty-expense' && kind === meta[1] ? '<span class="fl-sug">suggested</span>' : '') + '</small></button>'
             );
           }).join('') +
           '</div></div>'

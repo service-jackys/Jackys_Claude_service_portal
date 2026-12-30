@@ -624,12 +624,14 @@ export function createPettyCashService(pool: Pool) {
           difference_at: now,
         });
       } else {
-        if (!has(auth, 'petty_cash.check') && !has(auth, 'petty_cash.approve'))
+        // Accounts may send a voucher back only while it is waiting for their verification.
+        const accountsTurn = status === 'checked' && has(auth, 'petty_cash.release');
+        if (!has(auth, 'petty_cash.check') && !has(auth, 'petty_cash.approve') && !accountsTurn)
           throw new PettyCashError('forbidden', 'You cannot reopen the voucher.');
         if (status === 'draft' || status === 'released' || status === 'received')
           throw new PettyCashError('invalid', 'This voucher cannot be reopened.');
         if (!body.reason || body.reason.length < 3)
-          throw new PettyCashError('invalid', 'Give a reason for reopening.');
+          throw new PettyCashError('invalid', 'Give a reason for sending it back.');
         // Only one draft at a time: a draft that only holds a cash count is dropped.
         for (const other of vouchers) {
           if (other.id !== id && other.status === 'draft')
@@ -727,6 +729,17 @@ export function createPettyCashService(pool: Pool) {
     try {
       const items = [];
       for (const item of await listPettyVouchers(client)) {
+        if (item.status === 'draft' && item.reopenReason && has(auth, 'petty_cash.write')) {
+          items.push({
+            id: `petty-reopened:${item.id}`,
+            kind: 'petty_cash',
+            title: `Petty cash ${item.voucherNo}: sent back to you`,
+            detail: `Reason: ${item.reopenReason}`,
+            at: new Date(),
+            link: 'petty-cash',
+            level: 'attention' as const,
+          });
+        }
         const step = nextStep[item.status];
         if (step) {
           const mine = has(auth, step.code);
