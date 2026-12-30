@@ -19274,6 +19274,7 @@ ${bodyHtml}
     if (hasPermission('leave_planner.manage')) tabs.push(['staff', 'Service staff']);
     if (hasPermission('petty_cash.manage')) tabs.push(['petty-cash', 'Petty cash']);
     if (hasPermission('quotation_link.manage')) tabs.push(['quotation-link', 'Quotation linking']);
+    if (hasPermission('revenue_dashboard.write')) tabs.push(['revenue', 'Revenue']);
     if (!tabs.some(([key]) => key === mastersTab)) mastersTab = tabs[0][0];
     root.innerHTML =
       '<div class="ws-tabs" role="tablist" aria-label="Masters">' +
@@ -19306,6 +19307,7 @@ ${bodyHtml}
     else if (mastersTab === 'staff') await getLeaveUi().renderStaffMaster(body);
     else if (mastersTab === 'petty-cash') await getPettyCashUi().renderSettings(body);
     else if (mastersTab === 'quotation-link') await getQuotationLinkUi().renderSettings(body);
+    else if (mastersTab === 'revenue') await renderRevenueMastersTab(body);
     else if (mastersTab === 'ai') {
       body.innerHTML =
         '<p class="form-note">Optional. Connects an AI service that can put the Thomson Smart advice into words. Prices, days and margins are always worked out by the portal; the AI only writes the sentences. With no key, or if the AI fails, the calculator shows its own computed advice. The key is stored encrypted and is never shown again.</p>' +
@@ -27267,7 +27269,7 @@ ${bodyHtml}
           revenue: w.revenue,
         })),
         budget: null,
-        source: byType.batch.fileName,
+        source: (await rdLoadDisplay(), wbt(byType.batch.fileName, 'Service Portal')),
       };
       data.lpo = await roiLpoData(year, month, period);
       if (budget && budget.budgetBatch) {
@@ -27425,7 +27427,7 @@ ${bodyHtml}
       navId: 'revenueDashNav',
       workspaceId: 'revenueDashWorkspace',
       heading: 'Service Revenue Dashboard',
-      description: 'Commercial revenue reporting, fed from the master Service Dashboard workbook.',
+      description: 'Commercial revenue reporting.',
       permission: 'revenue_dashboard.read',
       domains: [],
       load: (root) => renderRevenueDashboard(root),
@@ -28172,7 +28174,9 @@ ${bodyHtml}
   function custCodePill(custCode) {
     if (!custCode) return '';
     return (
-      '<span class="ref-pill ref-pill-cust" title="Cust Code from the master workbook"><span class="ref-pill-label">Cust code</span>' +
+      '<span class="ref-pill ref-pill-cust" title="' +
+      wbt('Cust Code from the master workbook', 'Cust Code') +
+      '"><span class="ref-pill-label">Cust code</span>' +
       escapeHtml(custCode) +
       '</span>'
     );
@@ -28206,7 +28210,9 @@ ${bodyHtml}
     return (
       '<span class="ref-pill ref-pill-' +
       kind +
-      '" title="Ref DocNo from the master workbook"><span class="ref-pill-label">Ref doc no</span>' +
+      '" title="' +
+      wbt('Ref DocNo from the master workbook', 'Ref DocNo') +
+      '"><span class="ref-pill-label">Ref doc no</span>' +
       escapeHtml(refDocNo) +
       '</span>'
     );
@@ -34611,7 +34617,33 @@ ${bodyHtml}
     exception: 'Exception',
   };
 
+  // Who sees master workbook information (modification #463). The server decides for this user.
+  let rdWb = { hidden: false, workbookInfo: 'all', canChange: false };
+  async function rdLoadDisplay() {
+    try {
+      const d = await apiRequest('/api/revenue-dashboard/display');
+      if (d && typeof d.hidden === 'boolean') rdWb = d;
+    } catch {
+      /* keep the last answer; the dashboard must not stop for this */
+    }
+    document.body.classList.toggle('rd-nowb', rdWb.hidden);
+    document.querySelectorAll('[data-wb-alt]').forEach((el) => {
+      el.dataset.wbText ??= el.textContent;
+      el.textContent = rdWb.hidden ? el.dataset.wbAlt : el.dataset.wbText;
+    });
+  }
+  const wbt = (shown, hidden) => (rdWb.hidden ? hidden : shown);
+  const rdRulesLabel = (label) =>
+    wbt(label, String(label || '').replace(/(new|old) master logic/gi, '$1 rule'));
+
   function rdSourceBanner(batch, kindLabel) {
+    if (rdWb.hidden) {
+      return batch
+        ? '<p class="form-note rd-banner">Data updated ' +
+            escapeHtml(PortalDate.date(batch.uploadedAt)) +
+            '</p>'
+        : '<p class="form-note rd-banner rd-banner-empty">No data yet.</p>';
+    }
     if (!batch) {
       return (
         '<p class="form-note rd-banner rd-banner-empty">No ' +
@@ -34671,9 +34703,14 @@ ${bodyHtml}
     return (
       '<p class="form-note rd-pad note-admin">Includes transport (trip charges) of \u20C3 ' +
       rdMoney(t?.current || 0) +
-      ' for the whole upload under the active transport rules (' +
-      escapeHtml(info.label) +
-      '). See Transport rules above for the split by line.</p>'
+      wbt(' for the whole upload', ' for all data') +
+      ' under the active transport rules (' +
+      escapeHtml(rdRulesLabel(info.label)) +
+      ').' +
+      (hasPermission('revenue_dashboard.tab_transport')
+        ? ' See Transport rules above for the split by line.'
+        : '') +
+      '</p>'
     );
   }
 
@@ -34714,14 +34751,17 @@ ${bodyHtml}
           ? 'each line on its own quantity'
           : 'read on the note\u2019s total installation units') +
         '. ' +
-        (t.differs
+        (t.differs && !rdWb.hidden
           ? 'The workbook\u2019s own table tops out at ' +
             t.workbookTop +
             '%; the portal gives up to ' +
             t.portalTop +
             '%, which is extra leverage for the sales team. '
           : '') +
-        'Revenue, earlier months included, is recalculated on this basis and can differ from the workbook. ' +
+        wbt(
+          'Revenue, earlier months included, is recalculated on this basis and can differ from the workbook. ',
+          'Revenue, earlier months included, is calculated on this basis. ',
+        ) +
         'Set on the Rate card' +
         (when ? ' (last saved ' + escapeHtml(when) + ')' : '') +
         '; switch between Whole note and Each line there.';
@@ -34735,11 +34775,11 @@ ${bodyHtml}
     }
     const attention =
       data.preset !== 'new_master' ||
-      !data.matchesWorkbook ||
-      data.notRecalculated ||
+      (!data.matchesWorkbook && !rdWb.hidden) ||
+      (data.notRecalculated && !rdWb.hidden) ||
       !data.appliedToActive ||
       Boolean(data.notice);
-    if (!attention) return;
+    if (!attention || !hasPermission('revenue_dashboard.tab_transport')) return;
     const chip =
       data.preset === 'new_master' ? 'new' : data.preset === 'old_master' ? 'old' : 'custom';
     const el = document.createElement('div');
@@ -34748,10 +34788,12 @@ ${bodyHtml}
       '<span class="rd-rules-chip rd-rules-' +
       chip +
       '">' +
-      escapeHtml(data.label) +
+      escapeHtml(rdRulesLabel(data.label)) +
       '</span><span class="rd-rules-strip-text">' +
       (data.appliedToActive ? '' : 'Not yet applied to the current upload. ') +
-      (data.matchesWorkbook ? '' : 'Figures differ from the uploaded master workbook. ') +
+      (data.matchesWorkbook || rdWb.hidden
+        ? ''
+        : 'Figures differ from the uploaded master workbook. ') +
       (data.notice ? escapeHtml(data.notice) + ' ' : '') +
       '</span><button type="button" class="button button-outline rd-rules-strip-open">Open Transport rules</button>';
     el.querySelector('button').addEventListener('click', onOpen);
@@ -34782,16 +34824,16 @@ ${bodyHtml}
     const canEdit = hasPermission('revenue_dashboard.transport_rules');
     const r = data.rules;
     const flags = [];
-    if (!data.batch) flags.push(['info', 'No master workbook uploaded yet.']);
+    if (!data.batch) flags.push(['info', wbt('No master workbook uploaded yet.', 'No data yet.')]);
     else {
-      if (!data.matchesWorkbook && data.preset !== 'custom')
+      if (!data.matchesWorkbook && data.preset !== 'custom' && !rdWb.hidden)
         flags.push([
           'warn',
           'Figures differ from the uploaded master workbook (it uses the ' +
             (data.workbookRule === 'new' ? 'new' : 'old') +
             ' logic).',
         ]);
-      if (data.notRecalculated)
+      if (data.notRecalculated && !rdWb.hidden)
         flags.push([
           'warn',
           'The uploaded workbook was not recalculated in Excel before upload, so its own totals still show the old figures. The dashboard applies the rule correctly; upload a copy saved in Excel to make both match.',
@@ -34811,7 +34853,7 @@ ${bodyHtml}
     const split = sum
       ? '<div class="table-wrap"><table class="rc-table rd-rules-table"><thead><tr><th>Revenue (' +
         (month ? escapeHtml(RD_MONTHS_FULL[Number(F.month) - 1] + ' ' + F.year) : 'all months') +
-        ')</th><th class="num">Uploaded workbook</th><th class="num">These rules</th><th class="num">Change</th></tr></thead><tbody>' +
+        ')</th><th class="num" data-wb>Uploaded workbook</th><th class="num">These rules</th><th class="num" data-wb>Change</th></tr></thead><tbody>' +
         sum.byJobType
           .map(
             (x) =>
@@ -34819,20 +34861,20 @@ ${bodyHtml}
               (x.key === 'TRANSPORT' ? ' class="rd-rules-transport"' : '') +
               '><td>' +
               escapeHtml(x.label) +
-              '</td><td class="num">' +
+              '</td><td class="num" data-wb>' +
               money(x.workbook) +
               '</td><td class="num">' +
               money(x.current) +
-              '</td><td class="num">' +
+              '</td><td class="num" data-wb>' +
               (x.change ? money(x.change) : '&ndash;') +
               '</td></tr>',
           )
           .join('') +
-        '<tr class="rd-rules-total"><td>Total service revenue</td><td class="num">' +
+        '<tr class="rd-rules-total"><td>Total service revenue</td><td class="num" data-wb>' +
         money(sum.workbookTotal) +
         '</td><td class="num">' +
         money(sum.currentTotal) +
-        '</td><td class="num">' +
+        '</td><td class="num" data-wb>' +
         (sum.change ? money(sum.change) : '&ndash;') +
         '</td></tr></tbody></table></div>' +
         '<p class="form-note note-admin">Transport is shown on its own line (taken out of the CSIDI and CSIDO lines). ' +
@@ -34910,7 +34952,7 @@ ${bodyHtml}
       '<div class="rc-section rd-rules-card"><div class="rc-section-head"><span>Transport rules</span><span class="rd-rules-chip rd-rules-' +
       chip +
       '">' +
-      escapeHtml(data.label) +
+      escapeHtml(rdRulesLabel(data.label)) +
       '</span></div><div class="rd-pad">' +
       flags
         .map(
@@ -34918,19 +34960,21 @@ ${bodyHtml}
         )
         .join('') +
       (totals
-        ? '<p class="rd-rules-summary">Uploaded workbook <b>' +
+        ? '<p class="rd-rules-summary"><span data-wb>Uploaded workbook <b>' +
           money(totals.workbook) +
-          '</b> &middot; Dashboard under these rules <b>' +
+          '</b> &middot; </span>Dashboard under these rules <b>' +
           money(totals.current) +
           '</b>' +
-          (totals.change ? ' &middot; Change <b>' + money(totals.change) + '</b>' : '') +
+          (totals.change
+            ? '<span data-wb> &middot; Change <b>' + money(totals.change) + '</b></span>'
+            : '') +
           '</p>'
         : '') +
       '<div class="rd-rule-toggles">' +
       toggles +
       '</div>' +
       (canEdit
-        ? '<div class="rd-rule-actions"><button type="button" class="button button-outline" data-rd-preset="new">New master</button><button type="button" class="button button-outline" data-rd-preset="old">Old master</button><button type="button" class="button" data-rd-rules-save>Save and recalculate</button><span class="form-note" data-rd-rules-msg></span></div>'
+        ? '<div class="rd-rule-actions"><button type="button" class="button button-outline" data-rd-preset="new">' + wbt('New master', 'New rule') + '</button><button type="button" class="button button-outline" data-rd-preset="old">' + wbt('Old master', 'Old rule') + '</button><button type="button" class="button" data-rd-rules-save>Save and recalculate</button><span class="form-note" data-rd-rules-msg></span></div>'
         : '<p class="form-note">Only an administrator can change these settings. Last changed ' +
           escapeHtml(data.updatedByName ? 'by ' + data.updatedByName : '') +
           '.</p>') +
@@ -35177,7 +35221,7 @@ ${bodyHtml}
         .join('') +
       '</tbody></table></div>';
     host.innerHTML =
-      '<div class="rc-bar sc-slim" style="background:#FFF6DC;border-color:#E5C766" title="It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card."><div class="rc-bar-main"><b>Test only: nothing here changes your dashboard</b> <span class="sc-i">i</span><span class="rc-sub note-admin">It compares the old fridge logic with the new one on the same workbook, using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
+      '<div class="rc-bar sc-slim" style="background:#FFF6DC;border-color:#E5C766" title="It compares the old fridge logic with the new one on the same ' + wbt('workbook', 'data') + ', using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card."><div class="rc-bar-main"><b>Test only: nothing here changes your dashboard</b> <span class="sc-i">i</span><span class="rc-sub note-admin">It compares the old fridge logic with the new one on the same ' + wbt('workbook', 'data') + ', using the rates below, so you can try other rates before saving them on the Rate card. The live dashboard follows the logic chosen on the Rate card. Fridge litres come from the Stock Master.</span></div></div>' +
       '<div class="sc-top"><div class="rc-box">' +
       '<div class="rc-box-head"><b>Fridge ' + fridgeCut() + ' L and under</b><span>both CSIDI and CSIII</span></div><table class="rc-t"><thead><tr><th>Rule</th><th class="rc-num">AED per unit</th></tr></thead><tbody>' +
       '<tr><td>1 unit</td><td class="rc-num">market rate (from the tables below)</td></tr>' +
@@ -35426,7 +35470,7 @@ ${bodyHtml}
 
   /** Pill on Logic applied and Rate card: the workbook total, marked as the figure before the portal rules. */
   function rdWorkbookPill(figures) {
-    if (!figures || !figures.workbook) return null;
+    if (rdWb.hidden || !figures || !figures.workbook) return null;
     const aed = (n) => '\u20C3 ' + rdMoney2(n);
     const el = document.createElement('span');
     el.className = 'rd-wb-chip';
@@ -35546,7 +35590,7 @@ ${bodyHtml}
         'Job-type rates',
         'AED per job, incl. VAT',
         '<table class="rc-t"><thead><tr><th>Job type</th><th>Meaning</th>' +
-          (editing ? '<th class="rc-num">Workbook</th>' : '') +
+          (editing ? '<th class="rc-num">' + wbt('Workbook', 'Standard') + '</th>' : '') +
           '<th class="rc-num">' +
           (editing ? 'New rate' : 'Rate') +
           '</th></tr></thead><tbody>' +
@@ -35632,7 +35676,7 @@ ${bodyHtml}
           ? nChanged + ' rate' + (nChanged === 1 ? '' : 's') + ' changed · not applied yet'
           : data.active
             ? 'Custom rates in force'
-            : 'Workbook rates in use') +
+            : wbt('Workbook rates in use', 'Standard rates in use')) +
         '</span></div>' +
         (data.active && !editing && data.lockedAt
           ? '<span class="rc-by">Locked ' +
@@ -35653,7 +35697,9 @@ ${bodyHtml}
           '<button type="button" class="button button-outline" data-rc-edit>&#9998; Edit rates</button>';
         if (data.active)
           html +=
-            '<button type="button" class="button button-outline" data-rc-back>&#8635; Back to workbook rates</button>';
+            '<button type="button" class="button button-outline" data-rc-back>&#8635; Back to ' +
+            wbt('workbook', 'standard') +
+            ' rates</button>';
         html +=
           '<button type="button" class="rc-apply-pill" data-rc-apply ' +
           (data.active && data.mastersDiffer ? '' : 'disabled') +
@@ -35759,11 +35805,11 @@ ${bodyHtml}
             ? '<button type="button" class="button secondary" data-fz-preview>Freezers preview</button>'
             : '') +
           '<div data-fz-out></div></div>' +
-          '<div class="fl-figs"><div class="fl-fig"><small>Workbook figure</small><b>' +
+          '<div class="fl-figs"><div class="fl-fig" data-wb><small>Workbook figure</small><b>' +
           rdMoney2(fig.workbook) +
           '</b></div><div class="fl-fig"><small>Portal figure (all tabs and exports)</small><b>' +
           rdMoney2(fig.portal) +
-          '</b></div><div class="fl-fig fl-diff"><small>Difference</small><b>' +
+          '</b></div><div class="fl-fig fl-diff" data-wb><small>Difference</small><b>' +
           (diff > 0 ? '+' : diff < 0 ? '\u2212' : '') +
           rdMoney2(Math.abs(diff)) +
           '</b></div></div></div></div>';
@@ -35779,7 +35825,7 @@ ${bodyHtml}
           ) +
           '</b><span>one setting for all screens</span></div>' +
           '<div class="fl-body" style="display:grid;gap:0">' +
-          '<table class="rc-t tb-table"><thead><tr><th></th><th>Choice</th><th class="rc-num">Revenue</th><th class="rc-num">vs workbook</th></tr></thead><tbody>' +
+          '<table class="rc-t tb-table"><thead><tr><th></th><th>Choice</th><th class="rc-num">Revenue</th><th class="rc-num" data-wb>vs workbook</th></tr></thead><tbody>' +
           [
             ['invoice', 'Whole note', te ? te.invoice : null],
             ['line', 'Each line on its own', te ? te.line : null],
@@ -35801,7 +35847,7 @@ ${bodyHtml}
                 (on ? '<b>' + r[1] + '</b> <small>in use</small>' : r[1]) +
                 '</td><td class="rc-num">' +
                 (r[2] !== null ? rdMoney2(r[2]) : '') +
-                '</td><td class="rc-num' +
+                '</td><td data-wb class="rc-num' +
                 (d !== null && d < 0 ? ' neg' : '') +
                 '">' +
                 (d === null ? '' : (d > 0 ? '+' : d < 0 ? '\u2212' : '') + rdMoney2(Math.abs(d))) +
@@ -35813,9 +35859,8 @@ ${bodyHtml}
           (canEdit
             ? '<div class="tb-foot"><button type="button" class="rc-primary" data-tb-save>Save</button> ' +
               (te
-                ? '<small class="note-admin">Workbook ' +
-                  rdMoney2(te.workbook) +
-                  ' · ' +
+                ? '<small class="note-admin">' +
+                  wbt('Workbook ' + rdMoney2(te.workbook) + ' · ', '') +
                   te.differing +
                   ' of ' +
                   te.lines +
@@ -35833,9 +35878,9 @@ ${bodyHtml}
           html +=
             '<div class="rc-box" data-fridge-box><div class="rc-box-head"><b>New fridge rule' +
             tip(
-              'The invoice total of fridge units decides whether every fridge on it gets the batch rate or the market rate, with capacity and plug rules. Only the portal changes; the Excel workbook is never touched. The rule itself is on the Fridge pricing tab.',
+              'The invoice total of fridge units decides whether every fridge on it gets the batch rate or the market rate, with capacity and plug rules. ' + wbt('Only the portal changes; the Excel workbook is never touched. ', '') + 'The rule itself is on the Fridge pricing tab.',
             ) +
-            '</b><span>portal only: the master workbook and its locked rows are not changed</span></div>' +
+            '</b><span data-wb>portal only: the master workbook and its locked rows are not changed</span></div>' +
             '<div class="fl-body" style="display:grid;gap:10px">' +
             (fe.lines
               ? '<div class="rc-sum"><div class="rc-kpi"><small>Lines changed</small><b>' +
@@ -35890,10 +35935,14 @@ ${bodyHtml}
         html += '<p class="rc-msg ok">Pricing Masters already hold these rates.</p>';
       if (data.active && !editing)
         html +=
-          '<p class="rc-msg warn">&#9888; Revenue in the dashboard uses the custom rates below. Workbook rates are kept and can be restored at any time.</p>';
+          '<p class="rc-msg warn">&#9888; Revenue in the dashboard uses the custom rates below. ' +
+          wbt('Workbook', 'Standard') +
+          ' rates are kept and can be restored at any time.</p>';
       if (!data.active && !editing && data.workbookDiffersFromMasters)
         html +=
-          '<p class="rc-msg warn">Rates marked with an orange dot are different in Pricing Masters. Revenue follows the workbook until you lock your own rates.</p>';
+          '<p class="rc-msg warn">Rates marked with an orange dot are different in Pricing Masters. Revenue follows ' +
+          wbt('the workbook', 'the standard rates') +
+          ' until you lock your own rates.</p>';
       html +=
         '<div class="rc-grid"><div class="rc-stack">' +
         jobCard +
@@ -35906,7 +35955,7 @@ ${bodyHtml}
         '</div>';
       if (editing)
         html +=
-          '<p class="form-note note-admin">Changed cells are highlighted with the workbook value struck through. Only rates change: every revenue rule (discount tiers, transport trips and cap, once-per-invoice charges, which lines count) stays exactly as it is.</p>';
+          '<p class="form-note note-admin">Changed cells are highlighted with the ' + wbt('workbook', 'standard') + ' value struck through. Only rates change: every revenue rule (discount tiers, transport trips and cap, once-per-invoice charges, which lines count) stays exactly as it is.</p>';
       if (imp && data.active && !editing) html += '<!--SEC:impact-->';
       if (imp && data.active && !editing) {
         const diffCell = (v) =>
@@ -35920,7 +35969,7 @@ ${bodyHtml}
           '<div class="rc-box"><div class="rc-box-head"><b>Where the difference comes from</b><span>' +
           e(String(imp.jobsAffected)) +
           ' jobs priced differently</span></div>' +
-          '<table class="rc-t"><thead><tr><th>Job type</th><th class="rc-num">Jobs affected</th><th class="rc-num">Workbook rates</th><th class="rc-num">Custom rates</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
+          '<table class="rc-t"><thead><tr><th>Job type</th><th class="rc-num">Jobs affected</th><th class="rc-num">' + wbt('Workbook', 'Standard') + ' rates</th><th class="rc-num">Custom rates</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
           imp.byJobType
             .map(
               (t) =>
@@ -35938,7 +35987,7 @@ ${bodyHtml}
             )
             .join('') +
           '</tbody></table>' +
-          '<table class="rc-t rc-month"><thead><tr><th>Month</th><th class="rc-num">Workbook rates</th><th class="rc-num">Custom rates</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
+          '<table class="rc-t rc-month"><thead><tr><th>Month</th><th class="rc-num">' + wbt('Workbook', 'Standard') + ' rates</th><th class="rc-num">Custom rates</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
           imp.byMonth
             .map(
               (m) =>
@@ -35959,7 +36008,7 @@ ${bodyHtml}
         if (Array.isArray(imp.byRate) && imp.byRate.length)
           html +=
             '<div class="rc-box"><div class="rc-box-head"><b>Effect of each rate</b><span>each rate measured on its own</span></div>' +
-            '<table class="rc-t"><thead><tr><th>Rate</th><th class="rc-num">Workbook</th><th class="rc-num">Custom</th><th class="rc-num">Jobs affected</th><th class="rc-num">Revenue effect</th></tr></thead><tbody>' +
+            '<table class="rc-t"><thead><tr><th>Rate</th><th class="rc-num">' + wbt('Workbook', 'Standard') + '</th><th class="rc-num">Custom</th><th class="rc-num">Jobs affected</th><th class="rc-num">Revenue effect</th></tr></thead><tbody>' +
             imp.byRate
               .map(
                 (r) =>
@@ -35982,7 +36031,7 @@ ${bodyHtml}
             '<div class="rc-box"><div class="rc-box-head"><b>Effect by salesperson</b><span>' +
             imp.byPerson.length +
             ' salespeople</span></div>' +
-            '<table class="rc-t"><thead><tr><th>Salesperson</th><th class="rc-num">Jobs affected</th><th class="rc-num">Workbook rates</th><th class="rc-num">Custom rates</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
+            '<table class="rc-t"><thead><tr><th>Salesperson</th><th class="rc-num">Jobs affected</th><th class="rc-num">' + wbt('Workbook', 'Standard') + ' rates</th><th class="rc-num">Custom rates</th><th class="rc-num">Difference</th></tr></thead><tbody>' +
             imp.byPerson
               .map(
                 (p) =>
@@ -36003,7 +36052,7 @@ ${bodyHtml}
         if (Array.isArray(imp.examples) && imp.examples.length)
           html +=
             '<div class="rc-box"><div class="rc-box-head"><b>Example invoices</b><span>the biggest changes, with the reason</span></div>' +
-            '<table class="rc-t"><thead><tr><th>Invoice</th><th>Salesperson</th><th>Job type</th><th class="rc-num">Workbook</th><th class="rc-num">Custom</th><th class="rc-num">Difference</th><th>Why</th></tr></thead><tbody>' +
+            '<table class="rc-t"><thead><tr><th>Invoice</th><th>Salesperson</th><th>Job type</th><th class="rc-num">' + wbt('Workbook', 'Standard') + '</th><th class="rc-num">Custom</th><th class="rc-num">Difference</th><th>Why</th></tr></thead><tbody>' +
             imp.examples
               .map(
                 (x) =>
@@ -36061,24 +36110,28 @@ ${bodyHtml}
         '</b></div>';
       const strip =
         '<div class="rc-sum">' +
-        kpi(
-          'Workbook figure',
-          rdMoney2(fg.workbook),
-          '',
-          'Total revenue exactly as the master Excel workbook shows it. The portal never changes the workbook.',
-        ) +
+        (rdWb.hidden
+          ? ''
+          : kpi(
+              'Workbook figure',
+              rdMoney2(fg.workbook),
+              '',
+              'Total revenue exactly as the master Excel workbook shows it. The portal never changes the workbook.',
+            )) +
         kpi(
           'Portal figure',
           rdMoney2(fg.portal),
           '',
           'Total revenue after the portal rules: the Rate card, fridge pricing, installation-only discount switch. Every tab and export uses this figure.',
         ) +
-        kpi(
-          'Difference',
-          (fdiff > 0 ? '+' : fdiff < 0 ? '\u2212' : '') + rdMoney2(Math.abs(fdiff)),
-          fdiff < 0 ? 'neg' : fdiff > 0 ? 'pos' : '',
-          'Portal figure minus workbook figure. The Impact and Portal overrides tabs show where it comes from.',
-        ) +
+        (rdWb.hidden
+          ? ''
+          : kpi(
+              'Difference',
+              (fdiff > 0 ? '+' : fdiff < 0 ? '\u2212' : '') + rdMoney2(Math.abs(fdiff)),
+              fdiff < 0 ? 'neg' : fdiff > 0 ? 'pos' : '',
+              'Portal figure minus workbook figure. The Impact and Portal overrides tabs show where it comes from.',
+            )) +
         (data.fridgeLogic
           ? kpi('Fridge pricing', data.fridgeLogic.enabled ? 'New logic' : 'Old logic') +
             kpi(
@@ -36316,7 +36369,10 @@ ${bodyHtml}
                     ' changed rate' +
                     (n === 1 ? '' : 's') +
                     ' and recalculate the entire revenue? Pricing Masters are not changed.'
-                : 'These are the workbook rates. Go back to workbook rates?',
+                : wbt(
+                    'These are the workbook rates. Go back to workbook rates?',
+                    'These are the standard rates. Go back to standard rates?',
+                  ),
             )
           )
             return;
@@ -36328,16 +36384,24 @@ ${bodyHtml}
             body: JSON.stringify({ rates: draft }),
           });
           editing = false;
-          message.text = n ? 'Rates locked and revenue recalculated.' : 'Back on workbook rates.';
+          message.text = n
+            ? 'Rates locked and revenue recalculated.'
+            : wbt('Back on workbook rates.', 'Back on standard rates.');
           draw();
         }),
       );
       host.querySelector('[data-rc-back]')?.addEventListener('click', () =>
         run(async () => {
-          if (!window.confirm('Go back to the workbook rates and recalculate revenue?')) return;
+          if (
+            !window.confirm(
+              wbt('Go back to the workbook rates', 'Go back to the standard rates') +
+                ' and recalculate revenue?',
+            )
+          )
+            return;
           data = await apiRequest('/api/revenue-dashboard/rate-card', { method: 'DELETE' });
           editing = false;
-          message.text = 'Back on workbook rates.';
+          message.text = wbt('Back on workbook rates.', 'Back on standard rates.');
           message.ok = true;
           draw();
         }),
@@ -36347,7 +36411,9 @@ ${bodyHtml}
         rcConfirmModal({
           title: 'Apply to Pricing Masters',
           intro:
-            'These rates will replace the current D+I Pricing Masters values. Calculators and the Rate Card page will use them from now on. You can restore the earlier values or the workbook rates from the Pricing Masters history.',
+            'These rates will replace the current D+I Pricing Masters values. Calculators and the Rate Card page will use them from now on. You can restore the earlier values or the ' +
+            wbt('workbook', 'standard') +
+            ' rates from the Pricing Masters history.',
           rows: changes,
           word: 'APPLY',
           confirmLabel: 'Apply to Pricing Masters',
@@ -36373,6 +36439,76 @@ ${bodyHtml}
     draw();
   }
 
+  // Admin > Masters > Revenue (modification #463): the workbook uploads and who sees workbook details.
+  async function renderRevenueMastersTab(body) {
+    await rdLoadDisplay();
+    let batches = { batches: [] };
+    try {
+      batches = await apiRequest('/api/revenue-dashboard/batches');
+    } catch {
+      /* the uploads still work without the history */
+    }
+    const choice = (value, title, help) =>
+      '<label class="rd-wb-choice"><input type="radio" name="rdWbInfo" value="' +
+      value +
+      '"' +
+      (rdWb.workbookInfo === value ? ' checked' : '') +
+      (rdWb.canChange ? '' : ' disabled') +
+      ' /><span><strong>' +
+      title +
+      '</strong><small>' +
+      help +
+      '</small></span></label>';
+    body.innerHTML =
+      '<section class="detail-action-card"><h4>Master workbook information ' +
+      tipHtml(
+        'Who sees the workbook file name, comparisons, notes and columns on the revenue and budget pages and in their Excel downloads. Figures do not change.',
+      ) +
+      '</h4>' +
+      choice('all', 'Everyone', 'Shown to all who can open the pages.') +
+      choice('admin', 'Admin only', 'Hidden from all other users.') +
+      choice('none', 'Nobody', 'Hidden from Admin too.') +
+      (rdWb.canChange
+        ? '<div><button class="button button-primary" type="button" data-wb-save>Save</button> <span class="form-note" data-wb-msg role="status"></span></div>'
+        : '<p class="form-note">Only the Admin can change this.</p>') +
+      '</section><div data-rd-uploads></div>';
+    body.querySelector('[data-wb-save]')?.addEventListener('click', async () => {
+      const msg = body.querySelector('[data-wb-msg]');
+      const picked = body.querySelector('input[name="rdWbInfo"]:checked');
+      try {
+        await apiRequest('/api/revenue-dashboard/display', {
+          method: 'PUT',
+          body: JSON.stringify({ workbookInfo: picked?.value }),
+        });
+        await rdLoadDisplay();
+        msg.textContent = 'Saved.';
+      } catch (error) {
+        msg.textContent = error.message || 'Could not save.';
+      }
+    });
+    const host = body.querySelector('[data-rd-uploads]');
+    const list = Array.isArray(batches.batches) ? batches.batches : [];
+    ['revenue', 'budget'].forEach((kind) => {
+      const last = list.find((b) => b.kind === kind && b.isActive);
+      rdUploadCard(host, kind, () => renderRevenueMastersTab(body));
+      const card = host.lastElementChild;
+      const info = document.createElement('p');
+      info.className = 'form-note';
+      info.innerHTML = last
+        ? 'Last upload: ' +
+          escapeHtml(last.fileName) +
+          ' &middot; ' +
+          escapeHtml(formatDate(last.uploadedAt)) +
+          ' &middot; ' +
+          rdMoney(last.rowCount) +
+          ' rows &middot; <button class="button dl-pill" type="button" data-rd-dl="' +
+          escapeHtml(String(last.id)) +
+          '">Download Excel</button><span class="form-note" data-rd-dl-msg role="status"></span>'
+        : 'Nothing uploaded yet.';
+      card?.appendChild(info);
+    });
+  }
+
   function rdUploadCard(host, kind, onDone) {
     if (!hasPermission('revenue_dashboard.write')) return;
     const label =
@@ -36380,7 +36516,9 @@ ${bodyHtml}
     const card = document.createElement('div');
     card.className = 'rd-upload';
     card.innerHTML =
-      '<strong>Refresh data ' +
+      '<strong>Upload ' +
+      escapeHtml(label) +
+      ' ' +
       tipHtml(
         'Upload the latest ' +
           escapeHtml(label) +
@@ -36780,7 +36918,7 @@ ${bodyHtml}
 
   // Plain-language help for Reports > Invoice check (pill hover and the About this view tip).
   const RD_INVOICE_CHECK_TIP =
-    'Checks every quotation marked Invoiced against the invoice numbers in the master workbook. Found: fine. Not found within 7 days of being marked Invoiced: waiting. Still not found after 7 days: flagged red, as the invoice may not exist in ERP. An amount that differs from the quotation (excl. VAT) by more than 1 is also flagged. Older Invoiced quotations with no invoice number are counted but not checked.';
+    'Checks every quotation marked Invoiced against the ERP invoice numbers. Found: fine. Not found within 7 days of being marked Invoiced: waiting. Still not found after 7 days: flagged red, as the invoice may not exist in ERP. An amount that differs from the quotation (excl. VAT) by more than 1 is also flagged. Older Invoiced quotations with no invoice number are counted but not checked.';
 
   function rdSection(title, inner, extra) {
     return (
@@ -37123,7 +37261,12 @@ ${bodyHtml}
     },
     revenue: {
       hello: 'Ask me about these revenue and budget figures.',
-      help: 'I can read the figures shown and, when ticked below, the uploaded Revenue and Budget workbooks for every period, then compare with budget and explain gaps.',
+      get help() {
+        return wbt(
+          'I can read the figures shown and, when ticked below, the uploaded Revenue and Budget workbooks for every period, then compare with budget and explain gaps.',
+          'I can read the figures shown, then compare with budget and explain gaps.',
+        );
+      },
       placeholder: 'Ask about revenue, budget, variance…',
       chips: [
         'Where are we behind budget and by how much?',
@@ -37453,7 +37596,8 @@ ${bodyHtml}
       (askAi.subject
         ? ' <button type="button" class="tq-chat-link" data-ai-subject-clear>Use this page instead</button>'
         : '');
-    q('[data-ai-wb-row]').hidden = !(askAi.section === 'revenue' || copy.dataLabel);
+    q('[data-ai-wb-row]').hidden =
+      !(askAi.section === 'revenue' || copy.dataLabel) || (askAi.section === 'revenue' && rdWb.hidden);
     if (copy.dataLabel) q('[data-ai-wb-text]').textContent = copy.dataLabel;
     else
       q('[data-ai-wb-text]').textContent =
@@ -37545,7 +37689,9 @@ ${bodyHtml}
           messages: turns,
           context: info.context,
           includeWorkbook:
-            askAi.section === 'revenue' && askAi.root.querySelector('[data-ai-wb]').checked,
+            askAi.section === 'revenue' &&
+            !rdWb.hidden &&
+            askAi.root.querySelector('[data-ai-wb]').checked,
           includePortalData:
             !!ASK_AI_COPY[askAi.section]?.dataLabel &&
             askAi.root.querySelector('[data-ai-wb]').checked,
@@ -37695,7 +37841,7 @@ ${bodyHtml}
               : '') +
             '<div><strong>Original job value</strong> \u20C3 ' +
             rdMoney2(r.originalJobValue) +
-            '</div><div><strong>Workbook row</strong> ' +
+            '</div><div data-wb><strong>Workbook row</strong> ' +
             escapeHtml(r.sourceRow ?? '-') +
             '</div></div><pre>' +
             escapeHtml(r.remarks || 'No remarks') +
@@ -37736,6 +37882,7 @@ ${bodyHtml}
   }
 
   async function renderRevenueDashboard(root) {
+    await rdLoadDisplay();
     rdStore.clear(); // opening the page always reads fresh figures
     rdDestroyCharts(root);
     const F = {
@@ -37755,7 +37902,7 @@ ${bodyHtml}
           ...allowedTabs,
           ...(hasPermission('revenue_dashboard.tab_rate_card') ? ['rates'] : []),
           ...(hasPermission('revenue_dashboard.tab_scenario') ? ['scenario'] : []),
-          'transport',
+          ...(hasPermission('revenue_dashboard.tab_transport') ? ['transport'] : []),
         ]
       : [];
     let tab = allowedTabs[0] || 'overview';
@@ -38079,7 +38226,7 @@ ${bodyHtml}
           escapeHtml(periodLabel()) +
           '</span><span class="chip" title="The master Excel workbook is never changed. The portal recalculates each line with the Rate card rules, and every tab and export shows that figure.">Portal figure &middot; after portal rules</span></div><div class="rd-hero-body"><div><div class="big"><small>\u20C3</small>' +
           rdMoney(portal) +
-          '</div><div class="sub">The figure every tab and export uses. The master Excel is locked and never changed.</div></div><div class="trio"><div class="cell"><small>Excel (locked)</small><b>' +
+          '</div><div class="sub">The figure every tab and export uses.<span data-wb> The master Excel is locked and never changed.</span></div></div><div class="trio"><div class="cell"><small>Excel (locked)</small><b>' +
           rdMoney2(excel) +
           '</b><em>Master workbook</em></div><div class="cell portal"><small>Portal</small><b>' +
           rdMoney2(portal) +
@@ -38115,10 +38262,10 @@ ${bodyHtml}
                   'Total revenue',
                   '\u20C3 ' + rdMoney(t.revenue),
                   periodLabel(),
-                  '<div class="rd-pf" title="The master Excel workbook is never changed. The portal recalculates each line with the Rate card rules, and every tab and export shows that figure."><i>Portal figure</i> after portal rules &middot; <a href="#" data-rd-ratecard>compare with the Excel</a></div>',
+                  '<div data-wb class="rd-pf" title="The master Excel workbook is never changed. The portal recalculates each line with the Rate card rules, and every tab and export shows that figure."><i>Portal figure</i> after portal rules &middot; <a href="#" data-rd-ratecard>compare with the Excel</a></div>',
                 ],
               ]),
-          ['Jobs billed', rdMoney(t.jobs), 'Revenue lines in the workbook'],
+          ['Jobs billed', rdMoney(t.jobs), wbt('Revenue lines in the workbook', 'Revenue lines')],
           ['Units / qty', rdMoney(t.qty), 'Billing quantity'],
           [
             'Avg revenue / job',
@@ -38231,7 +38378,10 @@ ${bodyHtml}
         ) +
         '<div class="card-help rd-pad"><span>About this view</span>' +
         tipHtml(
-          'Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules.',
+          wbt(
+            'Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules.',
+            'Revenue is calculated with the Rate card and the portal rules.',
+          ),
         ) +
         '</div>';
 
@@ -38868,7 +39018,10 @@ ${bodyHtml}
           rdMatrixTable(m, 'period', 'qty', { title: 'Month', drill: true }) +
             '<div class="card-help rd-pad"><span>About this view</span>' +
             tipHtml(
-              'Same layout as the workbook&rsquo;s Accounts Review pivot (Count of Qty), recalculated live from the uploaded data.',
+              wbt(
+                'Same layout as the workbook&rsquo;s Accounts Review pivot (Count of Qty), recalculated live from the uploaded data.',
+                'Count of Qty, recalculated live.',
+              ),
             ) +
             '</div>',
         );
@@ -39058,7 +39211,8 @@ ${bodyHtml}
       const res = await rdApi('clubbed-jobs', F);
       const d = res.data;
       if (!d) {
-        reportBody.innerHTML = '<p class="form-note rd-pad">Upload the master workbook first.</p>';
+        reportBody.innerHTML =
+          '<p class="form-note rd-pad">' + wbt('Upload the master workbook first.', 'No data yet.') + '</p>';
         return;
       }
       const m2 = (v) => rdMoney2(v);
@@ -39266,7 +39420,9 @@ ${bodyHtml}
           '</div>' +
           (d.hasBatch
             ? ''
-            : '<p class="form-note rd-pad">No master workbook is uploaded yet, so nothing can be matched.</p>') +
+            : '<p class="form-note rd-pad">' +
+              wbt('No master workbook is uploaded yet', 'There is no data yet') +
+              ', so nothing can be matched.</p>') +
           '<p class="form-note rd-pad">' +
           c.checked +
           ' checked &middot; ' +
@@ -39388,7 +39544,10 @@ ${bodyHtml}
       }
       const notes = {
         unmatchedOrder:
-          'The job\u2019s CSOSC order number is not in the workbook\u2019s CSOSC export (mostly older orders) or the job is Direct. The revenue is still counted; finance only confirms the order status.',
+          wbt(
+            'The job\u2019s CSOSC order number is not in the workbook\u2019s CSOSC export (mostly older orders) or the job is Direct. The revenue is still counted; finance only confirms the order status.',
+            'The job\u2019s CSOSC order number was not found (mostly older orders) or the job is Direct. The revenue is still counted; finance only confirms the order status.',
+          ),
       };
       let basis = '';
       if (d && d.logicVersion === 3) {
@@ -39434,8 +39593,8 @@ ${bodyHtml}
         'SERVICE REVENUE - MANAGEMENT SUMMARY',
         'Period: ' + periodLabel(),
         'Source: ' +
-          (sum.batch ? sum.batch.fileName : 'workbook') +
-          ' (uploaded ' +
+          (rdWb.hidden ? 'Service Portal' : sum.batch ? sum.batch.fileName : 'workbook') +
+          ' (data updated ' +
           formatDate(sum.batch.uploadedAt) +
           ')',
         '',
@@ -39518,7 +39677,10 @@ ${bodyHtml}
       if (logicNotes.basis) lines.push('', 'How revenue is calculated:', '  ' + logicNotes.basis);
       lines.push(
         '',
-        'Basis: figures are the portal Revenue (master workbook lines priced with the portal rules); management analysis, not an ERP ledger extract.',
+        wbt(
+          'Basis: figures are the portal Revenue (master workbook lines priced with the portal rules); management analysis, not an ERP ledger extract.',
+          'Basis: figures are priced with the portal rules; management analysis, not an ERP ledger extract.',
+        ),
       );
       return lines.join('\n');
     }
@@ -39545,7 +39707,7 @@ ${bodyHtml}
         open: exc.data.exceptions.filter((e) => e.jobs),
         notes: logicNotes.notes,
         basis: logicNotes.basis,
-        source: sum.batch ? sum.batch.fileName : 'workbook',
+        source: rdWb.hidden ? 'Service Portal' : sum.batch ? sum.batch.fileName : 'workbook',
         uploadedAt: sum.batch ? sum.batch.uploadedAt : null,
       };
     }
@@ -39819,9 +39981,10 @@ ${bodyHtml}
         font +
         'font-size:11px;line-height:1.5;color:' +
         MUTED +
-        ';">Basis: figures are the portal Revenue (master workbook lines priced with the portal rules; ' +
+        ';">Basis: figures are ' +
+        wbt('the portal Revenue (master workbook lines priced with the portal rules; ', 'priced with the portal rules (') +
         e(d.source) +
-        (d.uploadedAt ? ', uploaded ' + e(formatDate(d.uploadedAt)) : '') +
+        (d.uploadedAt ? wbt(', uploaded ', ', data updated ') + e(formatDate(d.uploadedAt)) : '') +
         '); management analysis, not an ERP ledger extract. Generated from the Service Portal on ' +
         e(formatDate(new Date().toISOString())) +
         '.</td></tr>' +
@@ -40146,7 +40309,10 @@ ${bodyHtml}
       const res = await rdApi('logic');
       const d = res.data;
       if (!d) {
-        body.innerHTML = '<p class="form-note">Upload the master workbook to see the logic.</p>';
+        body.innerHTML =
+          '<p class="form-note">' +
+          wbt('Upload the master workbook to see the logic.', 'No data yet.') +
+          '</p>';
         return;
       }
       const v3 = d.logicVersion === 3;
@@ -40308,7 +40474,7 @@ ${bodyHtml}
         }
         const wbTotal = typeof ex.workbookTotal === 'number' ? ex.workbookTotal : ex.total;
         const differs = Math.abs((t.currentTotal || 0) - (wbTotal || 0)) >= 0.005;
-        if (differs)
+        if (differs && !rdWb.hidden)
           text += ' Workbook ' + amt(wbTotal) + ' \u2192 dashboard ' + amt(t.currentTotal) + '.';
         return (
           '<div class="rl-transport' +
@@ -40364,7 +40530,7 @@ ${bodyHtml}
       // For information only: what the master workbook shows for this invoice (not a column, so the table fits).
       const workbookNote = (ex) => {
         const rows = ex.lines.filter((l) => typeof l.workbook === 'number');
-        if (!rows.length && typeof ex.workbookTotal !== 'number') return '';
+        if (rdWb.hidden || (!rows.length && typeof ex.workbookTotal !== 'number')) return '';
         return (
           '<div class="rl-wbnote"><b>Workbook shows (for information)</b>' +
           rows
@@ -40405,7 +40571,7 @@ ${bodyHtml}
               ? [
                   {
                     t: 'Revenue (⃃)',
-                    tip: 'Revenue stays on the line the portal places the charge on, so line figures, the invoice total and Compare with Excel match the workbook. Who is credited with a shared charge is shown in Credited to.',
+                    tip: 'Revenue stays on the line the portal places the charge on, so line figures and the invoice total agree. Who is credited with a shared charge is shown in Credited to.',
                   },
                   {
                     t: 'Credited to',
@@ -40546,7 +40712,7 @@ ${bodyHtml}
         '</select></label></div>';
       const exampleHtml = rdSection(
         'Worked example &mdash; pick any invoice',
-        '<div class="rd-pad rl-live"><p class="rl-live-note">Pick a period and job type, choose an invoice, and see how each line was priced &mdash; or paste invoice numbers. Amounts are the portal figures (fridge rule, installation-only tiers, rate card, transport rules); the workbook figure is shown beside each line. The Transport note under each invoice says why transport was or was not charged under the current transport rules, and the dashboard figure when it differs.</p>' +
+        '<div class="rd-pad rl-live"><p class="rl-live-note">Pick a period and job type, choose an invoice, and see how each line was priced &mdash; or paste invoice numbers. Amounts are the portal figures (fridge rule, installation-only tiers, rate card, transport rules)' + wbt('; the workbook figure is shown beside each line', '') + '. The Transport note under each invoice says why transport was or was not charged under the current transport rules, and the dashboard figure when it differs.</p>' +
           '<div class="rl-live-bar">' +
           liveSel('year', 'Year', liveOpts.years) +
           liveSel('month', 'Month', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], (v) =>
@@ -40575,7 +40741,9 @@ ${bodyHtml}
           ? 'A delivery-only invoice often has one line for each product delivered. The customer is charged <b>one delivery fee for the invoice</b>, not one per product. So the first delivery-only line carries the flat ' +
             aed(d.csidoFlat) +
             ' and the other lines of that invoice show \u20C3 0. They are not missed revenue.'
-          : 'Some lines show \u20C3 0 because of how the workbook prices them (for example zero-cost RWR repairs).') +
+          : 'Some lines show \u20C3 0 because of how ' +
+            wbt('the workbook prices them', 'they are priced') +
+            ' (for example zero-cost RWR repairs).') +
         '<br><br><b>' +
         rdMoney(z.lines) +
         '</b> of the ' +
@@ -40748,10 +40916,15 @@ ${bodyHtml}
           : '');
 
       const footNote =
-        '<p class="form-note rl-foot note-admin">Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules, not an ERP posting. Rates not changed here are read from the workbook’s pricing sheets.</p>';
+        '<p class="form-note rl-foot note-admin">' +
+        wbt(
+          'Revenue is the portal figure: the workbook lines priced with the Rate card and the portal rules, not an ERP posting. Rates not changed here are read from the workbook’s pricing sheets.',
+          'Revenue is priced with the Rate card and the portal rules, not an ERP posting.',
+        ) +
+        '</p>';
       if (ratesOnly) {
         body.innerHTML =
-          '<div class="rl-hero rl-hero-slim"><div><h2>Rate card</h2><p>The rates, volume discounts and once-per-invoice charges the portal uses to calculate revenue.</p></div><div class="rl-hero-meta"><span class="rl-chip muted">' +
+          '<div class="rl-hero rl-hero-slim"><div><h2>Rate card</h2><p>The rates, volume discounts and once-per-invoice charges the portal uses to calculate revenue.</p></div><div class="rl-hero-meta"><span data-wb class="rl-chip muted">' +
           e(d.batch.fileName) +
           '</span></div></div>' +
           '<div data-rc-host></div>' +
@@ -40855,7 +41028,7 @@ ${bodyHtml}
             '<div class="fl-foot"><span><b>No volume discount tiers</b> for fridges; plugs are not a unit, trip or transport.</span>' +
             '<span><b>Washing machines, cookers and other categories:</b> unchanged, including their discount tiers.</span>' +
             '<span><b>Litres</b> come from the Stock Master by the model on the invoice; no litres = priced as 400 L and flagged.</span>' +
-            '<span><b>The master workbook is not changed:</b> each line keeps its workbook figure; the portal figure is shown beside it on the Rate card.</span></div></div>' +
+            '<span data-wb><b>The master workbook is not changed:</b> each line keeps its workbook figure; the portal figure is shown beside it on the Rate card.</span></div></div>' +
             '<div class="rc-box"><div class="rc-box-head"><b>Worked examples</b><span>recalculated from the Rate card</span></div>' +
             '<table class="rc-t"><thead><tr><th>Invoice</th><th>Rule</th><th class="rc-num">AED</th></tr></thead><tbody>' +
             ex
@@ -40911,7 +41084,7 @@ ${bodyHtml}
               )
               .join('') +
             '</div>'
-          : '<p class="form-note note-admin">This workbook uses the earlier per-line rules. The rates below are read from it; the Revenue Logic sheet of the Excel export lists the detail.</p>') +
+          : '<p data-wb class="form-note note-admin">This workbook uses the earlier per-line rules. The rates below are read from it; the Revenue Logic sheet of the Excel export lists the detail.</p>') +
         rdSection(zeroTitle, zeroHtml) +
         exampleHtml +
         '<p class="form-note rl-foot note-admin">The rate card (job-type rates, volume discounts, delivery + installation and installation-only rates, once-per-invoice charges) are on the Rate card tab.</p>';
@@ -41196,7 +41369,9 @@ ${bodyHtml}
             : '') +
           '</div></div>' +
           (d.sheetMissing
-            ? '<p class="sp-empty">This upload has no stored CSIDI sheet. Upload the master workbook again to see the trips.</p>'
+            ? '<p class="sp-empty">' +
+              wbt('This upload has no stored CSIDI sheet. Upload the master workbook again to see the trips.', 'No trip data for this selection.') +
+              '</p>'
             : '<div class="sp-stats"><div class="sp-stat t-charged"><div class="sp-l">Installation trips charged</div><div class="sp-v">' +
               rdMoney(d.counts.charged) +
               '<small>of ' +
@@ -41448,7 +41623,6 @@ ${bodyHtml}
         const banner = document.createElement('div');
         banner.innerHTML = rdSourceBanner(sum.batch, 'revenue');
         head.appendChild(banner);
-        rdUploadCard(head, 'revenue', () => renderRevenueDashboard(root));
         try {
           const st = await apiRequest('/api/revenue-dashboard/rate-card/status');
           const live = rdCustomRatesPill(st, () => {
@@ -41495,7 +41669,9 @@ ${bodyHtml}
           tabsEl.innerHTML = '';
           barEl.innerHTML = '';
           body.innerHTML =
-            '<p class="form-note">Upload the Service Dashboard master workbook to see revenue here.</p>';
+            '<p class="form-note">' +
+            wbt('Upload the Service Dashboard master workbook to see revenue here.', 'No data yet.') +
+            '</p>';
           return;
         }
         // First load: default to the latest year in the data.
@@ -41545,7 +41721,9 @@ ${bodyHtml}
 
   // ---- Budget Variance (#64): versions, stream mapping, variance on closed months ----
   const BV_SOURCE_LABELS = {
-    excel_job_type: 'Job type in the master workbook',
+    get excel_job_type() {
+      return wbt('Job type in the master workbook', 'Job type');
+    },
     portal_vas: 'Portal: VAS sales',
     portal_amc: 'Portal: AMC contracts',
     portal_rate_card: 'Portal: Rate card sales',
@@ -41557,6 +41735,7 @@ ${bodyHtml}
     portal_dandi_csiii: 'Portal: Installation only jobs (CSIII)',
   };
   async function renderBudgetVariance(root, state) {
+    await rdLoadDisplay();
     const st = state || { tab: 'variance', versionId: '' };
     const canWrite = hasPermission('revenue_dashboard.write');
     root.innerHTML = '<p class="form-note">Loading&hellip;</p>';
@@ -41653,7 +41832,7 @@ ${bodyHtml}
           [
             'Actual, closed months',
             '\u20C3 ' + rdMoney(tot.actual),
-            'Workbook upload + portal records',
+            wbt('Workbook upload + portal records', 'Revenue data + portal records'),
           ],
           [
             'Variance',
@@ -41732,7 +41911,9 @@ ${bodyHtml}
       }
       if (!data.revenueBatch) {
         html +=
-          '<p class="form-note">No revenue workbook is uploaded; only portal records (VAS, AMC, rate card, Thomson) count as actuals.</p>';
+          '<p class="form-note">' +
+          wbt('No revenue workbook is uploaded', 'There is no uploaded revenue data') +
+          '; only portal records (VAS, AMC, rate card, Thomson) count as actuals.</p>';
       }
       body.innerHTML = html;
       body.querySelector('#bvVersion').addEventListener('change', (e) => {
@@ -41843,15 +42024,19 @@ ${bodyHtml}
     let html =
       '<h3>Which records feed which stream ' +
       tipHtml(
-        'Each job type from the master workbook, and each portal record type, is mapped to one revenue stream. A new product or job type needs a new row here, not a code change.',
+        'Each job type' +
+        wbt(' from the master workbook', '') +
+        ', and each portal record type, is mapped to one revenue stream. A new product or job type needs a new row here, not a code change.',
       ) +
       '</h3>' +
-      '<div class="table-wrap"><table id="bvMapTable"><thead><tr><th>Source</th><th>Job type (workbook only)</th><th>Stream</th><th>Notes</th><th></th></tr></thead><tbody>' +
+      '<div class="table-wrap"><table id="bvMapTable"><thead><tr><th>Source</th><th>' + wbt('Job type (workbook only)', 'Job type') + '</th><th>Stream</th><th>Notes</th><th></th></tr></thead><tbody>' +
       cfg.mappings.map((mp) => bvMapRow(mp, kindOpts, streamOpts, dis)).join('') +
       '</tbody></table></div>';
     if (cfg.unmappedJobTypes.length) {
       html +=
-        '<p class="form-note rd-banner rd-banner-empty">Job types in the uploaded workbook with no mapping: ' +
+        '<p class="form-note rd-banner rd-banner-empty">Job types' +
+        wbt(' in the uploaded workbook', '') +
+        ' with no mapping: ' +
         cfg.unmappedJobTypes
           .map((u) => escapeHtml(u.jobType) + ' (\u20C3 ' + rdMoney(u.revenue) + ')')
           .join(', ') +
@@ -41914,11 +42099,11 @@ ${bodyHtml}
       '<label><input id="bvSetJobCards" type="checkbox"' +
       (set.portal_job_card_revenue ? ' checked' : '') +
       dis +
-      ' /> Count CSIJW / CSIJO from portal job-card billing (ignores those two job types in the workbook upload)</label>' +
+      ' /> Count CSIJW / CSIJO from portal job-card billing ' + wbt('(ignores those two job types in the workbook upload)', '') + '</label>' +
       '<label><input id="bvSetDandi" type="checkbox"' +
       (set.portal_dandi_revenue ? ' checked' : '') +
       dis +
-      ' /> Count CSIDI / CSIDO / CSIII from Completed Delivery &amp; Installation jobs (ignores those three job types in the workbook upload)</label></div>';
+      ' /> Count CSIDI / CSIDO / CSIII from Completed Delivery &amp; Installation jobs ' + wbt('(ignores those three job types in the workbook upload)', '') + '</label></div>';
     if (canWrite) {
       html +=
         '<button class="button button-primary" type="button" id="bvSaveCfg">Save mapping and settings</button> <span class="form-note" id="bvCfgMsg"></span>';
@@ -42159,6 +42344,7 @@ ${bodyHtml}
   }
 
   async function renderBudgetDashboard(root) {
+    await rdLoadDisplay();
     root.innerHTML = '<p class="form-note">Loading budget data&hellip;</p>';
     let data;
     try {
@@ -42177,13 +42363,17 @@ ${bodyHtml}
       rdSourceBanner(data.budgetBatch, 'budget') +
       (data.revenueBatch
         ? ''
-        : '<p class="form-note rd-banner rd-banner-empty">No revenue workbook is uploaded, so actuals are empty.</p>');
+        : '<p class="form-note rd-banner rd-banner-empty">' +
+          wbt('No revenue workbook is uploaded', 'There is no revenue data') +
+          ', so actuals are empty.</p>');
     root.appendChild(head);
-    rdUploadCard(root, 'budget', () => renderBudgetDashboard(root));
     if (!data.budgetBatch) {
       const note = document.createElement('p');
       note.className = 'form-note';
-      note.textContent = 'Upload the Service Budget workbook to see budget vs actual here.';
+      note.textContent = wbt(
+        'Upload the Service Budget workbook (Admin > Masters > Revenue) to see budget vs actual here.',
+        'No budget data yet.',
+      );
       root.appendChild(note);
       return;
     }
@@ -42231,13 +42421,13 @@ ${bodyHtml}
       [
         'Budget revenue, full year',
         '\u20C3 ' + rdMoney(fyBudget),
-        'From the Service Budget workbook',
+        wbt('From the Service Budget workbook', 'Service budget'),
       ],
       ['Budget to date', '\u20C3 ' + rdMoney(ytdBudget), 'Months with actual revenue'],
       [
         'Actual revenue to date',
         '\u20C3 ' + rdMoney(ytdActual),
-        'From the uploaded revenue workbook',
+        wbt('From the uploaded revenue workbook', 'Recorded revenue'),
       ],
       [
         'Variance to date',
@@ -42357,7 +42547,8 @@ ${bodyHtml}
         compare +
           '<div class="card-help rd-pad"><span>About this view</span>' +
           tipHtml(
-            'Actuals come from the uploaded revenue workbook (master Excel). The latest month can be partial until its data is complete. Months with no revenue yet show "Not yet reported" instead of a shortfall.',
+            wbt('Actuals come from the uploaded revenue workbook (master Excel). ', '') +
+              'The latest month can be partial until its data is complete. Months with no revenue yet show "Not yet reported" instead of a shortfall.',
           ) +
           '</div>',
       ) +

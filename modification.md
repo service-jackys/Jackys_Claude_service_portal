@@ -8336,3 +8336,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Done
 - Scope: On Edit quotation (a saved quotation, e.g. Pending approval) the Quote value and Remaining tabs from #461 are greyed out and cannot be typed in or clicked. New quotations are unchanged. Web only.
+
+## Modification #463 — Hide master workbook information, Revenue tab in Masters, Transport rules tick
+
+- Date: 2026-12-30
+- Status: Built, waiting for review
+- Scope: Admin > Masters has a new Revenue tab with the Service Dashboard master and Service Budget workbook uploads (moved off the dashboard and budget pages) and a setting for master workbook information: Everyone (default), Admin only or Nobody. When hidden, the revenue dashboard, budget pages, Ask AI and Excel downloads show no file names, workbook comparisons, columns or wording; figures are unchanged. New permission "Service Revenue Dashboard tab: Transport rules", granted at first to every role that could already open the dashboard. Migration 141.

@@ -2,6 +2,7 @@ import { looseDate } from './parser.js';
 import ExcelJS from 'exceljs';
 import type { ImportBatch } from '../../../../packages/db/src/revenue-dashboard.js';
 import { buildLogicSheet, type LogicLine } from './logic-sheet.js';
+import { hideWorkbookWording } from './wording.js';
 import { overlayRates, type RateSet } from './rate-overrides.js';
 import {
   applyFlatRates,
@@ -25,6 +26,8 @@ type Matrix = {
 };
 
 export type RevenueReportData = {
+  /** Modification #463: leave master workbook information out of the download. */
+  hideWorkbook?: boolean;
   batch: ImportBatch;
   filters: Record<string, unknown>;
   total: Group;
@@ -237,8 +240,10 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       .join('; ') || 'None (all data)';
   const meta: [string, string | number][] = [
     ['Generated', new Date().toISOString()],
-    ['Source workbook', data.batch.fileName],
-    ['Source uploaded', data.batch.uploadedAt.toISOString()],
+    ...(data.hideWorkbook
+      ? []
+      : ([['Source workbook', data.batch.fileName]] as [string, string][])),
+    [data.hideWorkbook ? 'Data updated' : 'Source uploaded', data.batch.uploadedAt.toISOString()],
     ['Filters', filterText],
     ['Jobs', data.total.totals.jobs],
     ['Quantity', data.total.totals.qty],
@@ -262,8 +267,10 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
   summary.getColumn(1).width = 56;
   summary.getColumn(2).width = 90;
   summary.getColumn(1).font = { bold: true };
-  summary.getCell('B9').numFmt = MONEY;
-  summary.getCell('B10').numFmt = MONEY;
+  // Rows move up by one when the file name is left out.
+  const revenueRow = data.hideWorkbook ? 8 : 9;
+  summary.getCell(`B${revenueRow}`).numFmt = MONEY;
+  summary.getCell(`B${revenueRow + 1}`).numFmt = MONEY;
   summary.getColumn(2).alignment = { horizontal: 'left', wrapText: true };
 
   groupSheet(wb, 'By Job Type', 'Job type', data.total);
@@ -430,7 +437,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     : data.customRates
       ? { workbook: data.customRates.workbookRates, portal: data.customRates.customRates }
       : null;
-  if (reference) {
+  if (reference && !data.hideWorkbook) {
     const n = (v: number) =>
       v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const row = summary.addRow([
@@ -549,7 +556,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       sum: true,
       get: L('revenue'),
     },
-    ...(data.customRates || data.fridgeLogic
+    ...((data.customRates || data.fridgeLogic) && !data.hideWorkbook
       ? [
           {
             h: 'Workbook revenue (AED)',
@@ -784,7 +791,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       get: (x: Row) => unchargedByRow.get(x),
     },
     { h: 'Review note', w: 44, group: 'Explain', get: P((p) => p.reviewNote) },
-    ...(data.customRates || data.fridgeLogic
+    ...((data.customRates || data.fridgeLogic) && !data.hideWorkbook
       ? [
           {
             h: 'Workbook revenue (AED)',
@@ -969,7 +976,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     wb,
     rules,
     logicLines,
-    data.batch.fileName,
+    data.hideWorkbook ? '' : data.batch.fileName,
     filterLabel,
     data.transportRules && {
       banner: data.transportRules.label,
@@ -984,5 +991,6 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     },
   );
 
+  if (data.hideWorkbook) hideWorkbookWording(wb);
   return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

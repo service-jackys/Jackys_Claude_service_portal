@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { ClubbedJobs } from './clubbed-jobs.js';
 import { dayFirst } from '../day-first.js';
+import { hideWorkbookWording } from './wording.js';
 
 // "Download this view" of the Clubbed jobs report: one row per salesman per clubbed invoice, so
 // finance can filter or pivot by salesman, month or invoice. Invoice columns repeat on each row.
@@ -17,7 +18,7 @@ export async function buildClubbedJobsWorkbook(
   const ws = wb.addWorksheet('Clubbed jobs', { views: [{ state: 'frozen', ySplit: 4 }] });
   ws.getCell('A1').value = 'Clubbed jobs';
   ws.getCell('A1').font = { name: FONT, size: 14, bold: true };
-  ws.getCell('A2').value = `Source: ${fileName} | ${filterText}`;
+  ws.getCell('A2').value = fileName ? `Source: ${fileName} | ${filterText}` : filterText;
   ws.getCell('A2').font = { name: FONT, size: 10, color: { argb: 'FF5B6B80' } };
   const header = [
     'Invoice',
@@ -72,5 +73,6 @@ export async function buildClubbedJobsWorkbook(
     if (n >= 6) c.numFmt = MONEY;
   });
   ws.autoFilter = { from: 'A4', to: `J${Math.max(5, r - 1)}` };
+  if (!fileName) hideWorkbookWording(wb);
   return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

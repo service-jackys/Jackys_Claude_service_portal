@@ -167,7 +167,7 @@ function buildInvoiceLevelLogicSheet(
   row += 1;
   ws.mergeCells(row, 2, row, LAST);
   const sub = ws.getCell(row, 2);
-  sub.value = `How revenue is calculated  |  Source: ${batchFile}  |  Scope: ${filterText}`;
+  sub.value = `How revenue is calculated  |  ${batchFile ? `Source: ${batchFile}  |  ` : ''}Scope: ${filterText}`;
   sub.font = font({ size: 9, color: { argb: 'FFD6E3F5' } });
   sub.alignment = { vertical: 'middle', indent: 1 };
   for (let c = 1; c <= LAST; c += 1) ws.getCell(row, c).fill = fill('FF1B3A63');
@@ -439,7 +439,7 @@ export function buildLogicSheet(
 
   w.title('Revenue Logic - how revenue is calculated today and what ERP data is missing');
   w.note(
-    `Source workbook: ${batchFile}. Scope of the figures below: ${filterText}. ` +
+    `${batchFile ? `Source workbook: ${batchFile}. ` : ''}Scope of the figures below: ${filterText}. ` +
       (rules.source === 'workbook'
         ? 'Rates and tiers are read from the workbook\'s "Del+Install Pricing", "Install Pricing" and "Calculation" sheets.'
         : 'This upload predates rate capture, so the built-in rates (workbook revision 2, 3 Oct 2026) are shown. Re-upload the workbook to read the live masters.'),

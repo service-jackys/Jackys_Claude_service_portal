@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import type { ImportBatch, RevenueFilters } from '../../../../packages/db/src/revenue-dashboard.js';
 import { dayFirst } from '../day-first.js';
+import { hideWorkbookWording } from './wording.js';
 
 // "Download this view" workbook (Reports > Drill-down > Where you are).
 //
@@ -18,6 +19,7 @@ type Group = {
 };
 
 export type RevenueViewData = {
+  hideWorkbook?: boolean;
   batch: ImportBatch;
   filters: RevenueFilters;
   groupBy: string;
@@ -290,8 +292,13 @@ function addSummary(wb: ExcelJS.Workbook, data: RevenueViewData, names: Map<stri
       : (DIMENSION_NAMES[data.groupBy] ?? data.groupBy) + ' (see the Breakdown sheet)',
   );
   r += 1;
-  label(r, 'Source workbook');
-  value(r, data.batch.fileName + ' (uploaded ' + dubaiStamp(data.batch.uploadedAt) + ')');
+  label(r, data.hideWorkbook ? 'Data updated' : 'Source workbook');
+  value(
+    r,
+    data.hideWorkbook
+      ? dubaiStamp(data.batch.uploadedAt)
+      : data.batch.fileName + ' (uploaded ' + dubaiStamp(data.batch.uploadedAt) + ')',
+  );
   r += 1;
   label(r, 'Prepared');
   value(r, dubaiStamp());
@@ -588,5 +595,6 @@ export async function buildRevenueViewWorkbook(data: RevenueViewData): Promise<B
   addSummary(wb, data, names);
   addBreakdown(wb, data, names);
   addJobs(wb, data);
+  if (data.hideWorkbook) hideWorkbookWording(wb);
   return Buffer.from(await dayFirst(wb).xlsx.writeBuffer());
 }

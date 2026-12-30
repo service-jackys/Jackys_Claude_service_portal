@@ -1159,6 +1159,14 @@ export function createRouteCatalog(
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
         ],
+        getDisplay: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
+        saveDisplay: [
+          (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+            providerUnavailable(response),
+        ],
         exportWorkbook: [
           (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
             providerUnavailable(response),
@@ -4196,6 +4204,26 @@ export function createRouteCatalog(
         responseContentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         responses: [200, 400, 401, 403, 404, 500],
         handlers: reportHandlers.download,
+      },
+      {
+        method: 'get' as const,
+        path: '/api/revenue-dashboard/display',
+        operationId: 'getRevenueWorkbookDisplay',
+        tags: ['Revenue Dashboard'],
+        summary: 'Whether master workbook information is shown to the signed-in user',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 403, 500],
+        handlers: revenueDashboardHandlers.getDisplay,
+      },
+      {
+        method: 'put' as const,
+        path: '/api/revenue-dashboard/display',
+        operationId: 'saveRevenueWorkbookDisplay',
+        tags: ['Revenue Dashboard'],
+        summary: 'Admin: choose who sees master workbook information (all, admin or none)',
+        security: 'bearerAuth' as const,
+        responses: [200, 400, 401, 403, 500],
+        handlers: revenueDashboardHandlers.saveDisplay,
       },
       {
         method: 'post' as const,
