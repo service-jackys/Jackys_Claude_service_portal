@@ -13374,6 +13374,37 @@
         font-weight: 600;
         box-shadow: none;
       }
+      /* Modification #458: the same sliding highlight on tabs across the portal. */
+      .jd-glide::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: var(--st-w);
+        height: var(--st-h);
+        transform: translate(var(--st-x), var(--st-y));
+        background: var(--st-bg);
+        border-radius: var(--st-radius);
+        box-shadow: var(--st-shadow);
+        pointer-events: none;
+      }
+      .jd-glide-move::before {
+        transition:
+          transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1),
+          width 0.28s cubic-bezier(0.3, 0.8, 0.3, 1);
+      }
+      .jd-glide.jd-glide > :is(button, a) {
+        position: relative;
+      }
+      .jd-glide.jd-glide.jd-glide > :is(.active, .is-active, .on, [aria-selected='true'], [aria-pressed='true']) {
+        background: transparent;
+        box-shadow: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .jd-glide-move::before {
+          transition: none;
+        }
+      }
       /* Modification #456: sliding tab highlight and a soft change of tab on the Revenue Dashboard. */
       #revenueDashWorkspace .rd-subtabs {
         position: relative;
@@ -26731,6 +26762,7 @@
     <script src="/portal/app.js" defer></script>
     <script src="/portal/phone.js" defer></script>
     <script src="/portal/help-tips.js" defer></script>
+    <script src="/portal/smooth-tabs.js" defer></script>
     <script src="/portal/unsaved-guard.js" defer></script>
     <dialog class="pw-dialog" id="passwordDialog" aria-labelledby="passwordDialogTitle">
       <form id="passwordForm" novalidate>

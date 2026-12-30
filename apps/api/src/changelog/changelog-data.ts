@@ -15,11 +15,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 458,
+    "title": "Sliding tabs across the portal",
+    "area": "General",
+    "date": "2026-12-30",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 457,
     "title": "Tooltips no longer cut off",
     "area": "General",
-    "date": "2026-12-29",
-    "approxDate": true,
+    "date": "2026-12-30",
+    "approxDate": false,
     "status": null,
     "summary": "",
     "changes": [],

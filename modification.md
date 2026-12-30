@@ -8306,3 +8306,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 30 Dec 2026
 - Status: Built, tested, awaiting merge
 - Scope: An (i) bubble that a box or the screen edge would cut off now floats above everything (seen on the Transport rules switches). Other tooltips are unchanged. No database, price or revenue change.
+
+## Modification #458 — Sliding tabs across the portal
+
+- Date: 30 Dec 2026
+- Status: Built, tested, awaiting merge
+- Scope: Tabs and view switches across the portal have the sliding highlight, what they open appears softly, and so does a screen picked in the sidebar. No movement when animation is switched off on the computer. New file apps/web/src/smooth-tabs.js. No database, price or revenue change.
