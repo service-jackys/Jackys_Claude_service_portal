@@ -2015,11 +2015,16 @@
       const total = Math.round(list.reduce((sum, e) => sum + e.totalAmount, 0) * 100) / 100;
       const inputVat = Math.round(list.reduce((sum, e) => sum + e.vatAmount, 0) * 100) / 100;
       const creator = (v && v.createdByName) || d.userName || '';
-      const sign = (label, who, when, verb) =>
+      // "Checked by", the name, then the role and when it was done on screen (#469)
+      const sign = (label, role, who, when) =>
         '<div class="sign-box">' +
         label +
-        '<br><span class="pc-p-small">' +
-        (who ? esc(verb) + ' on screen, ' + esc(stamp(when)) : 'name / signature / date') +
+        '<br><span style="font-size:12px;font-weight:600">' +
+        (who ? esc(who) : '&nbsp;') +
+        '</span><br><span class="pc-p-small">' +
+        role +
+        '<br>' +
+        (who ? 'on screen, ' + esc(stamp(when)) : 'signature / date') +
         '</span></div>';
       const per = ownByPerson(list);
       const sumOwn = list
@@ -2068,10 +2073,10 @@
         '<div class="sign-box">Created by<br><span style="font-size:12px;font-weight:600">' +
         esc(creator) +
         '</span><br><span class="pc-p-small">signature / date</span></div>' +
-        sign('Receiver', v && v.submittedByName, v && v.submittedAt, 'Submitted') +
-        sign('Dept. Head', v && v.checkedByName, v && v.checkedAt, 'Checked') +
-        sign('Accounts', v && v.verifiedByName, v && v.verifiedAt, 'Verified') +
-        sign('Management', v && v.approvedByName, v && v.approvedAt, 'Approved') +
+        sign('Submitted by', 'Receiver', v && v.submittedByName, v && v.submittedAt) +
+        sign('Checked by', 'Dept. Head', v && v.checkedByName, v && v.checkedAt) +
+        sign('Verified by', 'Accounts', v && v.verifiedByName, v && v.verifiedAt) +
+        sign('Approved by', 'Management', v && v.approvedByName, v && v.approvedAt) +
         '</div>' +
         '<h2 style="margin-top:26px">For accounts use only</h2><div class="pc-p-acc"><span>A/c. Head :</span><span>Dept. :</span><span>Amount :</span><div class="pc-p-stamp">(STAMP)</div></div></div>' +
         '<div class="pc-p-foot"><span>Printed ' +

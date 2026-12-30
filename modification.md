@@ -8372,3 +8372,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Done
 - Scope: Month close shows the person's own step at the top with the voucher's expenses and receipts listed under the vouchers; the checklist and Prepare voucher show only to the custodian. Accounts can send a voucher back with a reason while it waits for their verification, and the custodian gets a bell item. Admin > Form layouts has a new row, Petty cash: add expense (Classic stays the default). Migration 144.
+
+## Modification #469 — Names under each signature on the printed petty cash voucher
+
+- Date: 2026-12-30
+- Status: Done
+- Scope: The voucher print signature boxes read Submitted by, Checked by, Verified by and Approved by, each with the person's name, role and on-screen date, beside Created by.
