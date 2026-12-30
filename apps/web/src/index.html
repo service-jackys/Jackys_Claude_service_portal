@@ -13371,6 +13371,67 @@
         font-weight: 600;
         box-shadow: none;
       }
+      /* Modification #456: sliding tab highlight and a soft change of tab on the Revenue Dashboard. */
+      #revenueDashWorkspace .rd-subtabs {
+        position: relative;
+      }
+      #revenueDashWorkspace .rd-pill {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 0;
+        border-radius: 7px;
+        background: var(--rdt-pri);
+        pointer-events: none;
+      }
+      #revenueDashWorkspace .rd-has-pill .rd-pill {
+        transition:
+          transform 0.28s cubic-bezier(0.3, 0.8, 0.3, 1),
+          width 0.28s cubic-bezier(0.3, 0.8, 0.3, 1);
+      }
+      #revenueDashWorkspace .rd-has-pill .rd-subtab-btn {
+        position: relative;
+        transition: color 0.25s ease;
+      }
+      #revenueDashWorkspace .rd-has-pill .rd-subtab-btn.active {
+        background: transparent;
+      }
+      .rd-ghost {
+        animation: rd-fade-out 0.16s ease forwards;
+      }
+      .rd-switching > [data-rd-bar],
+      .rd-switching > [data-rd-body] {
+        position: absolute;
+        visibility: hidden;
+        left: 0;
+        right: 0;
+      }
+      .rd-switching {
+        position: relative;
+      }
+      /* The cards' own entrance would play on top of the tab change. */
+      .rd-switched .card,
+      .rd-switched .detail-panel,
+      .rd-switched .dashboard-tile,
+      .rd-ghost * {
+        animation: none !important;
+      }
+      .rd-enter {
+        animation: portal-fade-in 0.22s ease backwards;
+      }
+      @keyframes rd-fade-out {
+        to {
+          opacity: 0.35;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #revenueDashWorkspace .rd-has-pill .rd-pill,
+        .rd-ghost,
+        .rd-enter {
+          transition: none;
+          animation: none;
+        }
+      }
       /* 3. Figure cards: smaller number, tighter card */
       :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace, #serviceTypesWorkspace) .rd-kpi-card,
       :is(#revenueDashWorkspace, #budgetDashWorkspace, #budgetVarWorkspace, #serviceTypesWorkspace) .rc-kpi,
