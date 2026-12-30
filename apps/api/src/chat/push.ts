@@ -24,7 +24,8 @@ function configure() {
 export type PushPayload = {
   title: string;
   body: string;
-  conversationId: string;
+  conversationId?: string;
+  link?: string;
   tag: string;
 };
 
@@ -32,6 +33,8 @@ export type PushPayload = {
 export async function sendPush(
   subscription: ChatPushSubscription,
   payload: PushPayload,
+  // How long the push service keeps it for a browser that is not running.
+  ttlSeconds = 3600,
 ): Promise<'ok' | 'gone' | 'failed'> {
   if (!pushEnabled()) return 'failed';
   configure();
@@ -42,7 +45,7 @@ export async function sendPush(
         keys: { p256dh: subscription.p256dh, auth: subscription.auth },
       },
       JSON.stringify(payload),
-      { TTL: 3600, urgency: 'high' },
+      { TTL: ttlSeconds, urgency: 'high' },
     );
     return 'ok';
   } catch (error) {

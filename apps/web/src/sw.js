@@ -1,5 +1,5 @@
-/* Jacky's Service Portal -- background chat alerts (modification #144).
-   Registered from the Chat screen only when the person turns background alerts on.
+/* Jacky's Service Portal -- background alerts (modifications #144 and #467).
+   Registered from the Chat screen or the bell only when the person turns alerts on.
    It does nothing but show a notification for a push message and focus or open the
    portal when it is clicked; it caches nothing and never touches the network. */
 self.addEventListener('install', () => self.skipWaiting());
@@ -19,7 +19,7 @@ self.addEventListener('push', (event) => {
       renotify: true,
       icon: '/portal/icon.svg',
       badge: '/portal/icon.svg',
-      data: { conversationId: data.conversationId || null },
+      data: { conversationId: data.conversationId || null, link: data.link || null },
     }),
   );
 });
@@ -27,12 +27,21 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const conversationId = event.notification.data && event.notification.data.conversationId;
-  const target = '/portal/' + (conversationId ? '?chat=' + encodeURIComponent(conversationId) : '');
+  const link = event.notification.data && event.notification.data.link;
+  const target =
+    '/portal/' +
+    (conversationId
+      ? '?chat=' + encodeURIComponent(conversationId)
+      : link
+        ? '?open=' + encodeURIComponent(link)
+        : '');
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
       for (const client of windows) {
         if (client.url.includes('/portal/') && 'focus' in client) {
-          client.postMessage({ type: 'open-chat', conversationId });
+          client.postMessage(
+            link ? { type: 'open-notification', link } : { type: 'open-chat', conversationId },
+          );
           return client.focus();
         }
       }

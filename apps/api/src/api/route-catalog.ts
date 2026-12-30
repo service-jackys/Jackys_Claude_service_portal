@@ -28,6 +28,8 @@ import { createCategoryMappingHandlers } from '../category-mappings/routes.js';
 import { createFormLayoutHandlers } from '../form-layouts/routes.js';
 import { createFormLayoutService } from '../form-layouts/service.js';
 import { createServiceTypeHandlers } from '../service-types/routes.js';
+import { createNotificationHandlers } from '../notifications/routes.js';
+import { createNotificationService } from '../notifications/service.js';
 import { createServiceTypeService } from '../service-types/service.js';
 import { createCategoryMappingService } from '../category-mappings/service.js';
 import { createDiJobHandlers } from '../dandi-jobs/routes.js';
@@ -458,6 +460,20 @@ export function createRouteCatalog(
             providerUnavailable(response),
         ],
       };
+  const notificationHandlers: Record<string, RequestHandler[]> = pool
+    ? createNotificationHandlers(
+        createNotificationService(pool),
+        createApplicationAuth(pool, localAuth).requireSignedIn,
+      )
+    : Object.fromEntries(
+        ['list', 'clear', 'subscribe', 'unsubscribe'].map((name) => [
+          name,
+          [
+            (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
+              providerUnavailable(response),
+          ],
+        ]),
+      );
   const serviceTypeHandlers = pool
     ? createServiceTypeHandlers(
         createServiceTypeService(pool),
@@ -2349,7 +2365,39 @@ export function createRouteCatalog(
         summary: 'What needs the signed-in person (the bell): count and items',
         security: 'bearerAuth' as const,
         responses: [200, 401, 500],
-        handlers: serviceTypeHandlers.notifications,
+        handlers: notificationHandlers.list,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/notifications/clear',
+        operationId: 'clearNotifications',
+        tags: ['Notifications'],
+        summary: 'Clear the bell, keeping work still waiting for you',
+        security: 'bearerAuth' as const,
+        responses: [200, 401, 500],
+        handlers: notificationHandlers.clear,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/notifications/push/subscribe',
+        operationId: 'subscribeNotificationPush',
+        tags: ['Notifications'],
+        summary: 'Register this browser for desktop notifications',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        responses: [204, 400, 401, 500],
+        handlers: notificationHandlers.subscribe,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/notifications/push/unsubscribe',
+        operationId: 'unsubscribeNotificationPush',
+        tags: ['Notifications'],
+        summary: 'Stop desktop notifications in this browser',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        responses: [204, 400, 401, 500],
+        handlers: notificationHandlers.unsubscribe,
       },
       {
         method: 'get' as const,

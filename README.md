@@ -9,11 +9,11 @@ The live Google Apps Script application remains the production system. This loca
 
 ## Current status
 
-Last updated: 2026-10-16 (latest change: #106, Export report Jobs sheet split into Jobs and Delivery & Install; no new migration).
+Last updated: 2026-12-30 (latest change: #467, grouped notifications and desktop pop-ups; migration 143).
 
 - Phases 0 to 4 (foundation, PostgreSQL, complaints, scheduling, web portal): complete and verified locally.
 - Phase 5 service operations: built and in daily testing. Job cards, quotations and inspections, attachments, print views, warranty approvals, billing, and tax invoices (portal series SINV-YYYY-NNNNN, 5% VAT inclusive, print with bilingual terms) are in place.
-- Latest database migration: **042** (tax invoices). Run `npm.cmd run db:migrate` after every pull that adds a migration file.
+- Latest database migration: **143** (portal notifications). Run `npm.cmd run db:migrate` after every pull that adds a migration file.
 - Google Sheet data migration: importer built and proven on a staging copy (21 Oct 2026: 193 appointments, 159 job cards, 9 quotations, 4 inspections, 3 Thomson proposals, all parity checks OK). The cutover to the real database is the checklist in "Moving the Google Sheet data into the real database" below.
 - Production cutover and production authentication: not started. The live Google Apps Script application remains the production and rollback system.
 
@@ -258,6 +258,21 @@ npm run dev
 Keep this terminal running. The API uses `tsx watch`, so it automatically restarts after API source changes.
 
 A successful startup prints a message that the API is listening on port `3100`.
+
+## Desktop notifications (one-time setup)
+
+The bell can also show a pop-up on the desktop, for chat and for work waiting on you. Set it up once:
+
+1. In the project folder run `npm.cmd run vapid`. It prints three lines.
+2. Copy those lines into your `.env` file, replacing the empty `VAPID_PUBLIC_KEY=`, `VAPID_PRIVATE_KEY=` and `VAPID_SUBJECT=` lines (put your own email after `mailto:`). Do not share these keys, and keep the same keys afterwards.
+3. Stop the backend (Ctrl+C) and start it again.
+4. In the portal, press Ctrl+F5, open the bell and click **Turn on**, then choose **Allow** in the browser. Each person does this once in each browser.
+
+Good to know:
+
+- Pop-ups work on `http://localhost` and on `https` addresses (such as the dev tunnel), not on a plain `http` network address.
+- The server checks once a minute. Only items that newly start waiting for you pop up.
+- With the browser completely closed, the pop-up shows at once only if the browser is allowed to run in the background (Chrome: Settings > System; Edge: Settings > System and performance). Otherwise it shows when the browser is next opened, if that is within 24 hours.
 
 ## Check that the backend is working
 

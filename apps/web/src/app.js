@@ -852,7 +852,19 @@
 
   // ---- Notification bell (#383): what needs this person, portal-wide ----------------------------
   let notifyTimer = null;
-  const NOTIFY_PAGES = { 'service-types': 'service-types', fleet: 'fleet' };
+  const NOTIFY_PAGES = {
+    'service-types': 'service-types',
+    fleet: 'fleet',
+    quotations: 'quotations',
+    'job-cards': 'job-cards',
+  };
+  const NOTIFY_GROUPS = [
+    ['petty_cash', 'Petty cash'],
+    ['quotation_link', 'Quotations'],
+    ['service_type', 'Service types'],
+    ['fleet', 'Fleet'],
+  ];
+  let notifyPushKey = null;
   async function refreshNotificationBell() {
     const wrap = $('#notifyWrap');
     if (!wrap || !currentUser) return;
@@ -864,21 +876,45 @@
     }
     const items = data.items || [];
     wrap.hidden = false;
+    notifyPushKey = data.pushPublicKey || null;
     const badge = $('#notifyBadge');
     badge.textContent = data.count > 99 ? '99+' : String(data.count || 0);
     badge.hidden = !data.count;
     $('#notifyHeadCount').textContent = data.count ? data.count + ' to review' : '';
+    $('#notifyClear').hidden = !items.length;
+    // Grouped by type; anything new falls under Other.
+    const groups = NOTIFY_GROUPS.map(([kind, name]) => ({
+      name,
+      rows: items.map((n, i) => ({ n, i })).filter(({ n }) => n.kind === kind),
+    }));
+    groups.push({
+      name: 'Other',
+      rows: items
+        .map((n, i) => ({ n, i }))
+        .filter(({ n }) => !NOTIFY_GROUPS.some(([kind]) => kind === n.kind)),
+    });
     $('#notifyList').innerHTML = items.length
-      ? items
+      ? groups
+          .filter((g) => g.rows.length)
           .map(
-            (n, i) =>
-              '<button type="button" class="nb-item" data-nb="' +
-              i +
-              '">' +
-              escapeHtml(n.title) +
-              '<small>' +
-              escapeHtml(n.detail || '') +
-              '</small></button>',
+            (g) =>
+              '<div class="nb-group"><span>' +
+              g.name +
+              '</span><span>' +
+              g.rows.length +
+              '</span></div>' +
+              g.rows
+                .map(
+                  ({ n, i }) =>
+                    '<button type="button" class="nb-item" data-nb="' +
+                    i +
+                    '">' +
+                    escapeHtml(n.title) +
+                    '<small>' +
+                    escapeHtml(n.detail || '') +
+                    '</small></button>',
+                )
+                .join(''),
           )
           .join('')
       : '<div class="nb-empty">Nothing needs you right now.</div>';
@@ -889,23 +925,113 @@
           const item = items[Number(b.dataset.nb)];
           $('#notifyPopover').hidden = true;
           $('#notifyButton').setAttribute('aria-expanded', 'false');
-          if (item && item.link === 'petty-cash') {
-            const nav = document.querySelector('#pettyCashNav');
-            if (nav) nav.click();
-          } else if (item && NOTIFY_PAGES[item.link]) setWorkspaceMode(NOTIFY_PAGES[item.link]);
+          if (item) openNotificationPage(item.link);
         }),
       );
+    renderDesktopRow();
   }
+  function openNotificationPage(link) {
+    if (link === 'petty-cash') {
+      const nav = document.querySelector('#pettyCashNav');
+      if (nav) nav.click();
+    } else if (NOTIFY_PAGES[link]) setWorkspaceMode(NOTIFY_PAGES[link]);
+  }
+  // Desktop pop-ups (#467): arrive even with the portal closed, through the browser's push service.
+  const desktopSupported = () =>
+    'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  async function desktopSubscription() {
+    const reg = await navigator.serviceWorker.getRegistration('/portal/');
+    return reg ? reg.pushManager.getSubscription() : null;
+  }
+  async function renderDesktopRow(problemText) {
+    const row = $('#notifyDesktop');
+    if (!row) return;
+    let text = '';
+    let action = '';
+    if (!desktopSupported()) text = 'This browser cannot show desktop notifications.';
+    else if (!notifyPushKey) text = 'Desktop notifications are not set up on the server yet.';
+    else if (Notification.permission === 'denied')
+      text = 'Desktop notifications are blocked in this browser. Allow them in its site settings.';
+    else {
+      const on = Notification.permission === 'granted' && (await desktopSubscription().catch(() => null));
+      text = on ? 'Desktop notifications are on' : 'Desktop notifications are off';
+      action = on ? 'Turn off' : 'Turn on';
+    }
+    row.innerHTML =
+      '<span>' +
+      escapeHtml(problemText || text) +
+      '</span>' +
+      (action ? '<button type="button" class="pc-btn pc-btn-mini">' + action + '</button>' : '');
+    const button = row.querySelector('button');
+    if (!button) return;
+    button.addEventListener('click', async (event) => {
+      event.stopPropagation();
+      button.disabled = true;
+      try {
+        await setDesktopNotifications(action === 'Turn on');
+        renderDesktopRow();
+      } catch (error) {
+        renderDesktopRow(error.message || 'Could not change desktop notifications.');
+      }
+    });
+  }
+  async function setDesktopNotifications(turnOn) {
+    if (!turnOn) {
+      const sub = await desktopSubscription();
+      if (!sub) return;
+      await apiRequest('/api/notifications/push/unsubscribe', {
+        method: 'POST',
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      });
+      await sub.unsubscribe();
+      return;
+    }
+    if ((await Notification.requestPermission()) !== 'granted')
+      throw new Error('Notifications are blocked for this site in the browser.');
+    const reg = await navigator.serviceWorker.register('/portal/sw.js', { scope: '/portal/' });
+    await navigator.serviceWorker.ready;
+    const text = notifyPushKey.replace(/-/g, '+').replace(/_/g, '/');
+    const raw = atob(text + '='.repeat((4 - (text.length % 4)) % 4));
+    const sub =
+      (await reg.pushManager.getSubscription()) ||
+      (await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: Uint8Array.from([...raw].map((c) => c.charCodeAt(0))),
+      }));
+    const json = sub.toJSON();
+    await apiRequest('/api/notifications/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint: json.endpoint, keys: json.keys }),
+    });
+  }
+  if ('serviceWorker' in navigator)
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data && event.data.type === 'open-notification') openNotificationPage(event.data.link);
+    });
   function startNotificationBell() {
     clearInterval(notifyTimer);
     refreshNotificationBell();
+    const opened = new URLSearchParams(window.location.search).get('open');
+    if (opened) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+      setTimeout(() => openNotificationPage(opened), 800);
+    }
     notifyTimer = setInterval(() => {
       if (document.visibilityState === 'visible') refreshNotificationBell();
     }, 60000);
   }
-  document.addEventListener('click', (event) => {
+  document.addEventListener('click', async (event) => {
     const pop = $('#notifyPopover');
     if (!pop) return;
+    if (event.target.closest('#notifyClear')) {
+      try {
+        await apiRequest('/api/notifications/clear', { method: 'POST', body: '{}' });
+      } catch {
+        return;
+      }
+      refreshNotificationBell();
+      return;
+    }
     if (event.target.closest('#notifyButton')) {
       pop.hidden = !pop.hidden;
       $('#notifyButton').setAttribute('aria-expanded', String(!pop.hidden));

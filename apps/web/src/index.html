@@ -14160,7 +14160,8 @@
         border-radius: 12px;
         box-shadow: 0 12px 32px rgba(20, 40, 80, 0.18);
         z-index: 60;
-        overflow: hidden;
+        max-height: 80vh;
+        overflow: auto;
       }
       .nb-head {
         display: flex;
@@ -14170,6 +14171,12 @@
         border-bottom: 1px solid #edf1f6;
         background: #f6f9fc;
       }
+      #notifyHeadCount { margin-left: auto; }
+      .nb-clear { width: auto; flex: 0 0 auto; border: 0; background: none; padding: 2px; margin: 0; cursor: pointer; color: #51606f; display: flex; }
+      .nb-clear[hidden] { display: none; }
+      .nb-clear:hover { color: #b42318; }
+      .nb-desktop { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; font-size: 0.78rem; color: #51606f; }
+      .nb-group { display: flex; justify-content: space-between; padding: 6px 12px; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #4a5b6e; background: #f1f6fb; }
       .nb-item {
         display: block;
         width: 100%;
@@ -21754,7 +21761,13 @@
               <span class="nb-badge" id="notifyBadge" hidden>0</span>
             </button>
             <div class="nb-popover" id="notifyPopover" role="menu" hidden>
-              <div class="nb-head"><strong>Notifications</strong><span id="notifyHeadCount"></span></div>
+              <div class="nb-head">
+                <strong>Notifications</strong><span id="notifyHeadCount"></span>
+                <button type="button" class="nb-clear" id="notifyClear" title="Clear all (pending items stay)" aria-label="Clear all" hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5" /></svg>
+                </button>
+              </div>
+              <div class="nb-desktop" id="notifyDesktop"></div>
               <div id="notifyList"></div>
             </div>
           </div>

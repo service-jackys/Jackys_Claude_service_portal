@@ -2,6 +2,7 @@ import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import { startChatRetention } from './chat/retention.js';
+import { startNotificationPush } from './notifications/service.js';
 import swaggerUi from 'swagger-ui-express';
 import { z } from 'zod';
 import { createOpenApiDocument } from './api/openapi.js';
@@ -37,6 +38,7 @@ export function createApp() {
       : null;
   const routes = createRouteCatalog(localAuth, pool);
   if (pool) startChatRetention(pool);
+  if (pool) startNotificationPush(pool);
 
   app.disable('x-powered-by');
   // helmet()'s defaults include a Content-Security-Policy with
