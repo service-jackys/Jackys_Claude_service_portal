@@ -24,7 +24,11 @@
     'data-st-view',
     'data-pcc-view',
   ];
-  const TAB_SELECTOR = TABS.map((name) => `[${name}]`).join(',') + ',.group-tabs button';
+  // Only the tab buttons themselves. Some pages also carry one of these names on the whole
+  // screen (Quotations keeps data-tab there), so a click in a form must not count (#459).
+  const TAB_SELECTOR =
+    TABS.map((name) => `button[${name}], a[${name}], [role="tab"][${name}]`).join(', ') +
+    ', .group-tabs button';
 
   let originals = new WeakMap();
   const touched = new Map(); // field -> the form or screen it sits in
