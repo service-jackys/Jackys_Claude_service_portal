@@ -154,6 +154,7 @@
     );
   }
   function labelOf(control) {
+    if (control.dataset.wfLabel !== undefined) return control.dataset.wfLabel;
     var field = control.closest('.field');
     var label = field && field.querySelector('label');
     if (!label) return control.id || '';
@@ -166,6 +167,7 @@
     return clone.textContent.replace(/\(required\)/i, '').replace(/\*/g, '').trim();
   }
   function shownValue(control) {
+    if (control.dataset.wfValue !== undefined) return control.dataset.wfValue;
     if (control.type === 'checkbox') return control.checked ? 'Yes' : '';
     if (control.tagName === 'SELECT') {
       var opt = control.options[control.selectedIndex];
@@ -216,6 +218,8 @@
    *   draftKey      string | () => string   where Save draft keeps the values on this device ('' = none)
    *   draftButton   false when the form already has its own draft button
    *   summaryHtml   () => html  the JOB SUMMARY card of the focus layout
+   *   summaryTitle  its heading, when it is not a job
+   *   (a step may also give reviewRows: () => [{ label, value }] for what has no form field)
    *   active        () => boolean  false while the form is not on screen (stops the refresh)
    *   onDestroy     () => void
    */
@@ -228,6 +232,7 @@
         title: s.title,
         el: s.el,
         rules: s.rules || [],
+        reviewRows: s.reviewRows,
         hasValue: function () {
           return controls(s.el).some(function (c) {
             return c.type === 'checkbox' ? c.checked : isFilled(c.value);
@@ -508,7 +513,7 @@
         custom = '';
       }
       if (custom) {
-        summaryEl.innerHTML = '<div class="wf-sum-title">JOB SUMMARY</div>' + custom;
+        summaryEl.innerHTML = '<div class="wf-sum-title">' + esc(options.summaryTitle || 'JOB SUMMARY') + '</div>' + custom;
         return;
       }
       summaryEl.innerHTML =
@@ -536,11 +541,11 @@
       if (!reviewEl) return;
       var blocks = steps
         .map(function (s, i) {
-          var rows = controls(s.el)
+          var rows = (s.reviewRows ? s.reviewRows() : []).concat(controls(s.el)
             .filter(isVisible)
             .map(function (c) {
               return { label: labelOf(c), value: shownValue(c) };
-            })
+            }))
             .filter(function (r) {
               return r.label && r.value;
             });

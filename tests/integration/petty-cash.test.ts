@@ -280,6 +280,24 @@ test(
       });
       assert.equal(reopened.voucher?.status, 'draft');
       assert.equal(reopened.voucher?.reopenReason, 'Wrong amount');
+      // The custodian is told it came back, with the reason
+      assert.ok(
+        (await service.bellItems(custodian)).some(
+          (i) => /sent back to you/.test(i.title) && /Wrong amount/.test(i.detail),
+        ),
+      );
+      await service.voucherAction(custodian, month, { action: 'submit' });
+      // Accounts can send it back only while it waits for their verification
+      await assert.rejects(
+        () => service.voucherAction(releaser, month, { action: 'reopen', reason: 'Too early' }),
+        /cannot reopen/,
+      );
+      await service.voucherAction(checker, month, { action: 'check' });
+      const sentBack = await service.voucherAction(releaser, month, {
+        action: 'reopen',
+        reason: 'Receipt unclear',
+      });
+      assert.equal(sentBack.voucher?.status, 'draft');
       await service.voucherAction(custodian, month, { action: 'submit' });
       await service.voucherAction(checker, month, { action: 'check' });
       await service.voucherAction(releaser, month, { action: 'verify' });
