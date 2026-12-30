@@ -178,15 +178,17 @@
     bubble?.remove();
     bubble = null;
   };
-  function show(target) {
+  function show(target, source) {
     hide();
     bubble = document.createElement('div');
     bubble.className = 'tooltip-bubble help-pop';
     bubble.id = 'helpPop';
     bubble.setAttribute('role', 'tooltip');
-    bubble.textContent = target.dataset.help;
-    document.body.append(bubble);
-    target.setAttribute('aria-describedby', 'helpPop');
+    if (source) bubble.innerHTML = source.innerHTML;
+    else bubble.textContent = target.dataset.help;
+    // Inside an open dialog it must be part of the dialog, or it would sit behind it.
+    (target.closest('dialog[open]') || document.body).append(bubble);
+    if (!source) target.setAttribute('aria-describedby', 'helpPop');
     const at = target.getBoundingClientRect();
     const size = bubble.getBoundingClientRect();
     // Above the thing it explains, as elsewhere in the portal; below only when there is no room.
@@ -198,6 +200,51 @@
     bubble.style.top = `${under ? at.bottom + 8 : at.top - size.height - 8}px`;
     bubble.style.setProperty('--arrow', `${middle - left}px`);
   }
+  // #457: an (i) bubble that a box or the screen edge would cut off is shown floating instead.
+  function cutOff(tip) {
+    const bit = tip.querySelector('.tooltip-bubble');
+    if (!bit) return false;
+    const at = tip.getBoundingClientRect();
+    const w = bit.offsetWidth;
+    const h = bit.offsetHeight;
+    const below = tip.classList.contains('tooltip-below') || getComputedStyle(bit).top === `${tip.offsetHeight + 8}px`;
+    const left = tip.classList.contains('tooltip-below') ? at.left : at.left + at.width / 2 - w / 2;
+    const top = below ? at.bottom + 8 : at.top - h - 8;
+    const box = { left, top, right: left + w, bottom: top + h };
+    const outside = (r) =>
+      box.left < r.left - 1 || box.right > r.right + 1 || box.top < r.top - 1 || box.bottom > r.bottom + 1;
+    if (outside({ left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight })) return true;
+    for (let el = tip.parentElement; el && el !== document.body; el = el.parentElement) {
+      const style = getComputedStyle(el);
+      if (`${style.overflowX}${style.overflowY}` !== 'visiblevisible' && outside(el.getBoundingClientRect()))
+        return true;
+    }
+    return false;
+  }
+  let floated = null;
+  const unfloat = () => {
+    if (!floated) return;
+    floated.classList.remove('tip-floating');
+    floated = null;
+    hide();
+  };
+  function float(event) {
+    const tip = event.target.closest?.('.tooltip');
+    if (!tip || tip === floated) return;
+    unfloat();
+    if (!cutOff(tip)) return;
+    const source = tip.querySelector('.tooltip-bubble');
+    show(tip, source);
+    floated = tip;
+    tip.classList.add('tip-floating');
+  }
+  for (const type of ['mouseover', 'focusin']) document.addEventListener(type, float);
+  for (const type of ['mouseout', 'focusout'])
+    document.addEventListener(type, (event) => {
+      if (floated && !floated.contains(event.relatedTarget)) unfloat();
+    });
+  window.addEventListener('scroll', unfloat, true);
+
   const helpAt = (event) => event.target.closest?.('[data-help]');
   for (const type of ['mouseover', 'focusin'])
     document.addEventListener(type, (event) => helpAt(event) && show(helpAt(event)));
