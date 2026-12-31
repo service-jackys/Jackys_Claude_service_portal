@@ -12,6 +12,14 @@ self.addEventListener('push', (event) => {
   } catch (error) {
     data = { title: 'New message', body: event.data ? event.data.text() : '' };
   }
+  // Open portal pages refresh their bell at the same moment.
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windows) =>
+        windows.forEach((client) => client.postMessage({ type: 'notifications-changed' })),
+      ),
+  );
   event.waitUntil(
     self.registration.showNotification(data.title || 'New message', {
       body: data.body || '',

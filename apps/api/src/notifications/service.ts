@@ -5,6 +5,7 @@ import {
 } from '../../../../packages/contracts/src/index.js';
 import {
   deleteChatPushSubscription,
+  hasChatPushSubscription,
   listChatPushSubscriptions,
   saveChatPushSubscription,
 } from '../../../../packages/db/src/chat.js';
@@ -102,6 +103,18 @@ export function createNotificationService(pool: Pool, send: Sender = sendPush) {
     await using((client) => deleteChatPushSubscription(client, data.data.endpoint, auth.profileId));
   }
 
+  // Whether this browser's alerts go to the person signed in now. A browser holds one
+  // registration, so it may still belong to someone who used it before.
+  async function status(auth: ApplicationAuth, body: unknown) {
+    const data = chatPushUnsubscribeSchema.safeParse(body);
+    if (!data.success) throw new NotificationError('This browser could not be checked.');
+    return {
+      registered: await using((client) =>
+        hasChatPushSubscription(client, data.data.endpoint, auth.profileId),
+      ),
+    };
+  }
+
   // One pass: a pop-up for each item that has newly started waiting for someone.
   async function pushNewItems() {
     const people = await using(listPushPeople);
@@ -153,24 +166,51 @@ export function createNotificationService(pool: Pool, send: Sender = sendPush) {
     }
   }
 
-  return { list, clear, subscribe, unsubscribe, pushNewItems };
+  return { list, clear, subscribe, unsubscribe, status, pushNewItems };
 }
 export type NotificationService = ReturnType<typeof createNotificationService>;
 
-// Checks once a minute while the server runs. Off until the VAPID keys are set.
-export function startNotificationPush(pool: Pool) {
-  if (!pushEnabled()) return;
-  const service = createNotificationService(pool);
+// Runs one check at a time: soon after a nudge, but never more often than every few
+// seconds. A nudge that arrives during a check asks for one more afterwards.
+export function createPushScheduler(run: () => Promise<void>, delayMs = 1000, gapMs = 5000) {
+  let timer: NodeJS.Timeout | null = null;
   let busy = false;
-  setInterval(async () => {
-    if (busy) return;
+  let again = false;
+  let lastStart = 0;
+  function nudge() {
+    if (busy) {
+      again = true;
+      return;
+    }
+    if (timer) return;
+    timer = setTimeout(start, Math.max(delayMs, lastStart + gapMs - Date.now()));
+    timer.unref();
+  }
+  async function start() {
+    timer = null;
     busy = true;
+    lastStart = Date.now();
     try {
-      await service.pushNewItems();
+      await run();
     } catch (error) {
       console.error('Desktop notification check failed', error);
     } finally {
       busy = false;
+      if (again) {
+        again = false;
+        nudge();
+      }
     }
-  }, 60_000).unref();
+  }
+  return nudge;
+}
+
+// Checks straight after anything is saved in the portal, and once a minute as a backup.
+// Off until the VAPID keys are set.
+export function startNotificationPush(pool: Pool) {
+  if (!pushEnabled()) return null;
+  const service = createNotificationService(pool);
+  const nudge = createPushScheduler(() => service.pushNewItems());
+  setInterval(nudge, 60_000).unref();
+  return nudge;
 }

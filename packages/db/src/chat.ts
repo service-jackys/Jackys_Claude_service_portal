@@ -880,6 +880,18 @@ export async function deleteChatPushSubscription(
   );
 }
 
+export async function hasChatPushSubscription(
+  client: PoolClient,
+  endpoint: string,
+  profileId: string,
+): Promise<boolean> {
+  const result = await client.query(
+    `SELECT 1 FROM chat_push_subscriptions WHERE endpoint = $1 AND profile_id = $2`,
+    [endpoint, profileId],
+  );
+  return Boolean(result.rowCount);
+}
+
 export async function listChatPushSubscriptions(
   client: PoolClient,
   profileIds: string[],
