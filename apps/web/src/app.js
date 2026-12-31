@@ -41771,7 +41771,18 @@ ${bodyHtml}
         });
     }
 
-    async function draw() {
+    // #474: one drawing at a time. A slow one that is still loading (the Overview of a page just
+    // opened) could otherwise finish last and paint over the tab chosen meanwhile. Only the latest
+    // request waiting is drawn, for whichever tab is open by then.
+    let drawAsked = 0;
+    let drawQueue = Promise.resolve();
+    function draw() {
+      const mine = ++drawAsked;
+      drawQueue = drawQueue.then(() => (mine === drawAsked ? drawNow() : undefined)).catch(() => {});
+      return drawQueue;
+    }
+
+    async function drawNow() {
       try {
         rdDestroyCharts(body);
         reportBody = null;
@@ -41844,7 +41855,7 @@ ${bodyHtml}
           const years = sum.summary.options.years;
           if (years.length) {
             F.year = String(years[years.length - 1]);
-            return draw();
+            return drawNow();
           }
         }
         drawTabs();

@@ -8402,3 +8402,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Code complete — waiting for Vysakh's test
 - Scope: On the Service Revenue Dashboard, "Clear and continue" landed on Overview instead of the clicked tab, because the page is drawn again after the click. The wanted tab is now opened once the new tabs appear, unless the user has clicked something else first. No migration.
+
+## Modification #474 — A dashboard tab no longer shows the Overview under it
+
+- Date: 2026-12-31
+- Status: Code complete — waiting for Vysakh's test
+- Scope: After #473 the chosen tab was highlighted but the Overview, still loading, could finish last and paint over it. The Service Revenue Dashboard now draws one page at a time and draws only the latest one asked for, which also covers quick clicks between tabs. No migration.

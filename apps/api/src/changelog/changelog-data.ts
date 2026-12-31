@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 474,
+    "title": "A dashboard tab no longer shows the Overview under it",
+    "area": "Portal look & feel",
+    "date": "2026-12-31",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 473,
     "title": "\"Clear and continue\" opens the tab you chose",
     "area": "General",
