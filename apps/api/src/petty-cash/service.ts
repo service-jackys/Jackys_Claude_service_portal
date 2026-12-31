@@ -26,7 +26,9 @@ import {
   listPettyVouchers,
   listPettyVouchersOfMonth,
   readPettyBalances,
-  readPettyCarry,
+  listPettyCarries,
+  pettyCarriesFor,
+  pettyCarryHolder,
   readPettySettings,
   replacePettyCategories,
   savePettySettings,
@@ -117,7 +119,10 @@ export function createPettyCashService(pool: Pool) {
       );
       const monthVouchers = await listPettyVouchersOfMonth(client, monthStart);
       const balances = await readPettyBalances(client);
-      const carry = await readPettyCarry(client);
+      const carries = await listPettyCarries(client);
+      const allVouchers = await listPettyVouchers(client);
+      const totalOf = (list: typeof carries, from: 'float' | 'own') =>
+        money(list.reduce((sum, c) => sum + c[from], 0));
       const withFiles = await Promise.all(
         expenses.map(async (expense) => {
           const onVoucher = monthVouchers.find((item) => item.id === expense.voucherId);
@@ -150,8 +155,9 @@ export function createPettyCashService(pool: Pool) {
           mine.filter((e) => e.paidFrom === 'own').reduce((sum, e) => sum + e.totalAmount, 0),
         );
         const settled = voucher.status === 'received';
-        const carryFloat = settled ? voucher.carryInFloat : carry.float;
-        const carryOwn = settled ? voucher.carryInOwn : carry.own;
+        const carried = pettyCarriesFor(voucher, carries, allVouchers);
+        const carryFloat = settled ? voucher.carryInFloat : totalOf(carried, 'float');
+        const carryOwn = settled ? voucher.carryInOwn : totalOf(carried, 'own');
         const expected = {
           float: money(expFloat + carryFloat),
           own: money(expOwn + carryOwn),
@@ -166,6 +172,7 @@ export function createPettyCashService(pool: Pool) {
           entryCount: mine.length,
           entryTotal: money(mine.reduce((sum, e) => sum + e.totalAmount, 0)),
           expected,
+          carried,
           receivedTotal,
           difference: receivedTotal === null ? null : money(receivedTotal - expected.total),
           payees: [
@@ -180,11 +187,12 @@ export function createPettyCashService(pool: Pool) {
         const mine = await listVoucherExpenses(client, item.id);
         const sumOf = (from: 'float' | 'own') =>
           mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
+        const carried = pettyCarriesFor(item, carries, allVouchers);
         inTransit.push({
           id: item.id,
           voucherNo: item.voucherNo,
-          float: money(sumOf('float') + carry.float),
-          own: money(sumOf('own') + carry.own),
+          float: money(sumOf('float') + totalOf(carried, 'float')),
+          own: money(sumOf('own') + totalOf(carried, 'own')),
           payees: [
             ...new Set(mine.filter((e) => e.paidFrom === 'own').map((e) => e.paidByName || '')),
           ],
@@ -214,6 +222,8 @@ export function createPettyCashService(pool: Pool) {
         voucher: chosen,
         monthVouchers: described,
         inTransit,
+        // Not on any voucher yet: the next one to be prepared takes it.
+        pendingCarry: carries.filter((c) => !c.absorbed && !pettyCarryHolder(c, allVouchers)),
         voucherLimit: settings.vouchersPerMonth,
         canPrepareNext,
         prepareBlockedBy,
@@ -568,7 +578,15 @@ export function createPettyCashService(pool: Pool) {
         if (body.receivedFloat == null || body.receivedOwn == null)
           throw new PettyCashError('invalid', 'Enter the amounts you received.');
         const mine = await listVoucherExpenses(client, id);
-        const carry = await readPettyCarry(client);
+        const carried = pettyCarriesFor(
+          voucher,
+          await listPettyCarries(client),
+          await listPettyVouchers(client),
+        );
+        const carry = {
+          float: money(carried.reduce((sum, c) => sum + c.float, 0)),
+          own: money(carried.reduce((sum, c) => sum + c.own, 0)),
+        };
         const sumOf = (from: 'float' | 'own') =>
           mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
         const expectedFloat = money(sumOf('float') + carry.float);
@@ -578,7 +596,11 @@ export function createPettyCashService(pool: Pool) {
         const different = Math.abs(shortFloat) > 0.004 || Math.abs(shortOwn) > 0.004;
         if (different && !body.cashNote)
           throw new PettyCashError('invalid', 'Add a note: the amounts received are different.');
-        await absorbPettyCarry(client, id);
+        await absorbPettyCarry(
+          client,
+          carried.map((c) => c.voucherId),
+          id,
+        );
         await updatePettyVoucher(client, id, {
           status: 'received',
           received_by: auth.profileId,

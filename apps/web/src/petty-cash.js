@@ -241,13 +241,13 @@
           ? '<button type="button" class="pc-btn" data-pcc-view="close">Month voucher</button>'
           : '') +
         (canAdd && !close && !table
-          ? '<button type="button" class="pc-btn pc-btn-lg" data-pcc-snap>Snap a receipt</button>' +
+          ? '<button type="button" class="pc-btn pc-btn-top pc-btn-snap" data-pcc-snap>Snap a receipt</button>' +
             tip(
               'A shortcut for when you are holding the bill. On a phone it opens the camera so you can photograph the receipt; on a computer it opens the file picker. The photo is attached to a new expense and you then fill in the details. It is the same as + Add expense with the receipt step done first.',
             )
           : '') +
         (canAdd && !close
-          ? '<button type="button" class="pc-btn pc-btn-primary pc-btn-lg" data-pcc-add>+ Add expense</button>'
+          ? '<button type="button" class="pc-btn pc-btn-top pc-btn-add" data-pcc-add>+ Add expense</button>'
           : '') +
         '</div><p class="pc-msg" data-pcc-note hidden></p>'
       );
@@ -394,6 +394,84 @@
         '.' +
         settledBy +
         ' This voucher is closed.'
+      );
+    };
+    // Differences from earlier vouchers that this voucher's money includes (#475).
+    const carriedOf = (v) => {
+      if (!v) return st.data.pendingCarry || [];
+      if (v.carried && v.carried.length) return v.carried;
+      // Received before the link was kept: the amount is known, the earlier voucher is not.
+      return v.status === 'received' && (v.carryInFloat || v.carryInOwn)
+        ? [{ float: v.carryInFloat, own: v.carryInOwn }]
+        : [];
+    };
+    const carryName = (c) => (c.seq ? 'voucher ' + c.seq : 'an earlier voucher');
+    const carryTitle = (c, amount) =>
+      (amount < 0 ? 'Received extra on ' : 'Not settled from ') + carryName(c);
+    const carryStory = (c, amount) =>
+      c.receivedOn
+        ? 'Cash received ' +
+          (amount < 0 ? 'over' : 'short') +
+          ' on ' +
+          esc(longDate(c.receivedOn)) +
+          '. Added to the next release' +
+          (c.byName ? ' by ' + esc(c.byName) : '') +
+          (c.at ? ' on ' + esc(longDate(new Date(c.at).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }))) : '') +
+          '.'
+        : '';
+    // Lines under "Top up the float" and "Reimburse" in the cash received pop-up.
+    const carryLines = (v, part) => {
+      const list = carriedOf(v).filter((c) => c[part]);
+      if (!list.length) return '';
+      const carried = list.reduce((sum, c) => sum + c[part], 0);
+      return (
+        '<div class="pc-carry"><div><span>This voucher&#39;s expenses (voucher ' +
+        v.seq +
+        ')</span><b>' +
+        money(v.expected[part] - carried) +
+        '</b></div>' +
+        list
+          .map(
+            (c) =>
+              '<div class="prev"><span>' +
+              carryTitle(c, c[part]) +
+              '<small>' +
+              carryStory(c, c[part]) +
+              '</small></span><b>' +
+              money(c[part]) +
+              '</b></div>',
+          )
+          .join('') +
+        '</div>'
+      );
+    };
+    const carryTotalOf = (list) => list.reduce((sum, c) => sum + c.float + c.own, 0);
+    // The amount to hand over, shown to whoever verifies, approves or releases.
+    const carryBox = (v) => {
+      const list = carriedOf(v);
+      if (!list.length) return '';
+      return (
+        '<div class="pc-rec"><div class="pc-rec-h">Amount to give the custodian</div>' +
+        '<div class="pc-rec-r"><span>This voucher&#39;s expenses (voucher ' +
+        v.seq +
+        ')</span><b>' +
+        money(v.expected.total - carryTotalOf(list)) +
+        '</b></div>' +
+        list
+          .map(
+            (c) =>
+              '<div class="pc-rec-r prev"><span>' +
+              carryTitle(c, c.float + c.own) +
+              '<small>' +
+              carryStory(c, c.float + c.own) +
+              '</small></span><b>' +
+              money(c.float + c.own) +
+              '</b></div>',
+          )
+          .join('') +
+        '<div class="pc-rec-r tot"><b>Total to release</b><b>' +
+        money(v.expected.total) +
+        '</b></div></div>'
       );
     };
     function inTransitHtml() {
@@ -1021,6 +1099,16 @@
         '</b> to bring the float back to ' +
         money(d.settings.floatAmount) +
         owedLine +
+        carriedOf(v)
+          .map(
+            (c) =>
+              (c.float + c.own < 0 ? ', less <b>' : ', plus <b>') +
+              money(Math.abs(c.float + c.own)) +
+              '</b> ' +
+              (c.float + c.own < 0 ? 'received extra on ' : 'not settled from ') +
+              carryName(c),
+          )
+          .join('') +
         '.</div>' +
         (v && v.reopenReason && draft
           ? '<p class="pc-sub pc-pad">Reopened: ' + esc(v.reopenReason) + '</p>'
@@ -1059,7 +1147,9 @@
               : 'Cash counted by the custodian matched the book.')
           : 'Nothing for you to do now.' +
             (status === 'verified' && d.can.release
-              ? ' You will be notified when Management approves it, to release AED ' + total + '.'
+              ? ' You will be notified when Management approves it, to release ' +
+                money(v.expected.total) +
+                '.'
               : '');
         turnPanel =
           '<div class="pc-panel pc-turn"><div class="pc-lbl">' +
@@ -1067,6 +1157,7 @@
           '</div><p class="pc-turn-text">' +
           text +
           '</p>' +
+          (turn ? carryBox(v) : '') +
           (v && v.reopenReason && draft
             ? '<p class="pc-turn-text">Sent back: ' + esc(v.reopenReason) + '</p>'
             : '') +
@@ -1077,7 +1168,7 @@
               '"' +
               vid +
               '>' +
-              turn[2] +
+              (turn[0] === 'release' ? 'Release AED ' + money(v.expected.total) : turn[2]) +
               '</button>'
             : '') +
           (canReopen
@@ -1495,6 +1586,7 @@
         '<div class="pc-rec-r"><span>Top up the float</span><b>' +
         money(v.expected.float) +
         '</b></div>' +
+        carryLines(v, 'float') +
         '<div class="pc-rec-r"><span>' +
         (payee.length
           ? 'Reimburse ' + esc(payee.join(' and ')) + ' (paid from own money)'
@@ -1502,7 +1594,23 @@
         '</span><b>' +
         money(v.expected.own) +
         '</b></div>' +
-        '<div class="pc-rec-r tot"><b>Total released</b><b>' +
+        carryLines(v, 'own') +
+        '<div class="pc-rec-r tot"><b>Total released' +
+        (carriedOf(v).length
+          ? '<small>' +
+            money(v.expected.total - carryTotalOf(carriedOf(v))) +
+            ' this voucher' +
+            carriedOf(v)
+              .map((c) => {
+                const amount = c.float + c.own;
+                return (
+                  (amount < 0 ? ' less ' : ' + ') + money(Math.abs(amount)) + ' from ' + carryName(c)
+                );
+              })
+              .join('') +
+            '</small>'
+          : '') +
+        '</b><b>' +
         money(v.expected.total) +
         '</b></div></div>' +
         '<div class="pc-lbl pc-pad">What you counted</div><div class="pc-fields pc-fields-3">' +
@@ -2081,7 +2189,27 @@
         (per.length ? ' (' + esc(per.map(([n, a]) => n + ' ' + money(a)).join(', ')) + ')' : '') +
         '</td><td class="num">' +
         money(sumOwn) +
-        '</td></tr><tr><td>Attachments (invoices and receipts, in entry order)</td><td class="num">' +
+        '</td></tr>' +
+        (carriedOf(v).length
+          ? carriedOf(v)
+              .map(
+                (c) =>
+                  '<tr style="background:#fff6e0"><td>' +
+                  carryTitle(c, c.float + c.own) +
+                  (c.voucherNo ? ' (' + esc(c.voucherNo) + ')' : '') +
+                  ', added to this release' +
+                  (c.byName ? ' by ' + esc(c.byName) : '') +
+                  (c.at ? ' on ' + esc(longDate(new Date(c.at).toLocaleDateString('en-CA', { timeZone: 'Asia/Dubai' }))) : '') +
+                  '</td><td class="num">' +
+                  money(c.float + c.own) +
+                  '</td></tr>',
+              )
+              .join('') +
+            '<tr><td><strong>Total to be released (AED)</strong></td><td class="num"><strong>' +
+            money(total + carryTotalOf(carriedOf(v))) +
+            '</strong></td></tr>'
+          : '') +
+        '<tr><td>Attachments (invoices and receipts, in entry order)</td><td class="num">' +
         list.reduce((s, e) => s + e.files.length, 0) +
         ' files</td></tr></tbody></table>' +
         '<div class="sign-row" style="grid-template-columns:repeat(5,1fr);gap:10px;margin-top:40px">' +
