@@ -8390,3 +8390,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Done
 - Scope: In Petty cash > Cards, a closed voucher (cash received, no difference to review) is grey with a lock and its expense list heading is grey with "closed". Every other voucher is light green with a green border; its list heading is green with "in progress" or "reopened". No migration.
+
+## Modification #472 — Repair material shown as its own line
+
+- Date: 2026-12-31
+- Status: Code complete — waiting for Vysakh's test
+- Scope: The ERP line REPAIR-MATERIAL (plug, reducer, Teflon) is listed as its own "Repair material" line in the Logic applied invoice lookup (quantity x saved amount, not a unit, no discount); the line that carried it now shows only its activity. "13A/15A plug" is renamed "Repair material" across the dashboard, Rate card, Pricing Masters, D+I Quote Calculator, job entry messages, Scenario test and exports. Display and wording only: totals, stored revenue and salesman credit do not change. No migration.

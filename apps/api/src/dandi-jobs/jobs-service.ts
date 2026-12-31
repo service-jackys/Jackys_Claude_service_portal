@@ -397,7 +397,7 @@ export function createDiJobService(pool: Pool) {
       if (isPlug && line.type === 'CSIDO') {
         throw new DiJobServiceError(
           'invalid',
-          'A 13A/15A plug (REPAIR-MATERIAL) goes on a Delivery + Installation or Installation only line, not Delivery only.',
+          'Repair material (REPAIR-MATERIAL) goes on a Delivery + Installation or Installation only line, not Delivery only.',
         );
       }
       if (!isPlug && item.installable === false && line.type !== 'CSIDO') {

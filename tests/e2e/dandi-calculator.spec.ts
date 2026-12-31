@@ -147,7 +147,7 @@ test('D+I Quote Calculator prices fridge groups and plugs with the new fridge lo
   await root.locator('[data-dc-qty="plug"]').fill('2');
   await expect(root.locator('[data-dc-status]')).toHaveText('Ready to quote');
   await expect(root.locator('[data-dc-total]')).toContainText('360.00');
-  await expect(root.locator('[data-dc-review]')).toContainText('13A/15A plug');
+  await expect(root.locator('[data-dc-review]')).toContainText('Repair material');
   await expect(root.locator('[data-dc-review]')).toContainText('no discount tiers');
   await expect(root.locator('[data-dc-facts]')).toContainText('2 × ⃃ 15.00');
 
@@ -159,7 +159,7 @@ test('D+I Quote Calculator prices fridge groups and plugs with the new fridge lo
     page.waitForEvent('popup'),
     root.locator('[data-dc-print]').click(),
   ]);
-  await expect(popup.locator('body')).toContainText('13A/15A plug');
+  await expect(popup.locator('body')).toContainText('Repair material');
 });
 
 test('D+I Quote Calculator keeps one fridge box when the old logic is switched on', async ({

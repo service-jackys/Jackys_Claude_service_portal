@@ -67,15 +67,15 @@ export async function buildScenarioWorkbook(
     [`Fridge ${f.largeLitres ?? 500} L and under: second tier (over 10 units)`, f.smallOver10],
     [`Fridge ${f.largeLitres ?? 500} L and under: minimum`, f.smallMinimum],
     ['Over 10 units', f.optionB ? 'Option B: only the units above 10' : 'Option A: all units'],
-    ['13A/15A plug amount per plug', f.plugAmount],
+    ['Repair material amount per quantity', f.plugAmount],
     ['Fridge lines / units priced', `${result.fridges.lines} / ${result.fridges.units}`],
     [
       'Fridge lines on the 400 L default (litres not found)',
       `${result.fridges.defaultLines} lines / ${result.fridges.defaultUnits} units`,
     ],
     [
-      `13A/15A plug lines (${result.plugs.itemCode})`,
-      `${result.plugs.invoices} invoices / ${result.plugs.units} plugs = ${result.plugs.total}`,
+      `Repair material lines (${result.plugs.itemCode})`,
+      `${result.plugs.invoices} invoices / ${result.plugs.units} items = ${result.plugs.total}`,
     ],
   ];
   header(sum.addRow(['Scenario settings', 'Value']));

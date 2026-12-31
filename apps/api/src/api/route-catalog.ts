@@ -2152,7 +2152,7 @@ export function createRouteCatalog(
         operationId: 'getFridgeLogicSettings',
         tags: ['Pricing config'],
         summary:
-          'The new fridge and 13A/15A plug settings (one saved row shared by the Rate card, the D+I Quote Calculator, the D+I Billing engine and Pricing Masters)',
+          'The new fridge and repair material settings (one saved row shared by the Rate card, the D+I Quote Calculator, the D+I Billing engine and Pricing Masters)',
         security: 'bearerAuth' as const,
         responses: [200, 401, 403, 500],
         handlers: pricingConfigHandlers.fridgeLogic,

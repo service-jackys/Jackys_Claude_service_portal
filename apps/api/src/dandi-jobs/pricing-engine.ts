@@ -197,7 +197,7 @@ export function priceDeliveryNote(
       if (line.type === 'CSIDO') {
         fail(
           'plug-delivery-only',
-          'A 13A/15A plug (REPAIR-MATERIAL) goes on a Delivery + Installation or Installation only line, not Delivery only.',
+          'Repair material (REPAIR-MATERIAL) goes on a Delivery + Installation or Installation only line, not Delivery only.',
         );
       } else if (!master.fridge?.enabled) {
         issues.push({
@@ -205,7 +205,7 @@ export function priceDeliveryNote(
           line: index,
           code: 'plug-old-logic',
           message:
-            'The old fridge logic is switched on (Revenue Rate card), so the 13A/15A plug is not charged.',
+            'The old fridge logic is switched on (Revenue Rate card), so repair material is not charged.',
         });
       }
       return;
@@ -317,8 +317,8 @@ export function priceDeliveryNote(
         labour: round2(labour),
         revenue: round2(labour),
         note: on
-          ? `13A/15A plug: ${fs.plugAmount} x ${line.qty}, no discount, not a unit, trip or transport.`
-          : 'Old fridge logic: the plug is not charged.',
+          ? `Repair material: ${fs.plugAmount} x ${line.qty}, no discount, not a unit, trip or transport.`
+          : 'Old fridge logic: repair material is not charged.',
       };
     }
     const first = seen[line.type] === 0;

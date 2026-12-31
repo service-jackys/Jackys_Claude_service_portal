@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 472,
+    "title": "Repair material shown as its own line",
+    "area": "General",
+    "date": "2026-12-31",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 471,
     "title": "Open and closed petty cash vouchers look different",
     "area": "General",

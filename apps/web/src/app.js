@@ -17526,7 +17526,7 @@ ${bodyHtml}
     }
   }
 
-  // "Fridge pricing and 13A/15A plug" card inside D+I Admin Entry (Pricing Masters). It shows and edits
+  // "Fridge pricing and repair material" card inside D+I Admin Entry (Pricing Masters). It shows and edits
   // the same saved row the Rate card uses, so the Rate card, the D+I Quote Calculator, the D+I Billing
   // engine and this card never disagree. Market and special rates stay the fridge rates of the D+I
   // table on this page. Saving needs the Rate card edit permission and also re-prices the dashboard.
@@ -17535,7 +17535,7 @@ ${bodyHtml}
     card.className = 'detail-action-card pc-span-full';
     card.setAttribute('data-pc-fridge-card', '');
     card.innerHTML =
-      '<h4>Fridge pricing and 13A/15A plug</h4><p class="form-note">Loading current values&hellip;</p>';
+      '<h4>Fridge pricing and repair material</h4><p class="form-note">Loading current values&hellip;</p>';
     grid.appendChild(card);
     const canEdit = hasPermission('revenue_dashboard.rate_card_edit');
     const fridgeRates =
@@ -17559,7 +17559,7 @@ ${bodyHtml}
       .then((f) => {
         setFridgeCut(f.largeLitres);
         card.innerHTML =
-          '<h4>Fridge pricing and 13A/15A plug</h4>' +
+          '<h4>Fridge pricing and repair material</h4>' +
           '<div class="field-grid">' +
           '<div class="field"><label>Fridge, 1 unit (market rate)' +
           tip(
@@ -17595,8 +17595,8 @@ ${bodyHtml}
           '"></div>' +
           box(
             'plugAmount',
-            '13A/15A plug amount',
-            'Charged per plug (ERP item REPAIR-MATERIAL) on top of the cooker rate, with no discount. A plug is not a unit, trip or transport.',
+            'Repair material amount',
+            'Charged per quantity of the ERP item REPAIR-MATERIAL (for example a plug, reducer or Teflon), on top of the appliance rate, with no discount. It is not a unit, trip or transport.',
             f.plugAmount,
           ) +
           '</div>' +
@@ -17608,7 +17608,7 @@ ${bodyHtml}
             : 'You can read these values; editing needs the Rate card edit permission. ') +
           '</p>' +
           (canEdit
-            ? '<div class="rm-actions"><button type="button" class="button button-primary" data-pc-fridge-save>Update fridge and plug settings</button></div>'
+            ? '<div class="rm-actions"><button type="button" class="button button-primary" data-pc-fridge-save>Update fridge and repair material settings</button></div>'
             : '');
         const save = card.querySelector('[data-pc-fridge-save]');
         if (!save) return;
@@ -17629,7 +17629,7 @@ ${bodyHtml}
                 largeLitres: f.largeLitres,
               }),
             });
-            setMessage('#workspaceMessage', 'Fridge and plug settings saved.', true);
+            setMessage('#workspaceMessage', 'Fridge and repair material settings saved.', true);
           } catch (error) {
             setMessage('#workspaceMessage', error?.message || 'Could not save.', false);
           } finally {
@@ -17639,7 +17639,7 @@ ${bodyHtml}
       })
       .catch(() => {
         card.innerHTML =
-          '<h4>Fridge pricing and 13A/15A plug</h4><p class="form-note">Could not load these settings.</p>';
+          '<h4>Fridge pricing and repair material</h4><p class="form-note">Could not load these settings.</p>';
       });
   }
 
@@ -23401,7 +23401,7 @@ ${bodyHtml}
       .join('');
     const plugRow =
       calc.plug && calc.plug.qty > 0
-        ? '<tr><td>13A/15A plug</td><td class="num">' +
+        ? '<tr><td>Repair material</td><td class="num">' +
           calc.plug.qty +
           '</td><td class="num">' +
           dandiCalcMoney(calc.plug.amount) +
@@ -23696,9 +23696,9 @@ ${bodyHtml}
         { ...core.KINDS[3], group: 'Other appliances', tip: '' },
         {
           key: 'plug',
-          label: '13A/15A plugs',
+          label: 'Repair material',
           group: 'Add-ons',
-          tip: 'Number of 13A/15A plugs fitted. Charged per plug on top of the cooker, with no discount. A plug is not a unit or a trip.',
+          tip: 'Quantity of repair material used (plug, reducer, Teflon). Charged per quantity on top of the appliance rate, with no discount. It is not a unit or a trip.',
         },
       ];
     }
@@ -23903,7 +23903,7 @@ ${bodyHtml}
           ? fact('Special discount', '− ' + dandiCalcMoney(calc.extra.applied), 'is-hl')
           : '') +
         (calc.plug.qty > 0
-          ? fact('13A/15A plugs', calc.plug.qty + ' × ' + dandiCalcMoney(calc.plug.amount))
+          ? fact('Repair material', calc.plug.qty + ' × ' + dandiCalcMoney(calc.plug.amount))
           : '') +
         fact('Required trips', calc.requiredTrips) +
         fact('Planned trips', calc.plannedTrips) +
@@ -23953,7 +23953,7 @@ ${bodyHtml}
               '</td></tr>'
             : '') +
           (calc.plug.qty > 0
-            ? '<tr><td>13A/15A plug<br><small class="form-note">Amount × quantity, no discount, not a unit or trip</small></td><td class="num">' +
+            ? '<tr><td>Repair material<br><small class="form-note">Amount × quantity, no discount, not a unit or trip</small></td><td class="num">' +
               calc.plug.qty +
               '</td><td class="num">' +
               dandiCalcMoney(calc.plug.amount) +
@@ -29531,7 +29531,7 @@ ${bodyHtml}
           const r = line.frozen || priced[i];
           if (!r) return '';
           const kind = r.plug
-            ? 'Plug'
+            ? 'Repair material'
             : r.rateKind === 'batch'
               ? 'Batch rate'
               : r.rateKind === 'standard'
@@ -29592,7 +29592,7 @@ ${bodyHtml}
         ) +
         head(
           'Discount tier',
-          'The quantity tier looked up on the units of the note. Fridges have no discount tiers; plugs are never discounted.',
+          'The quantity tier looked up on the units of the note. Fridges have no discount tiers; repair material is never discounted.',
         ) +
         head(
           'Net rate',
@@ -29601,14 +29601,14 @@ ${bodyHtml}
         head('Labour') +
         head(
           'Transport',
-          'One transport charge per note, only when it has more than one Delivery + Installation unit and no Delivery only line. A plug is not a unit or a trip.',
+          'One transport charge per note, only when it has more than one Delivery + Installation unit and no Delivery only line. Repair material is not a unit or a trip.',
         ) +
         head('Revenue (\u20C3)') +
         head('Rule applied') +
         '</tr></thead><tbody>' +
         rows +
         '</tbody></table></div>' +
-        '<p class="form-note note-admin">Revenue = labour + transport. Labour = units \u00d7 net rate; for fridges the whole size group (' + fridgeCut() + ' L and under / over ' + fridgeCut() + ' L) is priced together: the market rate only when the fridge is the only unit on the note, otherwise 1 to 10 at the base rate, units above 10 at the second tier, and over ' + fridgeCut() + ' L at the special rate. A 13A/15A plug (REPAIR-MATERIAL) is the plug amount \u00d7 quantity. Rates come from Pricing Masters.</p></details>'
+        '<p class="form-note note-admin">Revenue = labour + transport. Labour = units \u00d7 net rate; for fridges the whole size group (' + fridgeCut() + ' L and under / over ' + fridgeCut() + ' L) is priced together: the market rate only when the fridge is the only unit on the note, otherwise 1 to 10 at the base rate, units above 10 at the second tier, and over ' + fridgeCut() + ' L at the special rate. Repair material (REPAIR-MATERIAL) is its amount \u00d7 quantity. Rates come from Pricing Masters.</p></details>'
       );
     }
 
@@ -35398,7 +35398,7 @@ ${bodyHtml}
       '>B: units above 10</option><option value="0"' +
       (state.fridge.optionB ? '' : ' selected') +
       '>A: every unit</option></select></td></tr>' +
-      '<tr><td>13A/15A plug line, per plug<br><span class="form-note">no discount, not a unit or trip; every REPAIR-MATERIAL line, per quantity, on top of the cooker rate</span></td><td class="rc-num">' +
+      '<tr><td>Repair material line, per quantity<br><span class="form-note">no discount, not a unit or trip; every REPAIR-MATERIAL line, per quantity, on top of the appliance rate</span></td><td class="rc-num">' +
       num('fridge.plugAmount', state.fridge.plugAmount) +
       '</td></tr>' +
       '</tbody></table></div>' +
@@ -35498,10 +35498,10 @@ ${bodyHtml}
         (f.modelsNotInMaster.length
           ? ' Models not found in the Stock Master: ' + e(f.modelsNotInMaster.join(', ')) + '.'
           : '') +
-        ' <b>13A/15A plugs:</b> ' +
+        ' <b>Repair material:</b> ' +
         (r.plugs.units
           ? r.plugs.units +
-            ' plug(s) on ' +
+            ' item(s) on ' +
             r.plugs.invoices +
             ' invoice(s) = ' +
             rdMoney2(r.plugs.total) +
@@ -35904,9 +35904,9 @@ ${bodyHtml}
         html +=
           '<div class="rc-box" data-fl-box><div class="rc-box-head"><b>Fridge &amp; freezer pricing' +
           tip(
-            'Applies to: fridges and freezers (item groups FRIDGE and FREEZER, pricing category \u201CFreestanding Refrigerator\u201D), CSIDI and CSIII. Size is read from the item\u2019s capacity (litres), the same way for both. No litres in the description? 400 L is used, and Stock Master > Fridge capacity lists it for you to correct. The 13A/15A plug is charged on top, per unit. A fridge that is the only unit on its invoice pays the market rate; with other units on the same invoice it pays the batch rate. No volume discount tiers. New logic = these rules; Old logic = fridges treated like other appliances.',
+            'Applies to: fridges and freezers (item groups FRIDGE and FREEZER, pricing category \u201CFreestanding Refrigerator\u201D), CSIDI and CSIII. Size is read from the item\u2019s capacity (litres), the same way for both. No litres in the description? 400 L is used, and Stock Master > Fridge capacity lists it for you to correct. Repair material is charged on top, per quantity. A fridge that is the only unit on its invoice pays the market rate; with other units on the same invoice it pays the batch rate. No volume discount tiers. New logic = these rules; Old logic = fridges treated like other appliances.',
           ) +
-          '</b><span>fridges, freezers and the 13A/15A plug, CSIDI and CSIII</span></div>' +
+          '</b><span>fridges, freezers and repair material, CSIDI and CSIII</span></div>' +
           '<div class="fl-top"><div class="fl-seg" role="radiogroup" aria-label="Fridge pricing logic">' +
           seg('1', 'New logic', 'fl-new') +
           seg('0', 'Old logic', 'fl-old') +
@@ -35951,7 +35951,7 @@ ${bodyHtml}
               ? 'units above 10'
               : 'every unit') +
           '</td></tr><tr><td>Over ' + cut + ' L: only unit on the invoice market, otherwise</td><td class="rc-num">special rate</td></tr>' +
-          '<tr><td>13A/15A plug, per unit, on top of the cooker, no discount</td><td class="rc-num">' +
+          '<tr><td>Repair material, per quantity, on top of the appliance rate, no discount</td><td class="rc-num">' +
           fnum('plugAmount', fl.plugAmount) +
           '</td></tr></tbody></table>' +
           '<div class="fl-applies">Applies to: <span class="fl-chip">Fridge</span><span class="fl-chip">Freezer</span></div>' +
@@ -36037,7 +36037,7 @@ ${bodyHtml}
           html +=
             '<div class="rc-box" data-fridge-box><div class="rc-box-head"><b>New fridge rule' +
             tip(
-              'The invoice total of fridge units decides whether every fridge on it gets the batch rate or the market rate, with capacity and plug rules. ' + wbt('Only the portal changes; the Excel workbook is never touched. ', '') + 'The rule itself is on the Fridge pricing tab.',
+              'The invoice total of fridge units decides whether every fridge on it gets the batch rate or the market rate, with capacity and repair material rules. ' + wbt('Only the portal changes; the Excel workbook is never touched. ', '') + 'The rule itself is on the Fridge pricing tab.',
             ) +
             '</b><span data-wb>portal only: the master workbook and its locked rows are not changed</span></div>' +
             '<div class="fl-body" style="display:grid;gap:10px">' +
@@ -41163,8 +41163,8 @@ ${bodyHtml}
               large(4),
             ],
             [
-              '1 cooker + 1 plug line',
-              'cooker market ' + chip(cMarket) + ' + plug ' + chip(fl.plugAmount),
+              '1 cooker + 1 repair material line',
+              'cooker market ' + chip(cMarket) + ' + repair material ' + chip(fl.plugAmount),
               cMarket + fl.plugAmount,
             ],
           ];
@@ -41185,11 +41185,11 @@ ${bodyHtml}
             line('1 unit', chip(market)) +
             line('2 or more units', chip(special)) +
             '</div>' +
-            '<div class="fl-tile"><h4>13A/15A plug</h4>' +
-            line('Each plug', chip(fl.plugAmount)) +
+            '<div class="fl-tile"><h4>Repair material</h4>' +
+            line('Each item', chip(fl.plugAmount)) +
             '<p>\u00D7 quantity, on top of the cooker rate. Item code REPAIR-MATERIAL, CSIDI and CSIII.</p>' +
             '</div></div>' +
-            '<div class="fl-foot"><span><b>No volume discount tiers</b> for fridges; plugs are not a unit, trip or transport.</span>' +
+            '<div class="fl-foot"><span><b>No volume discount tiers</b> for fridges; repair material is not a unit, trip or transport.</span>' +
             '<span><b>Washing machines, cookers and other categories:</b> unchanged, including their discount tiers.</span>' +
             '<span><b>Litres</b> come from the Stock Master by the model on the invoice; no litres = priced as 400 L and flagged.</span>' +
             '<span data-wb><b>The master workbook is not changed:</b> each line keeps its workbook figure; the portal figure is shown beside it on the Rate card.</span></div></div>' +
