@@ -8414,3 +8414,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Code complete — waiting for Vysakh's test
 - Scope: A difference that Accounts adds to the next release is shown on its own line to whoever verifies, approves or releases, in the cash received pop-up, on the voucher screen and on the printed voucher. It now belongs to one voucher only (the earliest open one that was not already released before Accounts decided), so it cannot be counted on two. "Snap a receipt" and "+ Add expense" are the size of the view tabs, in teal. Migration 145.
+
+## Modification #476 — No shadow of the Overview after "Clear and continue"
+
+- Date: 2026-12-31
+- Status: Code complete — waiting for Vysakh's test
+- Scope: On the Service Revenue Dashboard, choosing another tab while the page was still loading copied the half-loaded Overview and left it faded over the new tab. A half-loaded page is no longer copied, and a redrawn page starts with no left-over switching state. No migration.

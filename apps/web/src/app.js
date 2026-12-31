@@ -38085,6 +38085,9 @@ ${bodyHtml}
     const tabsEl = root.querySelector('[data-rd-tabs]');
     const barEl = root.querySelector('[data-rd-bar]');
     const body = root.querySelector('[data-rd-body]');
+    // #476: the page is drawn afresh in the same place, so nothing is left switching from before.
+    root.classList.remove('rd-switching', 'rd-switched');
+    let ready = false; // true once a tab has been drawn completely
 
     function periodLabel() {
       const parts = [];
@@ -38128,7 +38131,10 @@ ${bodyHtml}
         ghost.className = 'rd-ghost';
         ghost.setAttribute('aria-hidden', 'true');
         ghost.inert = true;
-        [barEl, body].forEach((part) => {
+        // #476: a half-loaded page is never copied; a plain loading line stands in for it.
+        if (!ready)
+          ghost.innerHTML = '<p class="form-note">Loading revenue data&hellip;</p>';
+        (ready ? [barEl, body] : []).forEach((part) => {
           const copy = part.cloneNode(true);
           const charts = part.querySelectorAll('canvas');
           copy.querySelectorAll('canvas').forEach((canvas, i) => {
@@ -38150,7 +38156,7 @@ ${bodyHtml}
       root.classList.add('rd-switching', 'rd-switched');
       // Never leave the old tab up if a request hangs.
       const done = () => {
-        if (mine !== switching || !root.classList.contains('rd-switching')) return;
+        if (mine !== switching || !ghost.isConnected) return;
         ghost.remove();
         root.classList.remove('rd-switching');
         [barEl, body].forEach((part) => {
@@ -41778,7 +41784,13 @@ ${bodyHtml}
     let drawQueue = Promise.resolve();
     function draw() {
       const mine = ++drawAsked;
-      drawQueue = drawQueue.then(() => (mine === drawAsked ? drawNow() : undefined)).catch(() => {});
+      drawQueue = drawQueue
+        .then(async () => {
+          if (mine !== drawAsked) return;
+          await drawNow();
+          if (mine === drawAsked) ready = true;
+        })
+        .catch(() => {});
       return drawQueue;
     }
 
