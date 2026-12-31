@@ -466,7 +466,7 @@ export function createRouteCatalog(
         createApplicationAuth(pool, localAuth).requireSignedIn,
       )
     : Object.fromEntries(
-        ['list', 'clear', 'subscribe', 'unsubscribe'].map((name) => [
+        ['list', 'clear', 'subscribe', 'unsubscribe', 'status'].map((name) => [
           name,
           [
             (_request: Parameters<RequestHandler>[0], response: Parameters<RequestHandler>[1]) =>
@@ -2398,6 +2398,17 @@ export function createRouteCatalog(
         requestBody: 'chat' as const,
         responses: [204, 400, 401, 500],
         handlers: notificationHandlers.unsubscribe,
+      },
+      {
+        method: 'post' as const,
+        path: '/api/notifications/push/status',
+        operationId: 'checkNotificationPush',
+        tags: ['Notifications'],
+        summary: 'Whether desktop notifications in this browser are for the signed-in person',
+        security: 'bearerAuth' as const,
+        requestBody: 'chat' as const,
+        responses: [200, 400, 401, 500],
+        handlers: notificationHandlers.status,
       },
       {
         method: 'get' as const,

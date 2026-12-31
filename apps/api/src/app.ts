@@ -38,7 +38,7 @@ export function createApp() {
       : null;
   const routes = createRouteCatalog(localAuth, pool);
   if (pool) startChatRetention(pool);
-  if (pool) startNotificationPush(pool);
+  const nudgeNotifications = pool ? startNotificationPush(pool) : null;
 
   app.disable('x-powered-by');
   // helmet()'s defaults include a Content-Security-Policy with
@@ -79,6 +79,16 @@ export function createApp() {
       }),
     );
   }
+
+  // A saved change can start something waiting for someone, so look for new pop-ups now.
+  if (nudgeNotifications)
+    app.use('/api', (request, response, next) => {
+      if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method))
+        response.on('finish', () => {
+          if (response.statusCode < 400) nudgeNotifications();
+        });
+      next();
+    });
 
   registerRoutes(app, routes);
 

@@ -43,5 +43,12 @@ export function createNotificationHandlers(
         response.status(204).send();
       }),
     ],
+    status: [
+      requireSignedIn(),
+      wrap(
+        async (auth, request, response) =>
+          void response.json(await service.status(auth, request.body)),
+      ),
+    ],
   };
 }

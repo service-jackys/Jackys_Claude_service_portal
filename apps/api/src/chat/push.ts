@@ -50,6 +50,8 @@ export async function sendPush(
     return 'ok';
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode;
-    return status === 404 || status === 410 ? 'gone' : 'failed';
+    if (status === 404 || status === 410) return 'gone';
+    console.warn(`Desktop notification could not be sent (${status ?? (error as Error).message})`);
+    return 'failed';
   }
 }

@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
-import { createNotificationService } from '../../apps/api/src/notifications/service.js';
+import {
+  createNotificationService,
+  createPushScheduler,
+} from '../../apps/api/src/notifications/service.js';
 import type { ApplicationAuth } from '../../apps/api/src/auth/application-auth.js';
 import { createDbPool } from '../../packages/db/src/client.js';
 import { migrate } from '../../packages/db/src/migrate.js';
@@ -55,14 +58,19 @@ test(
         roles: ['user'],
         permissions: ['petty_cash.check', 'petty_cash.read'],
       };
+      const endpoint = `https://push.example.test/${randomUUID()}`;
       await service.subscribe(
         auth,
         {
-          endpoint: `https://push.example.test/${randomUUID()}`,
+          endpoint,
           keys: { p256dh: 'p'.repeat(60), auth: 'a'.repeat(20) },
         },
         'test',
       );
+      // The browser counts as "on" only for the person it is registered to
+      assert.equal((await service.status(auth, { endpoint })).registered, true);
+      const other = { ...auth, profileId: '0' };
+      assert.equal((await service.status(other, { endpoint })).registered, false);
       await service.pushNewItems();
       const before = sent.length;
 
@@ -100,3 +108,30 @@ test(
     }
   },
 );
+
+test('Pop-up checks: soon after a save, grouped, one at a time', async () => {
+  let runs = 0;
+  let running = 0;
+  const nudge = createPushScheduler(
+    async () => {
+      assert.equal(++running, 1);
+      runs += 1;
+      await new Promise((done) => setTimeout(done, 40));
+      running -= 1;
+    },
+    10,
+    20,
+  );
+  const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+  // The timers do not keep the process alive on their own.
+  const hold = setTimeout(() => {}, 1000);
+  nudge();
+  nudge();
+  nudge();
+  await wait(25);
+  assert.equal(runs, 1);
+  nudge(); // arrives while the first check is running
+  await wait(150);
+  assert.equal(runs, 2);
+  clearTimeout(hold);
+});

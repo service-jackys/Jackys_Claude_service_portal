@@ -943,6 +943,25 @@
     const reg = await navigator.serviceWorker.getRegistration('/portal/');
     return reg ? reg.pushManager.getSubscription() : null;
   }
+  // A registration made with an older server key can never be reached; it has to be remade.
+  function sameServerKey(sub) {
+    const current = sub.options && sub.options.applicationServerKey;
+    if (!current || !notifyPushKey) return true;
+    const text = btoa(String.fromCharCode(...new Uint8Array(current)))
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=+$/, '');
+    return text === notifyPushKey.replace(/=+$/, '');
+  }
+  async function desktopIsMine() {
+    const sub = await desktopSubscription();
+    if (!sub || !sameServerKey(sub)) return false;
+    const answer = await apiRequest('/api/notifications/push/status', {
+      method: 'POST',
+      body: JSON.stringify({ endpoint: sub.endpoint }),
+    });
+    return Boolean(answer.registered);
+  }
   async function renderDesktopRow(problemText) {
     const row = $('#notifyDesktop');
     if (!row) return;
@@ -953,7 +972,7 @@
     else if (Notification.permission === 'denied')
       text = 'Desktop notifications are blocked in this browser. Allow them in its site settings.';
     else {
-      const on = Notification.permission === 'granted' && (await desktopSubscription().catch(() => null));
+      const on = Notification.permission === 'granted' && (await desktopIsMine().catch(() => false));
       text = on ? 'Desktop notifications are on' : 'Desktop notifications are off';
       action = on ? 'Turn off' : 'Turn on';
     }
@@ -992,8 +1011,13 @@
     await navigator.serviceWorker.ready;
     const text = notifyPushKey.replace(/-/g, '+').replace(/_/g, '/');
     const raw = atob(text + '='.repeat((4 - (text.length % 4)) % 4));
+    let existing = await reg.pushManager.getSubscription();
+    if (existing && !sameServerKey(existing)) {
+      await existing.unsubscribe();
+      existing = null;
+    }
     const sub =
-      (await reg.pushManager.getSubscription()) ||
+      existing ||
       (await reg.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: Uint8Array.from([...raw].map((c) => c.charCodeAt(0))),
@@ -1007,6 +1031,7 @@
   if ('serviceWorker' in navigator)
     navigator.serviceWorker.addEventListener('message', (event) => {
       if (event.data && event.data.type === 'open-notification') openNotificationPage(event.data.link);
+      if (event.data && event.data.type === 'notifications-changed') refreshNotificationBell();
     });
   function startNotificationBell() {
     clearInterval(notifyTimer);
@@ -1018,7 +1043,7 @@
     }
     notifyTimer = setInterval(() => {
       if (document.visibilityState === 'visible') refreshNotificationBell();
-    }, 60000);
+    }, 20000);
   }
   document.addEventListener('click', async (event) => {
     const pop = $('#notifyPopover');

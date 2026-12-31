@@ -566,14 +566,30 @@
       const reg = await navigator.serviceWorker.getRegistration('/portal/');
       return reg ? reg.pushManager.getSubscription() : null;
     }
+    // On only when this browser is registered to the person signed in now.
+    async function pushIsMine() {
+      const sub = await pushSubscription();
+      if (!sub) return false;
+      const answer = await api('/api/notifications/push/status', {
+        method: 'POST',
+        body: JSON.stringify({ endpoint: sub.endpoint }),
+      });
+      return Boolean(answer.registered);
+    }
     async function enablePush(publicKey) {
       const permission = await Notification.requestPermission();
       if (permission !== 'granted')
         throw new Error('Notifications are blocked for this site in the browser.');
       const reg = await navigator.serviceWorker.register('/portal/sw.js', { scope: '/portal/' });
       await navigator.serviceWorker.ready;
+      let existing = await reg.pushManager.getSubscription();
+      const used = existing && existing.options && existing.options.applicationServerKey;
+      if (used && new Uint8Array(used).join() !== keyBytes(publicKey).join()) {
+        await existing.unsubscribe();
+        existing = null;
+      }
       const sub =
-        (await reg.pushManager.getSubscription()) ||
+        existing ||
         (await reg.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: keyBytes(publicKey),
@@ -602,7 +618,7 @@
         return toast(error.message || 'Could not load settings.');
       }
       const canDesktop = 'Notification' in window;
-      const subscribed = Boolean(await pushSubscription().catch(() => null));
+      const subscribed = await pushIsMine().catch(() => false);
       const permission = canDesktop ? Notification.permission : 'denied';
       const row = (title, text, control) =>
         '<div class="ch-setting"><div><b>' +

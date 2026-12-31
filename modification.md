@@ -8378,3 +8378,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-30
 - Status: Done
 - Scope: The voucher print signature boxes read Submitted by, Checked by, Verified by and Approved by, each with the person's name, role and on-screen date, beside Created by.
+
+## Modification #470 — Desktop pop-ups within seconds, and an accurate on/off message
+
+- Date: 2026-12-31
+- Status: Done
+- Scope: The server checks for new pop-ups straight after anything is saved in the portal (at most one check every 5 seconds), with the once-a-minute check as a backup. An open portal refreshes its bell when a pop-up arrives, and otherwise every 20 seconds. "Desktop notifications are on" shows only when this browser is registered to the person signed in; Turn on remakes a registration made with an old server key. A pop-up that cannot be sent is written to the server window. No migration.
