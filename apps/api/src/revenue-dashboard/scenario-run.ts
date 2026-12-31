@@ -160,7 +160,7 @@ export function runScenario(
       label = cat.replace('Freestanding ', '');
     }
     bump(key, label, isDI ? l.qty : 0, cur, nextBase);
-    if (plug) bump('plugs', '13A/15A plugs (new)', plugUnits.get(l.id) ?? 0, 0, plug);
+    if (plug) bump('plugs', 'Repair material', plugUnits.get(l.id) ?? 0, 0, plug);
     const t = types.get(l.jobType) ?? {
       key: l.jobType,
       label: l.jobType,
@@ -211,12 +211,12 @@ export function runScenario(
         salesPerson: l.salesPerson ?? null,
         customer: l.customer ?? null,
         jobType: l.jobType,
-        category: '13A/15A plug',
+        category: 'Repair material',
         units: plugUnits.get(l.id) ?? 0,
         litres: null,
         litresSource: null,
         defaultLitres: false,
-        rule: `13A/15A plug line (${PLUG_ITEM_CODE}): ${plugUnits.get(l.id)} x ${settings.fridge.plugAmount}, no discount, not a unit or trip`,
+        rule: `Repair material line (${PLUG_ITEM_CODE}): ${plugUnits.get(l.id)} x ${settings.fridge.plugAmount}, no discount, not a unit or trip`,
         current: 0,
         scenario: plug,
         change: plug,

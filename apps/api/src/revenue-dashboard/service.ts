@@ -94,7 +94,10 @@ import { withTransaction } from '../../../../packages/db/src/transaction.js';
 import { invoiceCredit } from './credit.js';
 import { revenueGroupCredited } from './credited-group.js';
 import { plainWording } from './wording.js';
-import { readWorkbookInfo, writeWorkbookInfo } from '../../../../packages/db/src/revenue-display.js';
+import {
+  readWorkbookInfo,
+  writeWorkbookInfo,
+} from '../../../../packages/db/src/revenue-display.js';
 import { buildBudgetWorkbook, buildRevenueSourceWorkbook } from './download.js';
 import { buildRevenueReportWorkbook } from './export.js';
 import {
@@ -130,7 +133,8 @@ export class RevenueDashboardServiceError extends Error {
       | 'invalid-rates'
       | 'no-upload'
       | 'not-confirmed'
-      | 'no-custom-rates' | 'invalid-setting',
+      | 'no-custom-rates'
+      | 'invalid-setting',
     message: string,
   ) {
     super(message);
@@ -157,7 +161,10 @@ export function createRevenueDashboardService(pool: Pool) {
 
   async function saveWorkbookDisplay(value: unknown, profileId: string) {
     if (value !== 'all' && value !== 'admin' && value !== 'none')
-      throw new RevenueDashboardServiceError('invalid-setting', 'Choose Everyone, Admin only or Nobody.');
+      throw new RevenueDashboardServiceError(
+        'invalid-setting',
+        'Choose Everyone, Admin only or Nobody.',
+      );
     await writeWorkbookInfo(pool, value, profileId);
   }
 
@@ -668,12 +675,14 @@ export function createRevenueDashboardService(pool: Pool) {
               revenue: r.workbookRevenue === undefined ? r.revenue : Number(r.workbookRevenue),
             } as LogicSummaryLine),
           );
+          const logic = await exportFridgeLogic(client, String(batchId));
           summary.example = portalExample(
             buildWorkedExample(rules, summary.example.invoice, set),
             raw,
             withInstallTiers(rules, dandi),
             (await getFridgeLogic(client)).installTierBasis,
-            (await exportFridgeLogic(client, String(batchId)))?.byLine,
+            logic?.byLine,
+            logic?.plugByLine,
           );
         }
       }
@@ -830,10 +839,7 @@ export function createRevenueDashboardService(pool: Pool) {
   }
 
   // Not-charged list for management (#255): one row per invoice the cap left uncharged.
-  async function salespersonTransportExport(
-    query: Record<string, unknown>,
-    hideWorkbook = false,
-  ) {
+  async function salespersonTransportExport(query: Record<string, unknown>, hideWorkbook = false) {
     const res = await salespersonTransport(query);
     if (!res.data)
       throw new RevenueDashboardServiceError('no-data', 'No master workbook uploaded.');
@@ -928,7 +934,9 @@ export function createRevenueDashboardService(pool: Pool) {
       const rules = applyDandiMasters(rulesOfBatch(batch), dandi);
       const transport = await exampleTransport(client, batch.id, invoices);
       const tierBasis = (await getFridgeLogic(client)).installTierBasis;
-      const fridgeInfo = (await exportFridgeLogic(client, String(batch.id)))?.byLine;
+      const logic = await exportFridgeLogic(client, String(batch.id));
+      const fridgeInfo = logic?.byLine;
+      const materialInfo = logic?.plugByLine;
       // The groups to show, in the order asked: one per (number, family).
       const wanted: { number: string; family: 'repair' | 'delivery' }[] = [];
       for (const p of parsed) {
@@ -964,6 +972,7 @@ export function createRevenueDashboardService(pool: Pool) {
             withInstallTiers(rules, dandi),
             tierBasis,
             fridgeInfo,
+            materialInfo,
           );
           const jobTypes = [...new Set(set.map((l) => l.jobType))];
           const invT = transport.byInvoice.get(x.number);
@@ -1207,7 +1216,11 @@ export function createRevenueDashboardService(pool: Pool) {
     rules: PricingRules,
     tierBasis: 'invoice' | 'line',
     fridge: Map<string, FridgeLine> | undefined,
+    material: Map<string, { qty: number; amount: number }> | undefined,
   ): WorkedExample {
+    // Repair material (REPAIR-MATERIAL) is stored on one revenue line of the invoice. The lookup lists
+    // it as its own line, so that line shows only its activity and the total does not change (#472).
+    const materialLines: WorkedExample['lines'] = [];
     const money = (n: number) => 'AED ' + (Math.round(n * 100) / 100).toString();
     const byId = new Map(raw.map((r) => [String(r.id), r]));
     const csiiiUnits = raw
@@ -1259,9 +1272,21 @@ export function createRevenueDashboardService(pool: Pool) {
       }
       total += portal;
       workbookTotal += l.revenue;
+      const m = material?.get(String(r.id));
+      if (m && m.qty > 0) {
+        materialLines.push({
+          jobType: l.jobType,
+          item: 'Repair material',
+          qty: m.qty,
+          salesman: l.salesman,
+          customer: l.customer,
+          revenue: m.amount,
+          how: `${m.qty} x ${money(m.amount / m.qty)} \u2014 ERP line REPAIR-MATERIAL: not a unit, no discount`,
+        });
+      }
       return {
         ...rest,
-        revenue: portal,
+        revenue: Math.round((portal - (m?.amount ?? 0)) * 100) / 100,
         how,
         workbook: l.revenue,
         ...(how !== l.how ? { workbookHow: l.how } : {}),
@@ -1277,7 +1302,7 @@ export function createRevenueDashboardService(pool: Pool) {
     );
     return {
       ...ex,
-      lines,
+      lines: lines.concat(materialLines),
       notes,
       total: Math.round(total * 100) / 100,
       workbookTotal: Math.round(workbookTotal * 100) / 100,

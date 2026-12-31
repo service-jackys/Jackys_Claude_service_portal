@@ -331,19 +331,19 @@ test('export: new fridge logic is named on the Summary, with litres, plug and wo
   assert.ok(!wb.getWorksheet('Rate changes'));
   const di = wb.getWorksheet('Delivery & Install')!;
   const head = (di.getRow(2).values as unknown[]).slice(1).map(String);
-  for (const h of ['Fridge litres', 'Transport note / remarks', '13A/15A plug (AED)'])
+  for (const h of ['Fridge litres', 'Transport note / remarks', 'Repair material (AED)'])
     assert.ok(head.includes(h), h);
   assert.ok(!head.includes('Workbook revenue (AED)'));
   // A delivery line's labour, transport and plug add up to its revenue.
   for (const r of [3, 4]) {
     const n = (h: string) => Number(di.getRow(r).getCell(head.indexOf(h) + 1).value ?? 0);
     assert.equal(
-      n('Labour (AED)') + n('Transport (AED)') + n('13A/15A plug (AED)'),
+      n('Labour (AED)') + n('Transport (AED)') + n('Repair material (AED)'),
       n('Revenue (AED)'),
     );
   }
   const litres = head.indexOf('Fridge litres') + 1;
   assert.equal(di.getRow(3).getCell(litres).value, 350);
-  const plug = head.indexOf('13A/15A plug (AED)') + 1;
+  const plug = head.indexOf('Repair material (AED)') + 1;
   assert.equal(di.getRow(4).getCell(plug).value, 15);
 });

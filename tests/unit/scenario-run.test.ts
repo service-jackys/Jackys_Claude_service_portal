@@ -119,7 +119,7 @@ test('13A/15A plug lines add amount x quantity once per invoice, outside units a
   const row = r.byCategory.find((c) => c.key === 'plugs')!;
   assert.equal(row.units, 2);
   assert.equal(row.scenario, 30);
-  assert.equal(r.invoices.filter((i) => i.category === '13A/15A plug').length, 1);
+  assert.equal(r.invoices.filter((i) => i.category === 'Repair material').length, 1);
 });
 
 test('plug quantities are read from REPAIR-MATERIAL lines of CSIDI and CSIII only', () => {

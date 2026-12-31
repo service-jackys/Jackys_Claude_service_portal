@@ -337,7 +337,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
       Math.abs(e.reconcileDiff) > 0.01 &&
       (data.fridgeLogic.byLine.has(lid) || data.fridgeLogic.plugByLine.has(lid))
     )
-      e.diffCause = data.fridgeLogic.byLine.has(lid) ? 'New fridge logic' : '13A/15A plug';
+      e.diffCause = data.fridgeLogic.byLine.has(lid) ? 'New fridge logic' : 'Repair material';
     // Installation-only tiers read the portal's way (modifications #314 and #368): the rebuilt figure reads the
     // workbook's own tiers, so the difference is the portal rule at work, not a pricing error.
     else if (
@@ -422,7 +422,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
     const rows: [string, string | number][] = [
       [
         'FRIDGE LOGIC',
-        `NEW FRIDGE LOGIC IN FORCE. Fridge ${f.settings.largeLitres ?? 500} L and under: market rate (AED ${fmt(f.rates.market)}) only when the fridge is the only unit on the invoice; on an invoice of 2 or more units fridges 1 to 10 pay base (AED ${fmt(f.settings.smallBase)}), ${f.settings.optionB ? 'only the units above 10' : 'every unit when over 10'} at the second tier (AED ${fmt(f.settings.smallOver10)}), minimum AED ${fmt(f.settings.smallMinimum)}. Fridge over ${f.settings.largeLitres ?? 500} L: market rate only when it is the only unit on the invoice, otherwise the special rate (AED ${fmt(f.rates.special)}). No volume discount tiers for fridges. 13A/15A plug lines (REPAIR-MATERIAL): AED ${fmt(f.settings.plugAmount)} x quantity on top of the cooker rate, no discount. Washing machines, cookers and other categories are unchanged. Rates are read from the Rate card in the portal.`,
+        `NEW FRIDGE LOGIC IN FORCE. Fridge ${f.settings.largeLitres ?? 500} L and under: market rate (AED ${fmt(f.rates.market)}) only when the fridge is the only unit on the invoice; on an invoice of 2 or more units fridges 1 to 10 pay base (AED ${fmt(f.settings.smallBase)}), ${f.settings.optionB ? 'only the units above 10' : 'every unit when over 10'} at the second tier (AED ${fmt(f.settings.smallOver10)}), minimum AED ${fmt(f.settings.smallMinimum)}. Fridge over ${f.settings.largeLitres ?? 500} L: market rate only when it is the only unit on the invoice, otherwise the special rate (AED ${fmt(f.rates.special)}). No volume discount tiers for fridges. Repair material lines (REPAIR-MATERIAL): AED ${fmt(f.settings.plugAmount)} x quantity on top of the cooker rate, no discount. Washing machines, cookers and other categories are unchanged. Rates are read from the Rate card in the portal.`,
       ],
       ['Fridge lines on the default 400 L (no litres in the Stock Master)', f.defaultLines],
     ];
@@ -643,7 +643,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
             get: (x: Row) => (fridgeOf(x)?.defaultLitres ? 'Yes' : ''),
           },
           {
-            h: '13A/15A plug (AED)',
+            h: 'Repair material (AED)',
             w: 14,
             fmt: MONEY,
             group: 'After',
@@ -986,7 +986,7 @@ export async function buildRevenueReportWorkbook(data: RevenueReportData): Promi
           ? ' CUSTOM RATES IN FORCE: the rates on this sheet are the custom rates.'
           : '') +
         (data.fridgeLogic
-          ? ' NEW FRIDGE LOGIC IN FORCE: fridges and 13A/15A plug lines are priced as described on the Summary sheet.'
+          ? ' NEW FRIDGE LOGIC IN FORCE: fridges and repair material lines are priced as described on the Summary sheet.'
           : ''),
     },
   );

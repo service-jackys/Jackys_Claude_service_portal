@@ -98,7 +98,7 @@ export async function buildWorkbookSnapshot(pool: Pool, access: WorkbookAccess) 
             ` pay the second tier (AED ${fl.smallOver10}); minimum AED ${fl.smallMinimum}; no volume discount tiers. ` +
             `Fridge over ${fl.largeLitres} L: the market rate only when it is the only unit on the invoice, otherwise the special rate${fr ? ` (AED ${fr.batchRate})` : ''}; no volume discount tiers. ` +
             `Units are counted per invoice number and job type (the second tier per size group); litres come from the Stock Master and a model without litres counts as 400 L. ` +
-            `13A/15A plug lines (item code REPAIR-MATERIAL) on CSIDI and CSIII invoices add AED ${fl.plugAmount} x quantity on top of the cooker rate, with no discount. ` +
+            `Repair material lines (item code REPAIR-MATERIAL) on CSIDI and CSIII invoices add AED ${fl.plugAmount} x quantity on top of the appliance rate, with no discount. ` +
             'Washing machines, cookers and other categories keep their rates and volume discount tiers. An admin can switch back to the old logic on the Rate card.';
         } else
           fridgeNote =
