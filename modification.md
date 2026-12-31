@@ -8420,3 +8420,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Code complete — waiting for Vysakh's test
 - Scope: On the Service Revenue Dashboard, choosing another tab while the page was still loading copied the half-loaded Overview and left it faded over the new tab. A half-loaded page is no longer copied, and a redrawn page starts with no left-over switching state. No migration.
+
+## Modification #477 — Petty cash: Accounts can release less than the voucher amount
+
+- Date: 2026-12-31
+- Status: Code complete — waiting for Vysakh's test
+- Scope: At release, Accounts enters the amount handed over (never more, never zero) with a reason when it is less. The custodian confirms only what was released. The amount held back is added to a later voucher automatically and shown on its own line in the release panel, the cash received pop-up, the month close screen and the printed voucher. Accounts can correct the amount until the custodian confirms. Management gets a notification, with no second approval. A real cash shortage still goes to Accounts for review. The "cash difference waiting" message is highlighted and smaller. Migration 146.

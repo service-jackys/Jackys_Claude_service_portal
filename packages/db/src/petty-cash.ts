@@ -65,6 +65,12 @@ export type PettyVoucher = {
   receivedFloat: number | null;
   receivedOwn: number | null;
   receivedNote: string | null;
+  releasedFloat: number | null;
+  releasedOwn: number | null;
+  releaseNote: string | null;
+  heldFloat: number;
+  heldOwn: number;
+  heldAbsorbed: boolean;
   carryInFloat: number;
   carryInOwn: number;
   shortFloat: number;
@@ -330,7 +336,9 @@ const voucherSelect = `
     xb.display_name AS "receivedByName", v.received_at AS "receivedAt", to_char(v.received_on, 'YYYY-MM-DD') AS "receivedOn",
     v.received_float AS "receivedFloat", v.received_own AS "receivedOwn", v.received_note AS "receivedNote",
     v.carry_in_float AS "carryInFloat", v.carry_in_own AS "carryInOwn", v.short_float AS "shortFloat",
-    v.short_own AS "shortOwn", v.absorbed, v.difference_status AS "differenceStatus",
+    v.short_own AS "shortOwn", v.absorbed,
+    v.released_float AS "releasedFloat", v.released_own AS "releasedOwn", v.release_note AS "releaseNote",
+    v.held_float AS "heldFloat", v.held_own AS "heldOwn", v.held_absorbed AS "heldAbsorbed", v.difference_status AS "differenceStatus",
     db.display_name AS "differenceByName", v.difference_at AS "differenceAt"
   FROM petty_cash_vouchers v
   LEFT JOIN profiles mk ON mk.id = v.created_by
@@ -343,6 +351,10 @@ const mapVoucher = (row: Record<string, unknown>): PettyVoucher => ({
   countedCash: row.countedCash === null ? null : num(row.countedCash),
   receivedFloat: row.receivedFloat === null ? null : num(row.receivedFloat),
   receivedOwn: row.receivedOwn === null ? null : num(row.receivedOwn),
+  releasedFloat: row.releasedFloat === null ? null : num(row.releasedFloat),
+  releasedOwn: row.releasedOwn === null ? null : num(row.releasedOwn),
+  heldFloat: num(row.heldFloat),
+  heldOwn: num(row.heldOwn),
   carryInFloat: num(row.carryInFloat),
   carryInOwn: num(row.carryInOwn),
   shortFloat: num(row.shortFloat),
@@ -442,17 +454,25 @@ export async function readPettyBalances(client: PoolClient) {
   const short = await client.query(`
     SELECT coalesce(sum(short_float), 0) AS short_float, coalesce(sum(short_own), 0) AS short_own
     FROM petty_cash_vouchers WHERE status = 'received' AND NOT absorbed`);
+  const held = await client.query(`
+    SELECT coalesce(sum(held_float), 0) AS held_float, coalesce(sum(held_own), 0) AS held_own
+    FROM petty_cash_vouchers WHERE status = 'received' AND NOT held_absorbed`);
   return {
-    floatOpen: num(rows[0].float_open) + num(short.rows[0].short_float),
-    ownOpen: num(rows[0].own_open) + num(short.rows[0].short_own),
+    floatOpen:
+      num(rows[0].float_open) + num(short.rows[0].short_float) + num(held.rows[0].held_float),
+    ownOpen: num(rows[0].own_open) + num(short.rows[0].short_own) + num(held.rows[0].held_own),
+    heldFloat: num(held.rows[0].held_float),
+    heldOwn: num(held.rows[0].held_own),
     floatCount: rows[0].float_count as number,
     ownCount: rows[0].own_count as number,
     shortFloat: num(short.rows[0].short_float),
     shortOwn: num(short.rows[0].short_own),
   };
 }
-// A difference that Accounts agreed to add to a release. It belongs to one voucher only.
+// Money a later release still owes: a difference Accounts added to the next release, or an amount
+// Accounts held back when releasing. Each belongs to one voucher only.
 export type PettyCarry = {
+  kind: 'difference' | 'held';
   voucherId: string;
   voucherNo: string;
   seq: number;
@@ -461,25 +481,38 @@ export type PettyCarry = {
   receivedOn: string | null;
   byName: string | null;
   at: Date | null;
+  note: string | null;
   absorbed: boolean;
   absorbedBy: string | null;
 };
 export async function listPettyCarries(client: PoolClient): Promise<PettyCarry[]> {
   const { rows } = await client.query(`
-    SELECT v.id::text AS "voucherId", v.voucher_no AS "voucherNo", v.seq, v.short_float AS float, v.short_own AS own,
-      to_char(v.received_on, 'YYYY-MM-DD') AS "receivedOn", p.display_name AS "byName",
-      v.difference_at AS at, v.absorbed, v.absorbed_by::text AS "absorbedBy"
+    SELECT 'difference' AS kind, v.id::text AS "voucherId", v.voucher_no AS "voucherNo", v.seq,
+      v.short_float AS float, v.short_own AS own, to_char(v.received_on, 'YYYY-MM-DD') AS "receivedOn",
+      p.display_name AS "byName", v.difference_at AS at, NULL::text AS note,
+      v.absorbed, v.absorbed_by::text AS "absorbedBy"
     FROM petty_cash_vouchers v LEFT JOIN profiles p ON p.id = v.difference_by
     WHERE v.status = 'received' AND v.difference_status = 'carried'
-    ORDER BY v.difference_at, v.period_month, v.seq`);
+    UNION ALL
+    SELECT 'held', v.id::text, v.voucher_no, v.seq, v.held_float, v.held_own,
+      to_char(v.received_on, 'YYYY-MM-DD'), p.display_name, v.received_at, v.release_note,
+      v.held_absorbed, v.held_absorbed_by::text
+    FROM petty_cash_vouchers v LEFT JOIN profiles p ON p.id = v.released_by
+    WHERE v.status = 'received' AND (v.held_float <> 0 OR v.held_own <> 0)
+    ORDER BY at`);
   return rows.map((row) => ({ ...row, float: num(row.float), own: num(row.own) }));
 }
-// The earliest voucher still open that can take it: not one already released before Accounts decided.
+// An amount released through the amount box is fixed: what it included cannot move.
+const fixedRelease = (v: PettyVoucher) => v.status === 'released' && v.releasedFloat !== null;
+// The earliest voucher still open that can take it: not one already released before it arose.
 export function pettyCarryHolder(carry: PettyCarry, newestFirst: PettyVoucher[]) {
   return [...newestFirst]
     .reverse()
     .find(
-      (v) => v.status !== 'received' && (!v.releasedAt || !carry.at || v.releasedAt >= carry.at),
+      (v) =>
+        v.status !== 'received' &&
+        !fixedRelease(v) &&
+        (!v.releasedAt || !carry.at || v.releasedAt >= carry.at),
     );
 }
 export function pettyCarriesFor(
@@ -487,15 +520,31 @@ export function pettyCarriesFor(
   carries: PettyCarry[],
   newestFirst: PettyVoucher[],
 ) {
-  return carries.filter((carry) =>
-    voucher.status === 'received'
-      ? carry.absorbedBy === voucher.id
-      : !carry.absorbed && pettyCarryHolder(carry, newestFirst)?.id === voucher.id,
-  );
+  return carries.filter((carry) => {
+    if (voucher.status === 'received' || fixedRelease(voucher))
+      return carry.absorbedBy === voucher.id;
+    return (
+      !carry.absorbed &&
+      !carry.absorbedBy &&
+      pettyCarryHolder(carry, newestFirst)?.id === voucher.id
+    );
+  });
 }
-export async function absorbPettyCarry(client: PoolClient, carryIds: string[], voucherId: string) {
+// Ties carries to a voucher. They count as settled only once that voucher's cash is received.
+export async function takePettyCarries(
+  client: PoolClient,
+  carries: PettyCarry[],
+  voucherId: string,
+  settled: boolean,
+) {
+  const ids = (kind: PettyCarry['kind']) =>
+    carries.filter((c) => c.kind === kind).map((c) => c.voucherId);
   await client.query(
-    `UPDATE petty_cash_vouchers SET absorbed = true, absorbed_by = $2 WHERE id = ANY($1::bigint[])`,
-    [carryIds, voucherId],
+    `UPDATE petty_cash_vouchers SET absorbed = $3, absorbed_by = $2 WHERE id = ANY($1::bigint[])`,
+    [ids('difference'), voucherId, settled],
+  );
+  await client.query(
+    `UPDATE petty_cash_vouchers SET held_absorbed = $3, held_absorbed_by = $2 WHERE id = ANY($1::bigint[])`,
+    [ids('held'), voucherId, settled],
   );
 }

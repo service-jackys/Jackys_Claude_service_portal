@@ -7,7 +7,7 @@ import {
 } from '../../../../packages/contracts/src/index.js';
 import { insertAuditEvent } from '../../../../packages/db/src/audit.js';
 import {
-  absorbPettyCarry,
+  takePettyCarries,
   attachPettyExpenses,
   createPettyVoucher,
   deletePettyExpense,
@@ -163,6 +163,21 @@ export function createPettyCashService(pool: Pool) {
           own: money(expOwn + carryOwn),
           total: money(expFloat + carryFloat + expOwn + carryOwn),
         };
+        // What Accounts actually handed over; before partial releases it was always the full amount.
+        const released = voucher.releasedAt
+          ? {
+              float: voucher.releasedFloat ?? expected.float,
+              own: voucher.releasedOwn ?? expected.own,
+              total: money(
+                (voucher.releasedFloat ?? expected.float) + (voucher.releasedOwn ?? expected.own),
+              ),
+            }
+          : null;
+        const held = {
+          float: voucher.heldFloat,
+          own: voucher.heldOwn,
+          total: money(voucher.heldFloat + voucher.heldOwn),
+        };
         const receivedTotal = settled
           ? money((voucher.receivedFloat ?? 0) + (voucher.receivedOwn ?? 0))
           : null;
@@ -173,8 +188,11 @@ export function createPettyCashService(pool: Pool) {
           entryTotal: money(mine.reduce((sum, e) => sum + e.totalAmount, 0)),
           expected,
           carried,
+          released,
+          held,
           receivedTotal,
-          difference: receivedTotal === null ? null : money(receivedTotal - expected.total),
+          difference:
+            receivedTotal === null ? null : money(receivedTotal - (released ?? expected).total),
           payees: [
             ...new Set(mine.filter((e) => e.paidFrom === 'own').map((e) => e.paidByName || '')),
           ],
@@ -191,8 +209,8 @@ export function createPettyCashService(pool: Pool) {
         inTransit.push({
           id: item.id,
           voucherNo: item.voucherNo,
-          float: money(sumOf('float') + totalOf(carried, 'float')),
-          own: money(sumOf('own') + totalOf(carried, 'own')),
+          float: item.releasedFloat ?? money(sumOf('float') + totalOf(carried, 'float')),
+          own: item.releasedOwn ?? money(sumOf('own') + totalOf(carried, 'own')),
           payees: [
             ...new Set(mine.filter((e) => e.paidFrom === 'own').map((e) => e.paidByName || '')),
           ],
@@ -223,7 +241,9 @@ export function createPettyCashService(pool: Pool) {
         monthVouchers: described,
         inTransit,
         // Not on any voucher yet: the next one to be prepared takes it.
-        pendingCarry: carries.filter((c) => !c.absorbed && !pettyCarryHolder(c, allVouchers)),
+        pendingCarry: carries.filter(
+          (c) => !c.absorbed && !c.absorbedBy && !pettyCarryHolder(c, allVouchers),
+        ),
         voucherLimit: settings.vouchersPerMonth,
         canPrepareNext,
         prepareBlockedBy,
@@ -240,6 +260,8 @@ export function createPettyCashService(pool: Pool) {
         balances: {
           cashInHand,
           owedToStaff: money(balances.ownOpen),
+          heldFloat: money(balances.heldFloat),
+          heldOwn: money(balances.heldOwn),
           shortFloat: money(balances.shortFloat),
           shortOwn: money(balances.shortOwn),
           low: cashInHand < settings.lowCashAlert,
@@ -431,6 +453,27 @@ export function createPettyCashService(pool: Pool) {
     await Promise.all(keys.map((key) => deleteAttachmentFile(key)));
   }
 
+  // What this voucher owes the custodian: its expenses and anything carried onto it.
+  async function dueOn(client: PoolClient, voucher: PettyVoucher) {
+    const mine = await listVoucherExpenses(client, voucher.id);
+    const carried = pettyCarriesFor(
+      voucher,
+      await listPettyCarries(client),
+      await listPettyVouchers(client),
+    );
+    const carry = {
+      float: money(carried.reduce((sum, c) => sum + c.float, 0)),
+      own: money(carried.reduce((sum, c) => sum + c.own, 0)),
+    };
+    const sumOf = (from: 'float' | 'own') =>
+      mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
+    return {
+      carried,
+      carry,
+      due: { float: money(sumOf('float') + carry.float), own: money(sumOf('own') + carry.own) },
+    };
+  }
+
   async function voucherAction(auth: ApplicationAuth, monthInput: string, raw: unknown) {
     const monthStart = monthStartOf(monthInput);
     const body = pettyVoucherActionSchema.parse(raw);
@@ -477,6 +520,7 @@ export function createPettyCashService(pool: Pool) {
           verify: 'checked',
           approve: 'verified',
           release: 'approved',
+          change_release: 'released',
           receive: 'released',
           accept_difference: 'received',
           carry_difference: 'received',
@@ -564,43 +608,56 @@ export function createPettyCashService(pool: Pool) {
           approved_by: auth.profileId,
           approved_at: now,
         });
-      } else if (body.action === 'release') {
+      } else if (body.action === 'release' || body.action === 'change_release') {
         need('petty_cash.release', 'You cannot release the voucher.');
-        expect('approved');
+        expect(body.action === 'release' ? 'approved' : 'released');
+        const { carried, due } = await dueOn(client, voucher);
+        const part = (asked: number | null | undefined, full: number) => {
+          if (asked == null || full <= 0) return full;
+          if (money(asked) > full)
+            throw new PettyCashError(
+              'invalid',
+              `You cannot release more than AED ${full.toFixed(2)}.`,
+            );
+          return money(asked);
+        };
+        const float = part(body.releaseFloat, due.float);
+        const own = part(body.releaseOwn, due.own);
+        if (money(due.float + due.own) > 0 && money(float + own) <= 0)
+          throw new PettyCashError(
+            'invalid',
+            'Release an amount above zero, or send the voucher back.',
+          );
+        const heldFloat = money(due.float - float);
+        const heldOwn = money(due.own - own);
+        const short = heldFloat > 0.004 || heldOwn > 0.004;
+        if (short && (body.releaseNote ?? '').length < 3)
+          throw new PettyCashError('invalid', 'Give a reason for releasing less.');
+        await takePettyCarries(client, carried, id, false);
         await updatePettyVoucher(client, id, {
           status: 'released',
+          released_float: float,
+          released_own: own,
+          held_float: heldFloat,
+          held_own: heldOwn,
+          release_note: short ? body.releaseNote : null,
+          ...(body.action === 'release' ? { released_at: now } : {}),
           released_by: auth.profileId,
-          released_at: now,
         });
       } else if (body.action === 'receive') {
         need('petty_cash.write', 'Only the custodian can confirm the cash received.');
         expect('released');
         if (body.receivedFloat == null || body.receivedOwn == null)
           throw new PettyCashError('invalid', 'Enter the amounts you received.');
-        const mine = await listVoucherExpenses(client, id);
-        const carried = pettyCarriesFor(
-          voucher,
-          await listPettyCarries(client),
-          await listPettyVouchers(client),
-        );
-        const carry = {
-          float: money(carried.reduce((sum, c) => sum + c.float, 0)),
-          own: money(carried.reduce((sum, c) => sum + c.own, 0)),
-        };
-        const sumOf = (from: 'float' | 'own') =>
-          mine.filter((e) => e.paidFrom === from).reduce((sum, e) => sum + e.totalAmount, 0);
-        const expectedFloat = money(sumOf('float') + carry.float);
-        const expectedOwn = money(sumOf('own') + carry.own);
+        const { carried, carry, due } = await dueOn(client, voucher);
+        const expectedFloat = voucher.releasedFloat ?? due.float;
+        const expectedOwn = voucher.releasedOwn ?? due.own;
         const shortFloat = money(expectedFloat - body.receivedFloat);
         const shortOwn = money(expectedOwn - body.receivedOwn);
         const different = Math.abs(shortFloat) > 0.004 || Math.abs(shortOwn) > 0.004;
         if (different && !body.cashNote)
           throw new PettyCashError('invalid', 'Add a note: the amounts received are different.');
-        await absorbPettyCarry(
-          client,
-          carried.map((c) => c.voucherId),
-          id,
-        );
+        await takePettyCarries(client, carried, id, true);
         await updatePettyVoucher(client, id, {
           status: 'received',
           received_by: auth.profileId,
@@ -787,6 +844,20 @@ export function createPettyCashService(pool: Pool) {
             at: at ?? new Date(),
             link: 'petty-cash',
             level: mine ? ('attention' as const) : ('info' as const),
+          });
+        }
+        // Management hears when Accounts releases less than the approved amount.
+        const heldBack = money(item.heldFloat + item.heldOwn);
+        if (has(auth, 'petty_cash.approve') && heldBack > 0 && !item.heldAbsorbed) {
+          items.push({
+            id: `petty-short:${item.id}`,
+            kind: 'petty_cash',
+            title: `Petty cash ${item.voucherNo}: released short by Accounts`,
+            detail: `AED ${heldBack.toFixed(2)} held back for a later voucher. Reason: ${item.releaseNote ?? ''}`,
+            at: item.releasedAt ?? new Date(),
+            link: 'petty-cash',
+            // It pops up once; after the cash is confirmed it can be cleared.
+            level: item.status === 'released' ? ('attention' as const) : ('info' as const),
           });
         }
         if (reviewer && item.status === 'received' && item.differenceStatus === 'open') {
