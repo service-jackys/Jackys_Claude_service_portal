@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 476,
+    "title": "No shadow of the Overview after \"Clear and continue\"",
+    "area": "Portal look & feel",
+    "date": "2026-12-31",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 475,
     "title": "Petty cash: the unsettled amount is shown separately; top buttons resized",
     "area": "General",
