@@ -9,7 +9,7 @@ The live Google Apps Script application remains the production system. This loca
 
 ## Current status
 
-Last updated: 2026-12-31 (latest change: #472, repair material shown as its own line; migration 144).
+Last updated: 2026-12-31 (latest change: #473, Clear and continue opens the chosen tab; migration 144).
 
 - Phases 0 to 4 (foundation, PostgreSQL, complaints, scheduling, web portal): complete and verified locally.
 - Phase 5 service operations: built and in daily testing. Job cards, quotations and inspections, attachments, print views, warranty approvals, billing, and tax invoices (portal series SINV-YYYY-NNNNN, 5% VAT inclusive, print with bilingual terms) are in place.
