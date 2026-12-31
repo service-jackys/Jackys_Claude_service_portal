@@ -140,6 +140,12 @@
     const trnChip = (e) =>
       e.supplierTrn ? chip('TRN entered', 'green') : chip('No TRN, no VAT claim', 'red');
 
+    // Closed: cash received and nothing left to review. Everything else is still open.
+    const isClosed = (v) => v.status === 'received' && v.differenceStatus !== 'open';
+    const LOCK =
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+      'stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
     const voucherPill = (v) => {
       if (!v || v.status === 'draft') return chip('Open', 'blue');
       if (v.status === 'released') return chip('Waiting for cash', 'amber');
@@ -461,8 +467,13 @@
               v.seq +
               ' of ' +
               d.voucherLimit +
-              (v.status === 'draft' ? ' &middot; reopened' : ' &middot; locked'),
+              (isClosed(v)
+                ? ' &middot; closed'
+                : v.status === 'draft'
+                  ? ' &middot; reopened'
+                  : ' &middot; in progress'),
             v.submittedAt ? 'Submitted ' + esc(shortDate(String(v.submittedAt).slice(0, 10))) : '',
+            isClosed(v) ? 'closed' : 'open',
           ) + mine.map(expenseCard).join('');
       }
       const open = list.filter((e) => !e.voucherId);
@@ -480,14 +491,18 @@
       const openAll = d.expenses.filter((e) => !e.voucherId);
       const openSum = openAll.reduce((sum, e) => sum + e.totalAmount, 0);
       const vcard = (v) =>
-        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">' +
+        '<div class="pc-panel ' +
+        (isClosed(v) ? 'pc-v-closed' : 'pc-v-live') +
+        '"><div class="pc-flex"><div class="pc-lbl">' +
         esc(monthName()) +
         ' voucher ' +
         v.seq +
         ' of ' +
         d.voucherLimit +
         '</div>' +
-        voucherPill(v) +
+        (isClosed(v)
+          ? '<span class="pc-chip pc-chip-closed">' + LOCK + ' Received</span>'
+          : voucherPill(v)) +
         '</div>' +
         (v.status === 'draft'
           ? '<p class="pc-sub pc-pad">' +
@@ -503,7 +518,7 @@
             '">Open the voucher</button>') +
         '</div>';
       const nextCard = () =>
-        '<div class="pc-panel"><div class="pc-flex"><div class="pc-lbl">' +
+        '<div class="pc-panel pc-v-live"><div class="pc-flex"><div class="pc-lbl">' +
         esc(monthName()) +
         ' voucher ' +
         (d.monthVouchers.length + 1) +
