@@ -197,7 +197,8 @@
           openFresh();
           if (nav) toTop();
           page?.click();
-          target.isConnected ? target.click() : findAgain(target)?.click();
+          if (nav) target.click();
+          else openTab(target);
         });
       } else if (nav) {
         openFresh();
@@ -206,6 +207,41 @@
     },
     true,
   );
+
+  // Some pages draw their tabs again only after loading (Service Revenue Dashboard), and the new
+  // ones start on the first tab. The wanted tab is clicked now, and once more when its new copy
+  // appears, unless the user has clicked something else meanwhile (#473).
+  function openTab(target) {
+    const isOpen = (tab) =>
+      tab.getAttribute('aria-selected') === 'true' ||
+      tab.classList.contains('active') ||
+      tab.classList.contains('button-primary');
+    let clicked = null;
+    let tries = 0;
+    let userMoved = false;
+    const moved = (event) => {
+      if (event.isTrusted) userMoved = true;
+    };
+    const stop = () => {
+      clearInterval(timer);
+      document.removeEventListener('pointerdown', moved, true);
+      document.removeEventListener('keydown', moved, true);
+    };
+    const step = () => {
+      if (userMoved || ++tries > 100) return stop();
+      const now = target.isConnected ? target : findAgain(target);
+      if (!now || now === clicked) return;
+      const done = now !== target;
+      if (!(clicked && isOpen(now))) now.click();
+      clicked = now;
+      // The redrawn copy has been dealt with.
+      if (done) stop();
+    };
+    const timer = setInterval(step, 100);
+    document.addEventListener('pointerdown', moved, true);
+    document.addEventListener('keydown', moved, true);
+    step();
+  }
 
   // Some tab strips are drawn again with their page, so the same tab is looked up.
   function findAgain(tab) {
