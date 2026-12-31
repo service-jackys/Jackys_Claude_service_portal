@@ -407,9 +407,15 @@
     };
     const carryName = (c) => (c.seq ? 'voucher ' + c.seq : 'an earlier voucher');
     const carryTitle = (c, amount) =>
-      (amount < 0 ? 'Received extra on ' : 'Not settled from ') + carryName(c);
+      (c.kind === 'held' ? 'Held back on ' : amount < 0 ? 'Received extra on ' : 'Not settled from ') +
+      carryName(c);
     const carryStory = (c, amount) =>
-      c.receivedOn
+      c.kind === 'held'
+        ? 'Released short by ' +
+          esc(c.byName || 'Accounts') +
+          (c.note ? ': ' + esc(c.note) : '') +
+          '.'
+        : c.receivedOn
         ? 'Cash received ' +
           (amount < 0 ? 'over' : 'short') +
           ' on ' +
@@ -447,9 +453,9 @@
     };
     const carryTotalOf = (list) => list.reduce((sum, c) => sum + c.float + c.own, 0);
     // The amount to hand over, shown to whoever verifies, approves or releases.
-    const carryBox = (v) => {
+    const carryBox = (v, always) => {
       const list = carriedOf(v);
-      if (!list.length) return '';
+      if (!list.length && !always) return '';
       return (
         '<div class="pc-rec"><div class="pc-rec-h">Amount to give the custodian</div>' +
         '<div class="pc-rec-r"><span>This voucher&#39;s expenses (voucher ' +
@@ -469,9 +475,39 @@
               '</b></div>',
           )
           .join('') +
-        '<div class="pc-rec-r tot"><b>Total to release</b><b>' +
+        '<div class="pc-rec-r tot"><b>Total due</b><b>' +
         money(v.expected.total) +
         '</b></div></div>'
+      );
+    };
+    // Accounts enters what is handed over; less than the amount due needs a reason.
+    const releaseForm = (v, action) => {
+      const due = v.expected;
+      const now = v.released || due;
+      const box = (part, label) =>
+        due[part] > 0
+          ? '<label class="pc-f"><span class="pc-lbl">' +
+            label +
+            '</span><input class="pc-in" inputmode="decimal" data-rel="' +
+            part +
+            '" data-due="' +
+            due[part].toFixed(2) +
+            '" value="' +
+            now[part].toFixed(2) +
+            '"></label>'
+          : '';
+      const two = due.float > 0 && due.own > 0;
+      return (
+        '<div data-rel-form data-rel-action="' +
+        action +
+        '" data-rel-vid="' +
+        v.id +
+        '"><div class="pc-fields" style="margin-top:0.8rem">' +
+        box('float', two ? 'Releasing now: float top-up' : 'Amount you are releasing now') +
+        box('own', two ? 'Releasing now: to staff' : 'Amount you are releasing now') +
+        '<label class="pc-f" data-rel-why hidden><span class="pc-lbl">Reason for releasing less (required)</span><input class="pc-in" maxlength="500" data-rel="note" value="' +
+        esc(v.releaseNote || '') +
+        '"></label></div><div class="pc-info" data-rel-info></div></div>'
       );
     };
     function inTransitHtml() {
@@ -623,7 +659,7 @@
       const blockText = d.prepareBlockedBy
         ? 'Voucher ' +
           esc(d.prepareBlockedBy) +
-          ' has a cash difference waiting for Accounts. The next voucher can be prepared after Accounts accepts it or adds it to the next release. New expenses can still be entered.'
+          ' has a cash difference waiting for Accounts.<br>The next voucher can be prepared after Accounts accepts it or adds it to the next release. New expenses can still be entered.'
         : '';
       const cardsRight =
         d.monthVouchers.map((v) => vcard(v)).join('') +
@@ -653,11 +689,17 @@
         money(
           Math.max(
             0,
-            d.settings.floatAmount - d.balances.cashInHand - (d.balances.shortFloat || 0),
+            d.settings.floatAmount -
+              d.balances.cashInHand -
+              (d.balances.shortFloat || 0) -
+              (d.balances.heldFloat || 0),
           ),
         ) +
         ((d.balances.shortFloat || 0) !== 0
           ? ' · <b class="pc-neg">Short ' + money(d.balances.shortFloat) + '</b>'
+          : '') +
+        ((d.balances.heldFloat || 0) !== 0
+          ? ' · <b class="pc-neg">Held by Accounts ' + money(d.balances.heldFloat) + '</b>'
           : '') +
         ' · Owed to staff ' +
         money(d.balances.owedToStaff) +
@@ -733,6 +775,9 @@
             money(d.settings.lowCashAlert) +
             ((d.balances.shortFloat || 0) !== 0
               ? ' · includes a short of ' + money(d.balances.shortFloat)
+              : '') +
+            ((d.balances.heldFloat || 0) !== 0
+              ? ' · ' + money(d.balances.heldFloat) + ' held by Accounts'
               : ''),
           d.balances.low ? 'pc-neg' : 'pc-pos',
           'The book balance of the cash box: float minus expenses not yet topped up, minus any shortfall confirmed at receipt.',
@@ -904,8 +949,12 @@
           ' &middot; ' +
           (v2.status === 'draft'
             ? money(v2.entryTotal) + ' &middot; not submitted yet'
-            : money(v2.expected.total) +
-              ' to release &middot; submitted ' +
+            : (v2.released
+                ? money(v2.released.total) +
+                  ' released' +
+                  (v2.held.total > 0 ? ' &middot; ' + money(v2.held.total) + ' held back' : '')
+                : money(v2.expected.total) + ' to release') +
+              ' &middot; submitted ' +
               stamp(v2.submittedAt)) +
           '</div></div>' +
           voucherPill(v2) +
@@ -954,9 +1003,9 @@
           .join('') +
         (custodian && !hasDraft && d.canPrepareNext ? nextRow() : '') +
         (d.prepareBlockedBy
-          ? '<div class="pc-notebox">Voucher ' +
+          ? '<div class="pc-info warn"><b>Cash difference waiting for Accounts on ' +
             esc(d.prepareBlockedBy) +
-            ' has a cash difference waiting for Accounts. The next voucher can be prepared after Accounts accepts it or adds it to the next release.</div>'
+            '.</b><br>The next voucher can be prepared after Accounts accepts it or adds it to the next release.</div>'
           : '') +
         (custodian && !hasDraft && !d.canPrepareNext && !d.prepareBlockedBy
           ? '<div class="pc-notebox">No more vouchers can be started in ' +
@@ -986,7 +1035,7 @@
                 chip(money(x.difference), 'red') +
                 '</div>' +
                 '<div class="pc-stats"><div><span class="pc-sub">Released by Accounts</span><b>' +
-                money(x.expected.total) +
+                money((x.released || x.expected).total) +
                 '</b></div>' +
                 '<div><span class="pc-sub">Received, ' +
                 esc(shortDate(x.receivedOn)) +
@@ -1094,7 +1143,18 @@
                 '>Prepare voucher</button>'
             : '',
         ) +
-        '<div class="pc-info">Ask Accounts to release <b>' +
+        (v && v.released && v.held.total > 0
+          ? '<div class="pc-info">Accounts released <b>' +
+            money(v.released.total) +
+            '</b> of ' +
+            money(v.expected.total) +
+            '. The ' +
+            money(v.held.total) +
+            ' held back comes with a later voucher.</div>'
+          : '') +
+        '<div class="pc-info"' +
+        (v && v.released && v.held.total > 0 ? ' hidden' : '') +
+        '>Ask Accounts to release <b>' +
         money(sumOf('float')) +
         '</b> to bring the float back to ' +
         money(d.settings.floatAmount) +
@@ -1105,7 +1165,11 @@
               (c.float + c.own < 0 ? ', less <b>' : ', plus <b>') +
               money(Math.abs(c.float + c.own)) +
               '</b> ' +
-              (c.float + c.own < 0 ? 'received extra on ' : 'not settled from ') +
+              (c.kind === 'held'
+                ? 'held back on '
+                : c.float + c.own < 0
+                  ? 'received extra on '
+                  : 'not settled from ') +
               carryName(c),
           )
           .join('') +
@@ -1130,7 +1194,9 @@
       const total = money(mine.reduce((sum, e) => sum + e.totalAmount, 0));
       const entries = mine.length + (mine.length === 1 ? ' entry' : ' entries') + ', AED ' + total;
       let turnPanel = '';
-      if (turn || canReopen || !custodian) {
+      // Until the custodian confirms, Accounts may correct the amount released.
+      const changing = v && status === 'released' && d.can.release && v.expected.total > 0;
+      if (turn || canReopen || changing || !custodian) {
         const title = !v
           ? 'No voucher submitted yet'
           : turn
@@ -1157,11 +1223,18 @@
           '</div><p class="pc-turn-text">' +
           text +
           '</p>' +
-          (turn ? carryBox(v) : '') +
+          (turn ? carryBox(v, turn[0] === 'release') : '') +
+          (turn && turn[0] === 'release' && v.expected.total > 0 ? releaseForm(v, 'release') : '') +
+          (changing ? '<div data-rel-box hidden>' + releaseForm(v, 'change_release') + '</div>' : '') +
           (v && v.reopenReason && draft
             ? '<p class="pc-turn-text">Sent back: ' + esc(v.reopenReason) + '</p>'
             : '') +
           '<div class="pc-actions">' +
+          (changing
+            ? '<button type="button" class="pc-btn" data-rel-open>Change released amount</button><button type="button" class="pc-btn pc-btn-primary" data-pcc-step="change_release" data-pcc-vid="' +
+              v.id +
+              '" hidden>Save amount</button>'
+            : '') +
           (turn
             ? '<button type="button" class="pc-btn pc-btn-primary" data-pcc-step="' +
               turn[0] +
@@ -1520,9 +1593,69 @@
             const reason = root.querySelector('[data-pcc-reopen-reason]').value;
             return stepCall({ action, reason, voucherId: b.dataset.pccVid }, msgBeside(b));
           }
-          return stepCall({ action, voucherId: b.dataset.pccVid }, msgBeside(b));
+          const extra = {};
+          if (action === 'release' || action === 'change_release') {
+            const form = root.querySelector('[data-rel-form]');
+            if (form) {
+              const read = (part) => {
+                const el = form.querySelector('[data-rel="' + part + '"]');
+                return el ? Number(el.value.replace(/,/g, '')) || 0 : null;
+              };
+              extra.releaseFloat = read('float');
+              extra.releaseOwn = read('own');
+              extra.releaseNote = form.querySelector('[data-rel="note"]').value;
+            }
+          }
+          return stepCall({ action, voucherId: b.dataset.pccVid, ...extra }, msgBeside(b));
         }),
       );
+      const relForm = root.querySelector('[data-rel-form]');
+      if (relForm) {
+        const change = relForm.dataset.relAction === 'change_release';
+        const button = root.querySelector('[data-pcc-step="' + relForm.dataset.relAction + '"]');
+        const why = relForm.querySelector('[data-rel-why]');
+        const check = () => {
+          let due = 0;
+          let now = 0;
+          let bad = false;
+          relForm.querySelectorAll('[data-due]').forEach((el) => {
+            const value = Number(el.value.replace(/,/g, ''));
+            if (!(value >= 0) || el.value.trim() === '' || value > Number(el.dataset.due) + 0.004)
+              bad = true;
+            due += Number(el.dataset.due);
+            now += value || 0;
+          });
+          if (!(now > 0)) bad = true;
+          const held = Math.round((due - now) * 100) / 100;
+          const less = !bad && held > 0.004;
+          why.hidden = !less;
+          const info = relForm.querySelector('[data-rel-info]');
+          info.className = 'pc-info' + (bad || less ? ' warn' : '');
+          info.innerHTML = bad
+            ? 'Enter an amount above 0 and not more than the amount due.'
+            : less
+              ? '<b>' +
+                money(held) +
+                ' is held back</b> and added to a later voucher automatically. The custodian is told he will receive ' +
+                money(now) +
+                '.'
+              : 'Full amount. Nothing is carried to a later voucher.';
+          if (button) {
+            button.disabled =
+              bad || (less && why.querySelector('input').value.trim().length < 3);
+            if (!change) button.textContent = 'Release AED ' + (bad ? '-' : money(now));
+          }
+        };
+        relForm.addEventListener('input', check);
+        check();
+        const open = root.querySelector('[data-rel-open]');
+        if (open)
+          open.addEventListener('click', () => {
+            root.querySelector('[data-rel-box]').hidden = false;
+            button.hidden = false;
+            open.hidden = true;
+          });
+      }
       const scan = root.querySelector('[data-pcc-scan]');
       if (scan)
         scan.addEventListener('change', async () => {
@@ -1571,6 +1704,31 @@
       const payee = v.payees.filter(Boolean);
       const ownLabel = payee.length === 1 ? 'Paid to ' + esc(payee[0]) : 'Paid to staff';
       const num = (value) => Number(String(value).replace(/,/g, '')) || 0;
+      const released = v.released || v.expected;
+      const held = v.held ? v.held.total : 0;
+      const shortRelease =
+        '<div class="pc-rec-r"><span>Voucher amount</span><b>' +
+        money(v.expected.total) +
+        '</b></div>' +
+        carriedOf(v)
+          .map(
+            (c) =>
+              '<div class="pc-rec-r prev"><span>Includes: ' +
+              carryTitle(c, c.float + c.own).toLowerCase() +
+              '<small>' +
+              carryStory(c, c.float + c.own) +
+              '</small></span><b>' +
+              money(c.float + c.own) +
+              '</b></div>',
+          )
+          .join('') +
+        '<div class="pc-rec-r prev"><span>Held back by Accounts, comes with a later voucher<small>Reason: ' +
+        esc(v.releaseNote || '') +
+        '</small></span><b>- ' +
+        money(held) +
+        '</b></div><div class="pc-rec-r tot"><b>Released to you</b><b>' +
+        money(released.total) +
+        '</b></div></div>';
       mount.innerHTML =
         '<div class="pc-backdrop" data-pcc-close></div><div class="pc-modal" role="dialog" aria-modal="true" aria-labelledby="pcRecTitle">' +
         '<div class="pc-mh"><div><h4 id="pcRecTitle">Confirm cash received</h4><p class="pc-sub">' +
@@ -1583,7 +1741,7 @@
         stamp(v.releasedAt) +
         '</p></div><button type="button" class="pc-btn pc-btn-mini" data-pcc-close aria-label="Close">&times;</button></div>' +
         '<div class="pc-rec"><div class="pc-rec-h">What Accounts released</div>' +
-        '<div class="pc-rec-r"><span>Top up the float</span><b>' +
+        (held > 0 ? shortRelease : '<div class="pc-rec-r"><span>Top up the float</span><b>' +
         money(v.expected.float) +
         '</b></div>' +
         carryLines(v, 'float') +
@@ -1612,18 +1770,18 @@
           : '') +
         '</b><b>' +
         money(v.expected.total) +
-        '</b></div></div>' +
+        '</b></div></div>') +
         '<div class="pc-lbl pc-pad">What you counted</div><div class="pc-fields pc-fields-3">' +
         '<label class="pc-f"><span class="pc-lbl">Date received</span><input class="pc-in" type="date" data-r="on" value="' +
         today +
         '"></label>' +
         '<label class="pc-f"><span class="pc-lbl">Float top-up received</span><input class="pc-in" inputmode="decimal" data-r="float" value="' +
-        v.expected.float.toFixed(2) +
+        released.float.toFixed(2) +
         '"></label>' +
         '<label class="pc-f"><span class="pc-lbl">' +
         ownLabel +
         '</span><input class="pc-in" inputmode="decimal" data-r="own" value="' +
-        v.expected.own.toFixed(2) +
+        released.own.toFixed(2) +
         '"></label></div>' +
         '<div class="pc-flex pc-pad"><span>Total received <b data-r-total></b></span><span data-r-diff></span></div>' +
         '<label class="pc-f"><span class="pc-lbl" data-r-notelbl>Note (optional)</span><textarea class="pc-in" rows="2" style="min-height:3.2rem;height:3.2rem" maxlength="500" data-r="note"></textarea></label>' +
@@ -1639,11 +1797,11 @@
         const f = num(field('float').value);
         const o = num(field('own').value);
         const total = Math.round((f + o) * 100) / 100;
-        const diff = Math.round((total - v.expected.total) * 100) / 100;
+        const diff = Math.round((total - released.total) * 100) / 100;
         const differ =
           Math.abs(diff) > 0.004 ||
-          Math.abs(f - v.expected.float) > 0.004 ||
-          Math.abs(o - v.expected.own) > 0.004;
+          Math.abs(f - released.float) > 0.004 ||
+          Math.abs(o - released.own) > 0.004;
         q('[data-r-total]').textContent = money(total);
         q('[data-r-diff]').innerHTML = chip('Difference ' + money(diff), differ ? 'red' : 'green');
         q('[data-r-notelbl]').textContent = differ
@@ -1658,7 +1816,8 @@
             '</b> (what you really received). Accounts and Admin see the difference on the voucher.'
           : 'After you confirm, <b>Cash in hand becomes ' +
             money(after) +
-            '</b> and the voucher is closed as Received.';
+            '</b> and the voucher is closed as Received.' +
+            (held > 0 ? ' The ' + money(held) + ' held back comes with a later voucher.' : '');
       };
       mount.querySelectorAll('[data-r]').forEach((el) => el.addEventListener('input', refresh));
       refresh();
@@ -2205,8 +2364,23 @@
                   '</td></tr>',
               )
               .join('') +
-            '<tr><td><strong>Total to be released (AED)</strong></td><td class="num"><strong>' +
-            money(total + carryTotalOf(carriedOf(v))) +
+            (v.held && v.held.total > 0
+              ? ''
+              : '<tr><td><strong>Total to be released (AED)</strong></td><td class="num"><strong>' +
+                money(total + carryTotalOf(carriedOf(v))) +
+                '</strong></td></tr>')
+          : '') +
+        (v && v.held && v.held.total > 0
+          ? '<tr><td><strong>Total due (AED)</strong></td><td class="num"><strong>' +
+            money(v.expected.total) +
+            '</strong></td></tr><tr style="background:#fff6e0"><td>Held back by ' +
+            esc(v.releasedByName || 'Accounts') +
+            ', to come with a later voucher: ' +
+            esc(v.releaseNote || '') +
+            '</td><td class="num">- ' +
+            money(v.held.total) +
+            '</td></tr><tr><td><strong>Released (AED)</strong></td><td class="num"><strong>' +
+            money(v.released.total) +
             '</strong></td></tr>'
           : '') +
         '<tr><td>Attachments (invoices and receipts, in entry order)</td><td class="num">' +

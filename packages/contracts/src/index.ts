@@ -2806,6 +2806,7 @@ export const pettyVoucherActionSchema = z.object({
     'verify',
     'approve',
     'release',
+    'change_release',
     'reopen',
     'receive',
     'accept_difference',
@@ -2815,6 +2816,14 @@ export const pettyVoucherActionSchema = z.object({
   voucherId: z
     .string()
     .regex(/^\d+$/)
+    .nullish()
+    .transform((value) => value || null),
+  releaseFloat: z.coerce.number().min(0).max(10_000_000).nullish(),
+  releaseOwn: z.coerce.number().min(0).max(10_000_000).nullish(),
+  releaseNote: z
+    .string()
+    .trim()
+    .max(500)
     .nullish()
     .transform((value) => value || null),
   receivedOn: pettyDay.nullish(),

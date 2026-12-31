@@ -464,6 +464,88 @@ test(
       assert.equal(settledView.monthVouchers[2].carried.length, 0);
       assert.equal(settledView.pendingCarry.length, 0);
 
+      // Accounts releases less than the voucher: the rest is held and comes with a later voucher
+      const short3 = settledView.monthVouchers[2];
+      for (const [who, action] of [
+        [checker, 'check'],
+        [releaser, 'verify'],
+        [approver, 'approve'],
+      ] as const)
+        await service.voucherAction(who, month, { action, voucherId: short3.id });
+      const release = (extra: object, action = 'release') =>
+        service.voucherAction(releaser, month, { action, voucherId: short3.id, ...extra });
+      await assert.rejects(() => release({ releaseFloat: 6 }), /cannot release more/);
+      await assert.rejects(() => release({ releaseFloat: 0 }), /above zero/);
+      await assert.rejects(() => release({ releaseFloat: 3 }), /reason for releasing less/);
+      const partial = await release({ releaseFloat: 3, releaseNote: 'Only 3 in the safe' });
+      assert.equal(partial.monthVouchers[2].released?.total, 3);
+      assert.equal(partial.monthVouchers[2].held.total, 2);
+      assert.equal(partial.inTransit[0].float, 3);
+      const corrected = await release(
+        { releaseFloat: 2, releaseNote: 'Only 2 in the safe' },
+        'change_release',
+      );
+      assert.equal(corrected.monthVouchers[2].held.total, 3);
+      assert.ok(
+        (await service.bellItems(approver)).some(
+          (i) => /released short/.test(i.title) && i.level === 'attention',
+        ),
+      );
+      const confirmed = await service.voucherAction(custodian, month, {
+        action: 'receive',
+        voucherId: short3.id,
+        receivedFloat: 2,
+        receivedOwn: 0,
+      });
+      assert.equal(confirmed.monthVouchers[2].difference, 0);
+      assert.equal(confirmed.monthVouchers[2].differenceStatus, null);
+      assert.equal(confirmed.balances.heldFloat, 3);
+      assert.equal(confirmed.pendingCarry[0].kind, 'held');
+      assert.equal(confirmed.pendingCarry[0].float, 3);
+      await assert.rejects(
+        () => release({ releaseFloat: 5 }, 'change_release'),
+        /voucher is received/,
+      );
+      const again = await service.settingsView();
+      await service.saveSettings(admin, {
+        floatAmount: 3000,
+        lowCashAlert: 500,
+        largeExpenseLimit: 500,
+        custodianProfileId: profileId,
+        vouchersPerMonth: 4,
+        categories: again.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          acHead: 'A100',
+          active: true,
+        })),
+      });
+      await service.createExpense(custodian, { ...form, totalAmount: 5 }, [pdf()]);
+      const box = (await service.overview(admin, month)).balances.cashInHand;
+      await service.voucherAction(custodian, month, { action: 'count', countedCash: box });
+      const takes = await service.voucherAction(custodian, month, { action: 'submit' });
+      const fourth = takes.monthVouchers[3];
+      assert.equal(fourth.carried[0].kind, 'held');
+      assert.equal(fourth.expected.total, 8);
+      for (const [who, action] of [
+        [checker, 'check'],
+        [releaser, 'verify'],
+        [approver, 'approve'],
+        [releaser, 'release'],
+      ] as const)
+        await service.voucherAction(who, month, { action, voucherId: fourth.id });
+      const squared = await service.voucherAction(custodian, month, {
+        action: 'receive',
+        voucherId: fourth.id,
+        receivedFloat: 8,
+        receivedOwn: 0,
+      });
+      assert.equal(squared.balances.heldFloat, 0);
+      assert.equal(squared.pendingCarry.length, 0);
+      assert.equal(squared.monthVouchers[3].difference, 0);
+      // The float is whole again, apart from entries not yet on any voucher
+      assert.equal(squared.balances.cashInHand, box + 8);
+
       // Scan upload and the Excel download
       const scanned = await service.uploadScan(custodian, month, '', pdf('signed.pdf'));
       assert.ok(scanned.voucher?.scanUrl);

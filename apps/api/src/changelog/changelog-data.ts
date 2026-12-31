@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 477,
+    "title": "Petty cash: Accounts can release less than the voucher amount",
+    "area": "General",
+    "date": "2026-12-31",
+    "approxDate": false,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 476,
     "title": "No shadow of the Overview after \"Clear and continue\"",
     "area": "Portal look & feel",
