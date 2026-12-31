@@ -8384,3 +8384,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Done
 - Scope: The server checks for new pop-ups straight after anything is saved in the portal (at most one check every 5 seconds), with the once-a-minute check as a backup. An open portal refreshes its bell when a pop-up arrives, and otherwise every 20 seconds. "Desktop notifications are on" shows only when this browser is registered to the person signed in; Turn on remakes a registration made with an old server key. A pop-up that cannot be sent is written to the server window. No migration.
+
+## Modification #471 — Open and closed petty cash vouchers look different
+
+- Date: 2026-12-31
+- Status: Done
+- Scope: In Petty cash > Cards, a closed voucher (cash received, no difference to review) is grey with a lock and its expense list heading is grey with "closed". Every other voucher is light green with a green border; its list heading is green with "in progress" or "reopened". No migration.
