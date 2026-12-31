@@ -451,17 +451,51 @@ export async function readPettyBalances(client: PoolClient) {
     shortOwn: num(short.rows[0].short_own),
   };
 }
-// Differences that Accounts agreed to add to the next release and that no later voucher has absorbed yet.
-export async function readPettyCarry(client: PoolClient) {
+// A difference that Accounts agreed to add to a release. It belongs to one voucher only.
+export type PettyCarry = {
+  voucherId: string;
+  voucherNo: string;
+  seq: number;
+  float: number;
+  own: number;
+  receivedOn: string | null;
+  byName: string | null;
+  at: Date | null;
+  absorbed: boolean;
+  absorbedBy: string | null;
+};
+export async function listPettyCarries(client: PoolClient): Promise<PettyCarry[]> {
   const { rows } = await client.query(`
-    SELECT coalesce(sum(short_float), 0) AS f, coalesce(sum(short_own), 0) AS o
-    FROM petty_cash_vouchers WHERE status = 'received' AND difference_status = 'carried' AND NOT absorbed`);
-  return { float: num(rows[0].f), own: num(rows[0].o) };
+    SELECT v.id::text AS "voucherId", v.voucher_no AS "voucherNo", v.seq, v.short_float AS float, v.short_own AS own,
+      to_char(v.received_on, 'YYYY-MM-DD') AS "receivedOn", p.display_name AS "byName",
+      v.difference_at AS at, v.absorbed, v.absorbed_by::text AS "absorbedBy"
+    FROM petty_cash_vouchers v LEFT JOIN profiles p ON p.id = v.difference_by
+    WHERE v.status = 'received' AND v.difference_status = 'carried'
+    ORDER BY v.difference_at, v.period_month, v.seq`);
+  return rows.map((row) => ({ ...row, float: num(row.float), own: num(row.own) }));
 }
-export async function absorbPettyCarry(client: PoolClient, exceptVoucherId: string) {
+// The earliest voucher still open that can take it: not one already released before Accounts decided.
+export function pettyCarryHolder(carry: PettyCarry, newestFirst: PettyVoucher[]) {
+  return [...newestFirst]
+    .reverse()
+    .find(
+      (v) => v.status !== 'received' && (!v.releasedAt || !carry.at || v.releasedAt >= carry.at),
+    );
+}
+export function pettyCarriesFor(
+  voucher: PettyVoucher,
+  carries: PettyCarry[],
+  newestFirst: PettyVoucher[],
+) {
+  return carries.filter((carry) =>
+    voucher.status === 'received'
+      ? carry.absorbedBy === voucher.id
+      : !carry.absorbed && pettyCarryHolder(carry, newestFirst)?.id === voucher.id,
+  );
+}
+export async function absorbPettyCarry(client: PoolClient, carryIds: string[], voucherId: string) {
   await client.query(
-    `UPDATE petty_cash_vouchers SET absorbed = true
-     WHERE status = 'received' AND difference_status = 'carried' AND NOT absorbed AND id <> $1`,
-    [exceptVoucherId],
+    `UPDATE petty_cash_vouchers SET absorbed = true, absorbed_by = $2 WHERE id = ANY($1::bigint[])`,
+    [carryIds, voucherId],
   );
 }

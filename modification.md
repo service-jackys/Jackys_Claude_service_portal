@@ -8408,3 +8408,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Code complete — waiting for Vysakh's test
 - Scope: After #473 the chosen tab was highlighted but the Overview, still loading, could finish last and paint over it. The Service Revenue Dashboard now draws one page at a time and draws only the latest one asked for, which also covers quick clicks between tabs. No migration.
+
+## Modification #475 — Petty cash: the unsettled amount is shown separately; top buttons resized
+
+- Date: 2026-12-31
+- Status: Code complete — waiting for Vysakh's test
+- Scope: A difference that Accounts adds to the next release is shown on its own line to whoever verifies, approves or releases, in the cash received pop-up, on the voucher screen and on the printed voucher. It now belongs to one voucher only (the earliest open one that was not already released before Accounts decided), so it cannot be counted on two. "Snap a receipt" and "+ Add expense" are the size of the view tabs, in teal. Migration 145.

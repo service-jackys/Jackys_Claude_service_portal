@@ -9,11 +9,11 @@ The live Google Apps Script application remains the production system. This loca
 
 ## Current status
 
-Last updated: 2026-12-31 (latest change: #474, dashboard tab shows its own page; migration 144).
+Last updated: 2026-12-31 (latest change: #475, petty cash unsettled amount shown separately; migration 145).
 
 - Phases 0 to 4 (foundation, PostgreSQL, complaints, scheduling, web portal): complete and verified locally.
 - Phase 5 service operations: built and in daily testing. Job cards, quotations and inspections, attachments, print views, warranty approvals, billing, and tax invoices (portal series SINV-YYYY-NNNNN, 5% VAT inclusive, print with bilingual terms) are in place.
-- Latest database migration: **143** (portal notifications). Run `npm.cmd run db:migrate` after every pull that adds a migration file.
+- Latest database migration: **145** (petty cash carried amount). Run `npm.cmd run db:migrate` after every pull that adds a migration file.
 - Google Sheet data migration: importer built and proven on a staging copy (21 Oct 2026: 193 appointments, 159 job cards, 9 quotations, 4 inspections, 3 Thomson proposals, all parity checks OK). The cutover to the real database is the checklist in "Moving the Google Sheet data into the real database" below.
 - Production cutover and production authentication: not started. The live Google Apps Script application remains the production and rollback system.
 

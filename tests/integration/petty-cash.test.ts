@@ -421,6 +421,49 @@ test(
         /Only an accepted difference/,
       );
 
+      // The difference added to the next release is named on one voucher only, the earliest open one
+      const carrierView = changed.monthVouchers[1];
+      assert.equal(carrierView.carried.length, 1);
+      assert.equal(carrierView.carried[0].voucherNo, 'PCV-2031-03-1');
+      assert.equal(carrierView.carried[0].float, 2.5);
+      assert.equal(carrierView.expected.total, 12.5);
+      const limits = await service.settingsView();
+      await service.saveSettings(admin, {
+        floatAmount: 3000,
+        lowCashAlert: 500,
+        largeExpenseLimit: 500,
+        custodianProfileId: profileId,
+        vouchersPerMonth: 3,
+        categories: limits.categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          acHead: 'A100',
+          active: true,
+        })),
+      });
+      const cash = (await service.overview(admin, month)).balances.cashInHand;
+      await service.voucherAction(custodian, month, { action: 'count', countedCash: cash });
+      const laterView = await service.voucherAction(custodian, month, { action: 'submit' });
+      assert.equal(laterView.monthVouchers[2].carried.length, 0);
+      assert.equal(laterView.monthVouchers[2].expected.total, 5);
+      for (const [who, action] of [
+        [checker, 'check'],
+        [releaser, 'verify'],
+        [approver, 'approve'],
+        [releaser, 'release'],
+      ] as const)
+        await service.voucherAction(who, month, { action, voucherId: carrierView.id });
+      const settledView = await service.voucherAction(custodian, month, {
+        action: 'receive',
+        voucherId: carrierView.id,
+        receivedFloat: 12.5,
+        receivedOwn: 0,
+      });
+      assert.equal(settledView.monthVouchers[1].difference, 0);
+      assert.equal(settledView.monthVouchers[1].carried[0].voucherNo, 'PCV-2031-03-1');
+      assert.equal(settledView.monthVouchers[2].carried.length, 0);
+      assert.equal(settledView.pendingCarry.length, 0);
+
       // Scan upload and the Excel download
       const scanned = await service.uploadScan(custodian, month, '', pdf('signed.pdf'));
       assert.ok(scanned.voucher?.scanUrl);
