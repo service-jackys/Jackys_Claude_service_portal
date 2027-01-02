@@ -27395,9 +27395,11 @@ ${bodyHtml}
     if (!hasPermission('revenue_dashboard.read')) {
       return { data: null, reason: 'No Service Revenue access' };
     }
-    const year = Number(week.friday.slice(0, 4));
-    const month = Number(week.friday.slice(5, 7));
-    const period = week.friday.slice(0, 7);
+    // The month holding most of the week (its Thursday): 28/12 to 03/01 reports December.
+    const thursday = JdRoi.addDays(week.start, 3);
+    const year = Number(thursday.slice(0, 4));
+    const month = Number(thursday.slice(5, 7));
+    const period = thursday.slice(0, 7);
     try {
       const [byType, byWeek, budget] = await Promise.all([
         rdApi('group', { year, month, dimension: 'jobType' }),
@@ -27421,7 +27423,8 @@ ${bodyHtml}
           return { code, label: rdJobLabel(code), jobs: r.jobs, revenue: r.revenue };
         }),
         weeks: weeks.map((w) => ({
-          label: 'W' + w.key,
+          label:
+            JdRoi.weekRange(year, Number(w.key)).year === year ? 'W' + w.key : 'W1 (end of Dec)',
           jobs: w.jobs,
           qty: w.qty,
           revenue: w.revenue,

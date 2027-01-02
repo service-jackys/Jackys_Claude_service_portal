@@ -246,7 +246,7 @@
     // --------------------------------------------------------------- helpers
     // The timeline opens a week or two before today so recent work is in view.
     const defaultAnchor = () =>
-      Roi.isoWeek(Roi.addDays(today(), st.zoom === 'days' ? -7 : -14)).start;
+      Roi.weekOf(Roi.addDays(today(), st.zoom === 'days' ? -7 : -14)).start;
     const statusLabel = (s) => Roi.STATUS_LABELS[s] || s;
     const priorityLabel = (p) => Roi.PRIORITY_LABELS[p] || p;
     function fmtDate(day) {
@@ -517,7 +517,7 @@
     }
 
     function drawKpis() {
-      const week = Roi.isoWeek(today());
+      const week = Roi.weekOf(today());
       const live = st.tasks.filter((t) => !t.archivedAt);
       const tasks = live.filter((t) => t.kind === 'task');
       const open = tasks.filter((t) => t.status !== 'completed');
@@ -975,7 +975,7 @@
       let weeks = '';
       for (let d = 0; d < days; d += 7) {
         const mon = Roi.addDays(start, d);
-        const w = Roi.isoWeek(mon);
+        const w = Roi.weekOf(mon);
         weeks +=
           '<div class="tk-tl-week" style="width:' +
           7 * dw +
@@ -1995,7 +1995,7 @@
         if (target.dataset.tkTl) {
           const step = st.zoom === 'days' ? 28 : 84;
           if (target.dataset.tkTl === 'today')
-            st.anchor = Roi.isoWeek(Roi.addDays(today(), st.zoom === 'days' ? -7 : -14)).start;
+            st.anchor = Roi.weekOf(Roi.addDays(today(), st.zoom === 'days' ? -7 : -14)).start;
           else
             st.anchor = Roi.addDays(
               st.anchor,
@@ -2280,7 +2280,7 @@
       const canCare = Boolean(blockPerms.customerCare);
       const canField = Boolean(blockPerms.fieldOps);
       const c = {
-        week: Roi.isoWeek(today()),
+        week: Roi.weekOf(today()),
         to: settings.toEmails.join('; '),
         cc: settings.ccEmails.join('; '),
         signature: settings.signature || user.name || '',
@@ -2720,7 +2720,7 @@
         }
         if (btn.dataset.cWeek !== undefined) {
           const n = Number(btn.dataset.cWeek);
-          c.week = n === 0 ? Roi.isoWeek(today()) : Roi.shiftWeek(c.week.start, n);
+          c.week = n === 0 ? Roi.weekOf(today()) : Roi.shiftWeek(c.week.start, n);
           return refresh();
         }
         if (btn.matches('[data-c-copy]')) {

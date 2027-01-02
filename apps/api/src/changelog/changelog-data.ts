@@ -15,6 +15,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    "id": 478,
+    "title": "Send ROI follows the company week: Week 1 is the week holding 1 January",
+    "area": "Tasks",
+    "date": "2026-12-31",
+    "approxDate": true,
+    "status": null,
+    "summary": "",
+    "changes": [],
+    "needsYou": null,
+    "migrations": [],
+    "files": null
+  },
+  {
     "id": 477,
     "title": "Petty cash: Accounts can release less than the voucher amount",
     "area": "General",

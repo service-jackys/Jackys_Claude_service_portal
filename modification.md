@@ -8426,3 +8426,9 @@ Checked on the corrected master workbook: 6 clubbed invoices (16101568, 16101571
 - Date: 2026-12-31
 - Status: Code complete — waiting for Vysakh's test
 - Scope: At release, Accounts enters the amount handed over (never more, never zero) with a reason when it is less. The custodian confirms only what was released. The amount held back is added to a later voucher automatically and shown on its own line in the release panel, the cash received pop-up, the month close screen and the printed voucher. Accounts can correct the amount until the custodian confirms. Management gets a notification, with no second approval. A real cash shortage still goes to Accounts for review. The "cash difference waiting" message is highlighted and smaller. Migration 146.
+
+## Modification #478 — Send ROI follows the company week: Week 1 is the week holding 1 January
+
+- Date: 2027-01-02
+- Status: Code complete — waiting for Vysakh's test
+- Scope: HR rule: the week ending 01/01/2027 is Week 1, not Week 53. Tasks, Send ROI and the Customer care and Field operations figures now number weeks the way the revenue workbook does (Monday to Sunday, 1 January in week 1); rows the workbook files under 2026 week 53 are counted in 2027 Week 1. The Management Summary takes the month holding most of the week (its Thursday), so this week shows December 2026; December's last row reads W1. Past ROI mails, 2026 week numbers and the workbook are unchanged. No migration.

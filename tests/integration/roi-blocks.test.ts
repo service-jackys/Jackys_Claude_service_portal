@@ -4,7 +4,7 @@ import test from 'node:test';
 import { createRoiService, RoiServiceError } from '../../apps/api/src/roi-tasks/service.js';
 import type { ApplicationAuth } from '../../apps/api/src/auth/application-auth.js';
 import { createDbPool } from '../../packages/db/src/client.js';
-import { isoWeekRange } from '../../packages/db/src/roi-blocks.js';
+import { weekRange, workbookWeeks } from '../../packages/db/src/roi-blocks.js';
 import { migrate } from '../../packages/db/src/migrate.js';
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -19,10 +19,13 @@ const auth = (permissions: string[]): ApplicationAuth => ({
   permissions,
 });
 
-test('isoWeekRange gives Monday to Sunday', () => {
-  assert.deepEqual(isoWeekRange(2026, 45), { start: '2026-11-02', end: '2026-11-08' });
-  assert.deepEqual(isoWeekRange(2026, 10), { start: '2026-03-02', end: '2026-03-08' });
-  assert.deepEqual(isoWeekRange(2026, 1), { start: '2025-12-29', end: '2026-01-04' });
+test('weekRange gives Monday to Sunday', () => {
+  assert.deepEqual(weekRange(2027, 1), { start: '2026-12-28', end: '2027-01-03' });
+  assert.deepEqual(workbookWeeks(2027, 1), [2027, 1, 2026, 53]);
+  assert.deepEqual(workbookWeeks(2027, 2), [2027, 2, 2027, 2]);
+  assert.deepEqual(weekRange(2026, 45), { start: '2026-11-02', end: '2026-11-08' });
+  assert.deepEqual(weekRange(2026, 10), { start: '2026-03-02', end: '2026-03-08' });
+  assert.deepEqual(weekRange(2026, 1), { start: '2025-12-29', end: '2026-01-04' });
 });
 
 // modification.md #298: role-specific ROI data blocks, counts and quantities only.

@@ -4,7 +4,7 @@
  * strings out, so it can be unit-tested in Node (tests/unit/roi-core.test.ts).
  *
  * Dates are YYYY-MM-DD strings in the Dubai calendar (UTC+4, no daylight
- * saving); weeks are ISO weeks (Monday to Sunday) and a ROI is dated on the
+ * saving); weeks are company weeks (Monday to Sunday, 1 January in week 1) and a ROI is dated on the
  * Friday of its week, as in the existing "Weekly ROI: Week 40 02-OCT-2026" mails.
  */
 (function (root, factory) {
@@ -60,16 +60,16 @@
     return dayString(ms + 4 * 3600000);
   }
 
-  // ISO week of a day: { year, week, start (Mon), end (Sun), friday }.
-  function isoWeek(day) {
-    var ms = parseDay(day);
-    var weekday = (new Date(ms).getUTCDay() + 6) % 7; // Monday = 0
-    var monday = ms - weekday * 86400000;
-    var thursday = monday + 3 * 86400000;
-    var year = new Date(thursday).getUTCFullYear();
-    var week1Thursday = Date.UTC(year, 0, 4);
-    week1Thursday -= ((new Date(week1Thursday).getUTCDay() + 6) % 7) * 86400000 - 3 * 86400000;
-    var week = 1 + Math.round((thursday - week1Thursday) / (7 * 86400000));
+  // Company week: Monday to Sunday, and the week holding 1 January is week 1 of
+  // that year. The revenue workbook numbers weeks the same way (WEEKNUM, Monday).
+  function mondayOf(ms) {
+    return ms - ((new Date(ms).getUTCDay() + 6) % 7) * 86400000;
+  }
+  // { year, week, start (Mon), end (Sun), friday } of the week holding `day`.
+  function weekOf(day) {
+    var monday = mondayOf(parseDay(day));
+    var year = new Date(monday + 6 * 86400000).getUTCFullYear();
+    var week = 1 + Math.round((monday - mondayOf(Date.UTC(year, 0, 1))) / (7 * 86400000));
     return {
       year: year,
       week: week,
@@ -78,15 +78,12 @@
       friday: dayString(monday + 4 * 86400000),
     };
   }
-  // The Monday-to-Sunday range of ISO week `week` in `year`.
-  function isoWeekRange(year, week) {
-    var jan4 = Date.UTC(year, 0, 4);
-    var mondayOfWeek1 = jan4 - ((new Date(jan4).getUTCDay() + 6) % 7) * 86400000;
-    var monday = mondayOfWeek1 + (week - 1) * 7 * 86400000;
-    return isoWeek(dayString(monday));
+  // The Monday-to-Sunday range of week `week` in `year`.
+  function weekRange(year, week) {
+    return weekOf(dayString(mondayOf(Date.UTC(year, 0, 1)) + (week - 1) * 7 * 86400000));
   }
   function shiftWeek(day, weeks) {
-    return isoWeek(addDays(day, weeks * 7));
+    return weekOf(addDays(day, weeks * 7));
   }
 
   // 2026-10-02 -> 02/10/2026
@@ -151,13 +148,19 @@
     var last =
       year + '-' + String(month).padStart(2, '0') + '-' + String(daysInMonth).padStart(2, '0');
     return (weeks || []).map(function (w) {
-      var range = isoWeekRange(year, Number(w.week));
+      var range = weekRange(year, Number(w.week));
       var from = range.start < first ? first : range.start;
       var to = range.end > last ? last : range.end;
       var days = Math.max(0, daysBetween(from, to) + 1);
       var budget = (Number(monthBudget) || 0) * (days / daysInMonth);
+      // The last days of December belong to next year's week 1.
+      var spill = range.year !== year;
       return {
         week: Number(w.week),
+        label: spill
+          ? 'W1 (' + formatShortDate(from) + '\u2013' + formatShortDate(to) + ')'
+          : 'W' + Number(w.week),
+        spill: spill,
         from: from,
         to: to,
         days: days,
@@ -560,8 +563,7 @@
                 return (
                   '<tr>' +
                   td(
-                    'W' +
-                      w.week +
+                    (w.spill ? 'W1' : 'W' + w.week) +
                       ' <span style="color:' +
                       MUTED +
                       ';">(' +
@@ -889,7 +891,7 @@
 
   // ------------------------------------------------------------- full email
   // input = {
-  //   week: isoWeek(), name, title, greeting, intro, groups: groupForWeek(),
+  //   week: weekOf(), name, title, greeting, intro, groups: groupForWeek(),
   //   summary: summary data or null, signature
   // }
   function buildRoiHtml(input) {
@@ -1031,8 +1033,8 @@
         );
         (s.budget.weeks || []).forEach(function (w) {
           out.push(
-            '  - W' +
-              w.week +
+            '  - ' +
+              (w.label || 'W' + w.week) +
               ': budget AED ' +
               money(w.budget) +
               ', actual AED ' +
@@ -1220,8 +1222,8 @@
     addDays: addDays,
     daysBetween: daysBetween,
     dubaiDay: dubaiDay,
-    isoWeek: isoWeek,
-    isoWeekRange: isoWeekRange,
+    weekOf: weekOf,
+    weekRange: weekRange,
     shiftWeek: shiftWeek,
     formatRoiDate: formatRoiDate,
     formatShortDate: formatShortDate,
