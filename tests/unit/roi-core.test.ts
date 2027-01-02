@@ -8,19 +8,32 @@ const holder: { exports: Record<string, any> } = { exports: {} };
 new Function('module', 'self', source)(holder, undefined);
 const roi = holder.exports;
 
-test('ISO weeks match the Week 40 / 02/10/2026 ROI mail', () => {
-  const week = roi.isoWeek('2026-10-02');
+test('Weeks match the Week 40 / 02/10/2026 ROI mail', () => {
+  const week = roi.weekOf('2026-10-02');
   assert.deepEqual(
     [week.year, week.week, week.start, week.end, week.friday],
     [2026, 40, '2026-09-28', '2026-10-04', '2026-10-02'],
   );
-  assert.equal(roi.isoWeek('2026-10-04').week, 40);
-  assert.equal(roi.isoWeek('2026-10-05').week, 41);
+  assert.equal(roi.weekOf('2026-10-04').week, 40);
+  assert.equal(roi.weekOf('2026-10-05').week, 41);
   // Year boundaries
-  assert.deepEqual([roi.isoWeek('2026-01-01').year, roi.isoWeek('2026-01-01').week], [2026, 1]);
-  assert.deepEqual([roi.isoWeek('2025-12-29').year, roi.isoWeek('2025-12-29').week], [2026, 1]);
-  assert.deepEqual([roi.isoWeek('2021-01-03').year, roi.isoWeek('2021-01-03').week], [2020, 53]);
-  assert.equal(roi.isoWeekRange(2026, 40).start, '2026-09-28');
+  assert.deepEqual([roi.weekOf('2026-01-01').year, roi.weekOf('2026-01-01').week], [2026, 1]);
+  assert.deepEqual([roi.weekOf('2025-12-29').year, roi.weekOf('2025-12-29').week], [2026, 1]);
+  // Company rule: the week holding 1 January is week 1, so there is no week 53 here
+  const newYear = roi.weekOf('2027-01-02');
+  assert.deepEqual(
+    [newYear.year, newYear.week, newYear.start, newYear.end, newYear.friday],
+    [2027, 1, '2026-12-28', '2027-01-03', '2027-01-01'],
+  );
+  assert.equal(roi.weekOf('2027-01-04').week, 2);
+  assert.equal(roi.shiftWeek('2026-12-28', -1).week, 52);
+  assert.equal(roi.subjectFor('Vysakh', newYear), 'VYSAKH-Weekly ROI: Week 1 01/01/2027');
+  const december = roi.weeklyBudget(3100, 2026, 12, [{ week: 52 }, { week: 53 }]);
+  assert.deepEqual(
+    [december[0].label, december[1].label, december[1].days],
+    ['W52', 'W1 (28/12\u201331/12)', 4],
+  );
+  assert.equal(roi.weekRange(2026, 40).start, '2026-09-28');
   assert.equal(roi.shiftWeek('2026-10-02', -1).week, 39);
   assert.equal(roi.formatRoiDate('2026-10-02'), '02/10/2026');
   assert.equal(roi.subjectFor('Vysakh Raju', week), 'VYSAKH RAJU-Weekly ROI: Week 40 02/10/2026');
@@ -28,7 +41,7 @@ test('ISO weeks match the Week 40 / 02/10/2026 ROI mail', () => {
   assert.equal(roi.dubaiDay('2026-10-01T21:00:00Z'), '2026-10-02');
 });
 
-const week = roi.isoWeek('2026-10-02');
+const week = roi.weekOf('2026-10-02');
 const task = (over: Record<string, unknown>) => ({
   title: 't',
   kind: 'task',

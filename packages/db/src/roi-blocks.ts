@@ -21,16 +21,29 @@ export type RoiBlock = {
 
 const TZ = 'Asia/Dubai';
 
-/** Monday and Sunday (YYYY-MM-DD) of an ISO week. */
-export function isoWeekRange(year: number, week: number): { start: string; end: string } {
-  const jan4 = new Date(Date.UTC(year, 0, 4));
-  const monday = new Date(jan4);
-  monday.setUTCDate(jan4.getUTCDate() - ((jan4.getUTCDay() + 6) % 7) + (week - 1) * 7);
-  const sunday = new Date(monday);
-  sunday.setUTCDate(monday.getUTCDate() + 6);
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  return { start: iso(monday), end: iso(sunday) };
+const DAY = 86_400_000;
+const mondayOf = (ms: number) => ms - ((new Date(ms).getUTCDay() + 6) % 7) * DAY;
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** Monday and Sunday (YYYY-MM-DD) of a company week: the week holding 1 January is week 1. */
+export function weekRange(year: number, week: number): { start: string; end: string } {
+  const monday = mondayOf(Date.UTC(year, 0, 1)) + (week - 1) * 7 * DAY;
+  return { start: isoDay(monday), end: isoDay(monday + 6 * DAY) };
 }
+
+/**
+ * The (year, week) pairs the workbook uses for one company week. Its formulas take the
+ * calendar year, so 28 to 31 December sit under the old year's last week number.
+ */
+export function workbookWeeks(year: number, week: number): [number, number, number, number] {
+  const { start } = weekRange(year, week);
+  const startYear = Number(start.slice(0, 4));
+  if (startYear === year) return [year, week, year, week];
+  const first = mondayOf(Date.UTC(startYear, 0, 1));
+  const last = 1 + Math.round((Date.parse(start) - first) / (7 * DAY));
+  return [year, week, startYear, last];
+}
+const IN_WEEK = '((year = $2 AND week_no = $3) OR (year = $4 AND week_no = $5))';
 
 const num = (value: unknown) => Number(value ?? 0);
 const fmt = (value: number) =>
@@ -65,9 +78,9 @@ async function pivot(
   const result = await client.query<{ k: string; job_type: string; qty: string }>(
     `SELECT ${rowExpr} AS k, upper(job_type) AS job_type, COALESCE(SUM(qty), 0) AS qty
      FROM revenue_lines
-     WHERE batch_id = $1 AND year = $2 AND week_no = $3 AND upper(job_type) = ANY($4::text[])
+     WHERE batch_id = $1 AND ${IN_WEEK} AND upper(job_type) = ANY($6::text[])
      GROUP BY 1, 2 ORDER BY 1`,
-    [workbook.batchId, year, week, types],
+    [workbook.batchId, ...workbookWeeks(year, week), types],
   );
   const rows = new Map<string, Record<string, number>>();
   for (const r of result.rows) {
@@ -144,9 +157,9 @@ async function channelDetail(
   const result = await client.query<{ k: string; jobs: string; qty: string }>(
     `SELECT COALESCE(NULLIF(sales_channel, ''), 'UNASSIGNED') AS k, count(*) AS jobs,
             COALESCE(SUM(qty), 0) AS qty
-     FROM revenue_lines WHERE batch_id = $1 AND year = $2 AND week_no = $3
+     FROM revenue_lines WHERE batch_id = $1 AND ${IN_WEEK}
      GROUP BY 1 ORDER BY count(*) DESC, 1`,
-    [workbook.batchId, year, week],
+    [workbook.batchId, ...workbookWeeks(year, week)],
   );
   const title = 'Channel detail, jobs and quantity';
   if (!result.rows.length)
@@ -167,7 +180,7 @@ export async function customerCareBlock(
   year: number,
   week: number,
 ): Promise<RoiBlock> {
-  const range = isoWeekRange(year, week);
+  const range = weekRange(year, week);
   const workbook = await activeWorkbook(client);
   const noBook = 'No revenue workbook has been uploaded yet.';
   const none = `No workbook rows for week ${week} yet.`;
